@@ -594,10 +594,15 @@
       locked=true;
       savedY=window.scrollY||window.pageYOffset||0;
       document.documentElement.classList.add("scroll-locked");
+      var b=document.body;
+      b.style.position="fixed";b.style.top=(-savedY)+"px";
+      b.style.left="0";b.style.right="0";b.style.width="100%";
     }else if(!open&&locked){
       locked=false;
       document.documentElement.classList.remove("scroll-locked");
-      if((window.scrollY||0)!==savedY)window.scrollTo(0,savedY);
+      var b=document.body;
+      b.style.position="";b.style.top="";b.style.left="";b.style.right="";b.style.width="";
+      window.scrollTo(0,savedY);
     }
   }
   if(window.MutationObserver){

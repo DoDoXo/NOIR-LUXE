@@ -1399,7 +1399,7 @@ html.lyrics-dragging .player-screen-inner{transition:none}
 /* Scroll lock while player/lyrics screens are open (class set by ui.js;
    :has() rules as a no-JS-timing fallback for modern browsers). */
 html.scroll-locked,html.scroll-locked body{
-  overflow:hidden;overscroll-behavior:none}
+  overflow:hidden !important;overscroll-behavior:none !important}
 html:has(.player-screen.open),html:has(.lyrics-screen.open),
 body:has(.player-screen.open),body:has(.lyrics-screen.open){
-  overflow:hidden;overscroll-behavior:none}
+  overflow:hidden !important;overscroll-behavior:none !important}
