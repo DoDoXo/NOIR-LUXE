@@ -572,3 +572,38 @@
   }
   syncMeta();syncPlay();syncTime();
 })();
+
+/* Scroll lock: while the full-screen player or lyrics screen is open,
+   lock body scrolling so the page scrollbar disappears and the
+   background cannot scroll (iOS Safari included). No position:fixed,
+   so the scroll position is preserved with zero jump; we still save
+   and restore scrollY defensively on unlock. */
+(function(){
+  "use strict";
+  var screens=["player-screen","lyrics-screen"].map(function(id){
+    return document.getElementById(id);
+  }).filter(Boolean);
+  if(!screens.length)return;
+  var locked=false,savedY=0;
+  function anyOpen(){
+    return screens.some(function(el){return el.classList.contains("open");});
+  }
+  function sync(){
+    var open=anyOpen();
+    if(open&&!locked){
+      locked=true;
+      savedY=window.scrollY||window.pageYOffset||0;
+      document.documentElement.classList.add("scroll-locked");
+    }else if(!open&&locked){
+      locked=false;
+      document.documentElement.classList.remove("scroll-locked");
+      if((window.scrollY||0)!==savedY)window.scrollTo(0,savedY);
+    }
+  }
+  if(window.MutationObserver){
+    screens.forEach(function(el){
+      new MutationObserver(sync).observe(el,{attributes:true,attributeFilter:["class"]});
+    });
+  }
+  sync();
+})();
