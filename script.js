@@ -179,7 +179,12 @@ async function playCurrent(){
   $("player-title").textContent=t.title;$("player-artist").textContent=t.artist||"未知歌手";
   $("player-source").textContent=SOURCE_NAMES[t.source]||"NOIR LUXE";
   $("player-quality").textContent=t.source==="noir"?"NOIR ORIGINAL": "FULL TRACK · "+(SOURCE_NAMES[t.source]||"MUSIC");
+  $("player-cover").onerror=()=>{$("player-cover").style.opacity="0";};
+  $("player-cover").onload=()=>{$("player-cover").style.opacity="1";};
+  $("dock-cover").onerror=()=>{$("dock-cover").style.opacity="0";};
+  $("dock-cover").onload=()=>{$("dock-cover").style.opacity="1";};
   $("player-cover").src=art(t.cover);$("dock-cover").src=art(t.cover);
+  const glowSrc=(art(t.cover)||"").replace(/^http:/,"https:");document.documentElement.style.setProperty("--art",glowSrc?`url("${glowSrc}")`:"none");
   $("dock-title").textContent=t.title;$("dock-artist").textContent=t.artist||"";
   $("player-favorite").textContent=library.favorites.some(x=>x.id===t.id)?"♥":"♡";
   $("official-links").innerHTML=officialLinks(t).map(([n,u])=>`<a href="${u}" target="_blank" rel="noopener">${n} ↗</a>`).join("");
@@ -263,7 +268,11 @@ async function fetchLyrics(t){
     const data=await getJSON("https://lrclib.net/api/search?"+p,9000);
     const hit=(data||[]).find(x=>x.syncedLyrics)||data?.[0];
     state.lyrics=parseLrc(hit?.syncedLyrics||hit?.plainLyrics||"");
-    $("lyrics-panel").innerHTML=state.lyrics.length?state.lyrics.map((l,i)=>`<div class="lyric-line" data-lyric="${i}">${esc(l.text)}</div>`).join(""):'<div class="lyrics-empty">暂未找到同步歌词</div>';
+    $("lyrics-panel").innerHTML=state.lyrics.length?state.lyrics.map((l,i)=>{
+      const ok=typeof l.time==="number"&&isFinite(l.time)&&l.time>=0;
+      return `<div class="lyric-line${ok?" seekable":""}" data-lyric="${i}" data-time="${ok?l.time.toFixed(3):""}"${ok?' tabindex="0" role="button" aria-label="跳转到这句歌词"':""}>${esc(l.text)}</div>`;
+    }).join(""):'<div class="lyrics-empty">暂未找到同步歌词</div>';
+    bindLyricSeek();
   }catch(e){$("lyrics-panel").innerHTML='<div class="lyrics-empty">歌词服务暂时不可用</div>';}
 }
 function updateLyrics(){
@@ -272,7 +281,36 @@ function updateLyrics(){
   let i=-1;for(let n=0;n<state.lyrics.length;n++){if(time>=state.lyrics[n].time)i=n;else break;}
   if(i===state.lyricIndex)return;state.lyricIndex=i;
   $("lyrics-panel").querySelectorAll(".lyric-line").forEach((el,n)=>el.classList.toggle("active",n===i));
-  const active=$("lyrics-panel").querySelector(".active");if(active)active.scrollIntoView({block:"center",behavior:"smooth"});
+  const panel=$("lyrics-panel"),active=panel.querySelector(".active");
+  if(active){
+    const pr=panel.getBoundingClientRect(),ar=active.getBoundingClientRect();
+    const delta=(ar.top-pr.top)-(pr.height-ar.height)/2;
+    if(Math.abs(delta)>1)panel.scrollTo({top:panel.scrollTop+delta,behavior:"smooth"});
+  }
+}
+function bindLyricSeek(){
+  const panel=$("lyrics-panel");
+  panel.querySelectorAll(".lyric-line.seekable").forEach(el=>{
+    const go=e=>{e.preventDefault();e.stopPropagation();seekToLyric(Number(el.dataset.lyric));};
+    el.addEventListener("click",go);
+    el.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "||e.key==="Spacebar")go(e);});
+  });
+}
+function seekToLyric(i){
+  const line=state.lyrics[i];
+  if(!line||!isFinite(line.time)||line.time<0){toast("这句歌词没有时间信息，无法跳转");return;}
+  if(!state.current){toast("还没有正在播放的歌曲");return;}
+  const dur=audio.duration;
+  const hasDur=isFinite(dur)&&dur>0;
+  let rangeOK=false;
+  try{for(let k=0;k<audio.seekable.length;k++){if(audio.seekable.end(k)>0){rangeOK=true;break;}}}catch(e){}
+  if(!hasDur&&!rangeOK){toast("当前音源不支持进度跳转");return;}
+  const target=hasDur?Math.min(line.time,Math.max(0,dur-0.3)):line.time;
+  try{audio.currentTime=target;}catch(e){toast("当前音源不支持进度跳转");return;}
+  state.lyricIndex=-2;updateLyrics();
+  const after=audio.currentTime||0;
+  if(Math.abs(after-target)>1.5)toast("该音源跳转受限，实际停在 "+fmt(after));
+  else toast("已跳转到 "+fmt(target));
 }
 function openPlayer(){if(!state.current){toast("先搜索并播放一首歌曲");return;}$("player-screen").classList.add("open");}
 function closePlayer(){$("player-screen").classList.remove("open");$("player-screen").setAttribute("aria-hidden","true");}
@@ -312,6 +350,7 @@ audio.addEventListener("timeupdate",()=>{
   const d=audio.duration||0,c=audio.currentTime||0;
   $("current-time").textContent=fmt(c);$("duration").textContent=fmt(d);
   if(document.activeElement!==$("seek"))$("seek").value=d?c/d*1000:0;
+  $("seek").style.setProperty("--p",(d?Math.min(100,c/d*100):0).toFixed(2)+"%");
   $("dock-progress").style.width=(d?c/d*100:0)+"%";updateLyrics();
 });
 audio.addEventListener("ended",()=>stepTrack(1));
