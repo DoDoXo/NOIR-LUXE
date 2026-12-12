@@ -1,209 +1,153 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<meta name="color-scheme" content="dark" />
-<meta name="theme-color" content="#08090b" />
-<meta name="description" content="NOIR LUXE 音乐播放器：音乐搜索、试听、歌词、收藏歌单与本地音乐。" />
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23d8bd83' d='M9 18V5l12-2v13'/%3E%3Ccircle cx='6' cy='18' r='3' fill='%23d8bd83'/%3E%3Ccircle cx='18' cy='16' r='3' fill='%23d8bd83'/%3E%3C/svg%3E" />
-<title>NOIR LUXE · 音乐播放器</title>
-<link rel="stylesheet" href="style.css" />
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#090806">
+<meta name="description" content="NOIR LUXE — 黑金质感多平台音乐播放器">
+<title>NOIR LUXE · Music</title>
+<link rel="stylesheet" href="style.css">
 </head>
-<body class="no-mini">
-<div id="app">
-  <aside id="sidebar">
-    <p class="brand">NOIR LUXE</p>
-    <p class="brand-sub">MUSIC · DISCOVER · LISTEN</p>
-    <nav id="side-nav"></nav>
-    <p class="side-sec">我的歌单</p>
-    <div id="side-playlists"></div>
-    <p class="note" style="margin:24px 8px 0;font-size:12px">收藏和歌单保存在这台设备的浏览器里，不会跨设备同步。</p>
+<body>
+<div class="ambient"></div>
+<div class="app-shell">
+  <aside class="sidebar">
+    <a class="brand" href="#" data-view="home"><span class="brand-mark">N</span><span><b>NOIR LUXE</b><small>MUSIC EXPERIENCE</small></span></a>
+    <div class="side-label">DISCOVER</div>
+    <button class="nav-link active" data-view="home"><i>⌂</i> 首页</button>
+    <button class="nav-link" data-view="search"><i>⌕</i> 音乐搜索</button>
+    <button class="nav-link" data-view="library"><i>♫</i> 我的音乐</button>
+    <div class="side-label side-gap">YOUR COLLECTION</div>
+    <button class="nav-link" data-library="favorites"><i>♡</i> 我的收藏</button>
+    <button class="nav-link" data-library="recent"><i>◷</i> 最近播放</button>
+    <button class="nav-link" data-library="playlists"><i>▤</i> 自建歌单</button>
+    <button class="nav-link" data-library="local"><i>＋</i> 本地音乐</button>
+    <div class="sidebar-foot"><span class="gold-dot"></span> CURATED FOR LISTENING</div>
   </aside>
 
-  <main id="main">
-    <!-- HOME -->
-    <section class="view" id="view-home">
+  <main class="main">
+    <header class="topbar">
+      <div class="mobile-brand">NOIR <span>LUXE</span></div>
+      <div class="breadcrumb" id="breadcrumb">首页 <span>/</span> 音乐空间</div>
+      <button class="round-btn" id="open-player-top" aria-label="打开播放器">♫</button>
+    </header>
+
+    <section class="view active" id="view-home">
       <div class="hero">
-        <h1>让音乐，回归纯粹。</h1>
-        <p>探索喜爱的音乐，沉浸聆听每一段旋律。支持多源搜索、歌词同步与本地音乐收藏。</p>
-        <form class="searchbar" id="home-search-form" style="margin-top:16px">
-          <label class="box"><span data-icon="search"></span>
-            <input id="home-search-input" type="search" placeholder="输入歌名 / 歌手…" autocomplete="off" enterkeyhint="search" />
-          </label>
-          <button class="btn primary" type="submit">搜索</button>
-        </form>
+        <div class="hero-copy">
+          <span class="eyebrow">THE SOUND OF ELEGANCE</span>
+          <h1>让每一段旋律<br><em>都有自己的光。</em></h1>
+          <p>一个空间，汇集你喜爱的音乐。探索多平台曲库，沉浸于纯粹聆听。</p>
+          <form class="search-form" id="home-search">
+            <input id="home-query" placeholder="搜索歌曲、歌手或专辑…" autocomplete="off">
+            <button class="gold-button">开始探索 <span>↗</span></button>
+          </form>
+        </div>
+        <div class="hero-art">
+          <div class="orbit orbit-one"></div><div class="orbit orbit-two"></div>
+          <div class="hero-disc"><div class="disc-label">NOIR<br><small>LUXE</small></div></div>
+          <div class="hero-caption">VOL. 01 <span>·</span> SOUND COLLECTION</div>
+        </div>
       </div>
 
-      <h2 class="sec">NOIR 精选<span class="sp"></span></h2>
-      <div class="featured" id="home-featured"></div>
-
-      <h2 class="sec">热门搜索</h2>
-      <div class="chips" id="hot-chips"></div>
-
-      <div class="quick">
-        <button id="quick-fav"><span class="qt"><span data-icon="heart"></span>我的收藏</span><span class="qd" id="quick-fav-d">还没有收藏</span></button>
-        <button id="quick-recent"><span class="qt"><span data-icon="history"></span>最近播放</span><span class="qd" id="quick-recent-d">还没有播放记录</span></button>
-        <button id="quick-playlists"><span class="qt"><span data-icon="list"></span>自建歌单</span><span class="qd" id="quick-playlists-d">还没有歌单</span></button>
-        <button id="quick-local"><span class="qt"><span data-icon="upload"></span>本地音乐</span><span class="qd" id="quick-local-d">导入自己的音频完整播放</span></button>
+      <div class="section-head"><div><span class="eyebrow">QUICK ACCESS</span><h2>音乐平台</h2></div><span class="section-note">OFFICIAL DESTINATIONS</span></div>
+      <div class="platform-grid">
+        <a class="platform-card qq" href="https://y.qq.com/" target="_blank" rel="noopener"><span class="platform-icon">Q</span><b>QQ 音乐</b><small>腾讯音乐 · 官方平台</small><span class="platform-arrow">↗</span></a>
+        <a class="platform-card netease" href="https://music.163.com/" target="_blank" rel="noopener"><span class="platform-icon">云</span><b>网易云音乐</b><small>发现好音乐</small><span class="platform-arrow">↗</span></a>
+        <a class="platform-card kuwo" href="https://www.kuwo.cn/" target="_blank" rel="noopener"><span class="platform-icon">酷</span><b>酷我音乐</b><small>海量音乐曲库</small><span class="platform-arrow">↗</span></a>
+        <a class="platform-card joox" href="https://www.joox.com/" target="_blank" rel="noopener"><span class="platform-icon">J</span><b>JOOX</b><small>Music for everyone</small><span class="platform-arrow">↗</span></a>
       </div>
 
-      <div id="home-recent-wrap" class="hidden">
-        <h2 class="sec">最近播放<span class="sp"></span>
-          <button class="btn small" id="home-recent-play">全部播放</button></h2>
-        <div class="tracks" id="home-recent"></div>
-      </div>
+      <div class="section-head"><div><span class="eyebrow">NOIR ORIGINALS</span><h2>NOIR 精选</h2></div><span class="section-note">BUILT-IN COLLECTION</span></div>
+      <div class="featured-grid" id="featured-grid"></div>
 
-      <h2 class="sec">主流平台全曲</h2>
-      <div class="card">
-        <p class="note" style="margin:0 0 12px">QQ音乐、网易云、酷我的完整版请到官方平台听，这里提供官方搜索入口（点开后在对应平台搜索同一首歌）：</p>
-        <div class="official" id="home-official"></div>
-      </div>
-
-      <p class="footer-note">
-        音源说明：试听来自 Apple 官方接口（30 秒）；完整版来自 Audius、Wikimedia Commons 与明确标注
-        Creative Commons / 公有领域许可的 Internet Archive，逐首标注许可；ccMixter 同为 CC 许可音乐，
-        但接口经常连接失败，默认关闭，可在搜索页勾选重试；歌词来自 LRCLIB。Jamendo 需要注册自己的
-        client_id，暂未启用。收藏、歌单和本地文件只保存在这台设备的浏览器里，不会跨设备同步，
-        清除浏览器数据后会丢失。
-      </p>
+      <div class="section-head"><div><span class="eyebrow">YOUR HISTORY</span><h2>最近播放</h2></div><button class="text-button" data-library="recent">查看全部 →</button></div>
+      <div class="track-list compact" id="home-recent"><div class="empty-state">播放过的歌曲会出现在这里。</div></div>
     </section>
 
-    <!-- SEARCH -->
     <section class="view" id="view-search">
-      <h1 class="page">搜索</h1>
-      <p class="sub">多个正规音源一起搜，完整版会排在前面并标注许可。</p>
-      <form class="searchbar" id="search-form">
-        <label class="box"><span data-icon="search"></span>
-          <input id="search-input" type="search" placeholder="输入歌名 / 歌手…" autocomplete="off" enterkeyhint="search" />
-        </label>
-        <button class="btn primary" type="submit" id="search-btn">搜索</button>
+      <div class="page-heading"><span class="eyebrow">DISCOVER MUSIC</span><h1>音乐搜索</h1><p>同时探索多个音乐平台，选择喜欢的版本开始聆听。</p></div>
+      <form class="search-form large-search" id="search-form">
+        <input id="search-query" placeholder="输入歌名、歌手或专辑…" autocomplete="off">
+        <button class="gold-button">搜索音乐 <span>⌕</span></button>
       </form>
-      <div class="src-toggles" id="src-toggles" role="group" aria-label="选择音源"></div>
-      <p class="statusline" id="search-status"></p>
-      <div id="search-body"></div>
-      <div style="text-align:center;margin-top:16px">
-        <button class="btn hidden" id="load-more">加载更多</button>
+      <div class="source-filter" id="source-filter">
+        <label><input type="checkbox" value="netease" checked> <span class="source-dot n"></span>网易云</label>
+        <label><input type="checkbox" value="qq" checked> <span class="source-dot q"></span>QQ 音乐</label>
+        <label><input type="checkbox" value="kuwo" checked> <span class="source-dot k"></span>酷我</label>
+        <label><input type="checkbox" value="joox" checked> <span class="source-dot j"></span>JOOX</label>
       </div>
+      <div class="search-status" id="search-status">输入关键词，开始探索四大音乐平台。</div>
+      <div class="track-list" id="search-results"></div>
     </section>
 
-    <!-- LIBRARY -->
     <section class="view" id="view-library">
-      <h1 class="page">歌单</h1>
-      <p class="sub">收藏和歌单保存在这台设备的浏览器里，刷新后还在，但不会跨设备同步；清除浏览器数据会丢失。</p>
-      <div class="seg" id="lib-seg" role="tablist">
-        <button data-lib="favorites" role="tab">收藏</button>
-        <button data-lib="playlists" role="tab">歌单</button>
-        <button data-lib="recent" role="tab">最近</button>
-        <button data-lib="local" role="tab">本地</button>
+      <div class="page-heading"><span class="eyebrow">YOUR MUSIC</span><h1>我的音乐</h1><p>收藏、歌单与本地音乐，属于你的私人音乐空间。</p></div>
+      <div class="library-tabs">
+        <button class="active" data-lib="favorites">收藏</button>
+        <button data-lib="playlists">歌单</button>
+        <button data-lib="recent">最近播放</button>
+        <button data-lib="local">本地音乐</button>
       </div>
-      <div id="lib-body"></div>
+      <div id="library-content"></div>
     </section>
   </main>
 </div>
 
-<!-- mini player -->
-<div id="mini" role="button" aria-label="打开播放页" tabindex="0"></div>
+<nav class="mobile-nav">
+  <button class="active" data-view="home"><span>⌂</span>首页</button>
+  <button data-view="search"><span>⌕</span>搜索</button>
+  <button data-view="library"><span>♫</span>我的</button>
+</nav>
 
-<!-- tab bar -->
-<nav id="tabbar" aria-label="主导航"></nav>
-
-<!-- fullscreen player -->
-<div id="player" role="dialog" aria-label="播放页">
-  <div class="bg" id="p-bg"></div>
-  <div class="shade"></div>
-  <div class="inner">
-    <div class="p-top">
-      <button class="p-icon" id="p-close" aria-label="返回列表"></button>
-      <div class="src" id="p-source"></div>
-      <button class="p-icon" id="p-fav" aria-label="收藏"></button>
-      <button class="p-icon" id="p-add" aria-label="加入歌单"></button>
-    </div>
-    <div class="p-body">
-      <div class="disc-zone">
-        <div class="disc-wrap" id="disc-wrap" role="button" aria-label="切换歌词" tabindex="0"></div>
-        <p class="disc-hint">点封面看歌词</p>
-      </div>
-      <div id="lyrics" aria-label="歌词"></div>
-    </div>
-    <div class="p-meta">
-      <div class="t" id="p-title">—</div>
-      <div class="a" id="p-artist"></div>
-      <div class="lic" id="p-license"></div>
-    </div>
-    <div class="p-seek">
-      <span id="p-cur">0:00</span>
-      <input type="range" id="p-seek" min="0" max="1000" value="0" aria-label="播放进度" />
-      <span id="p-dur">0:00</span>
-    </div>
-    <div class="p-controls">
-      <div>
-        <button class="p-icon" id="p-mode" aria-label="播放模式"></button>
-        <span class="mode-label" id="p-mode-label">列表循环</span>
-      </div>
-      <button class="p-icon p-skip" id="p-prev" aria-label="上一首"></button>
-      <button class="p-play" id="p-play" aria-label="播放或暂停"></button>
-      <button class="p-icon p-skip" id="p-next" aria-label="下一首"></button>
-      <div>
-        <button class="p-icon" id="p-queue-btn" aria-label="播放队列"></button>
-        <span class="mode-label" id="p-queue-label">队列</span>
-      </div>
-    </div>
-    <div class="p-bottom">
-      <div class="p-vol">
-        <button class="p-icon" id="p-mute" aria-label="静音"></button>
-        <input type="range" id="p-volume" min="0" max="100" value="80" aria-label="音量" />
-      </div>
-      <button class="p-icon" id="p-lyrics-btn" aria-label="歌词"></button>
-    </div>
-    <div class="p-official" id="p-official"></div>
+<div class="player-dock" id="player-dock">
+  <button class="dock-track" id="dock-open">
+    <img id="dock-cover" src="" alt="">
+    <span><b id="dock-title">尚未选择歌曲</b><small id="dock-artist">搜索一首歌，开始聆听</small></span>
+  </button>
+  <div class="dock-controls">
+    <button id="dock-prev" aria-label="上一首">|◀</button>
+    <button class="dock-play" id="dock-play" aria-label="播放">▶</button>
+    <button id="dock-next" aria-label="下一首">▶|</button>
   </div>
+  <div class="dock-progress"><span id="dock-progress"></span></div>
 </div>
 
-<!-- queue sheet -->
-<div class="sheet-wrap" id="queue-sheet">
-  <div class="mask" data-close-sheet></div>
-  <div class="sheet">
-    <h3><span id="queue-title">播放队列</span><span class="sp"></span>
-      <button class="icon-btn" data-close-sheet aria-label="关闭"></button></h3>
-    <p class="hint" id="queue-hint"></p>
-    <div class="list tracks" id="queue-list"></div>
-  </div>
-</div>
-
-<!-- add to playlist sheet -->
-<div class="sheet-wrap" id="add-sheet">
-  <div class="mask" data-close-sheet></div>
-  <div class="sheet">
-    <h3>加入歌单<span class="sp"></span>
-      <button class="icon-btn" data-close-sheet aria-label="关闭"></button></h3>
-    <p class="hint" id="add-hint"></p>
-    <div class="list" id="add-list"></div>
-    <form class="create-row" id="add-create-form" style="margin:14px 0 0">
-      <input id="add-create-input" type="text" placeholder="新建歌单名称，如：睡前听的" maxlength="60" />
-      <button class="btn primary" type="submit">创建并加入</button>
-    </form>
-  </div>
-</div>
-
-<!-- confirm / prompt modal -->
-<div class="modal-wrap" id="modal">
-  <div class="mask"></div>
-  <div class="modal">
-    <h3 id="modal-title"></h3>
-    <p id="modal-text"></p>
-    <input type="text" id="modal-input" class="hidden" maxlength="60" />
-    <div class="row">
-      <button class="btn" id="modal-cancel">取消</button>
-      <button class="btn primary" id="modal-ok">确定</button>
+<div class="player-screen" id="player-screen" aria-hidden="true">
+  <div class="player-backdrop" id="player-backdrop"></div>
+  <div class="player-screen-inner">
+    <div class="player-topline">
+      <button class="round-btn" id="close-player">⌄</button>
+      <div><span class="eyebrow">NOW PLAYING</span><b id="player-source">NOIR LUXE</b></div>
+      <button class="round-btn" id="player-favorite">♡</button>
+    </div>
+    <div class="player-main">
+      <div class="album-art-wrap"><img id="player-cover" src="" alt=""><div class="vinyl-ring"></div></div>
+      <div class="player-info"><span class="eyebrow">SELECTED TRACK</span><h2 id="player-title">尚未选择歌曲</h2><p id="player-artist">搜索一首歌，开始聆听</p><div class="quality-tag" id="player-quality">NOIR LUXE</div></div>
+      <div class="lyrics-panel" id="lyrics-panel"><div class="lyrics-empty">歌词将在这里同步显示</div></div>
+    </div>
+    <div class="player-controls">
+      <div class="time-row"><span id="current-time">0:00</span><input type="range" id="seek" min="0" max="1000" value="0"><span id="duration">0:00</span></div>
+      <div class="control-row">
+        <button id="mode-button" title="切换播放模式">↻</button>
+        <button id="prev-track">|◀</button>
+        <button class="main-play" id="main-play">▶</button>
+        <button id="next-track">▶|</button>
+        <button id="volume-button" title="静音">◖))</button>
+      </div>
+      <div class="volume-row"><span>音量</span><input id="volume" type="range" min="0" max="1" step="0.01" value="0.8"></div>
+    </div>
+    <div class="official-jump">
+      <span class="eyebrow">LISTEN ON OFFICIAL PLATFORMS</span>
+      <div id="official-links"></div>
+      <p>平台跳转会在新页面打开；返回播放器后，当前播放与搜索状态会保留。</p>
     </div>
   </div>
 </div>
 
-<div id="toast" role="status"></div>
-<input type="file" id="file-input" accept="audio/*,.mp3,.m4a,.aac,.ogg,.oga,.wav,.flac" multiple class="hidden" />
+<div class="toast" id="toast"></div>
+<input type="file" id="local-files" accept="audio/*,.mp3,.m4a,.aac,.ogg,.wav,.flac" multiple hidden>
 <audio id="audio" preload="metadata"></audio>
-
 <script src="script.js"></script>
 </body>
 </html>
