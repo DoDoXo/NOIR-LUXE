@@ -602,7 +602,8 @@
       document.documentElement.classList.remove("scroll-locked");
       var b=document.body;
       b.style.position="";b.style.top="";b.style.left="";b.style.right="";b.style.width="";
-      window.scrollTo(0,savedY);
+      try{window.scrollTo({top:savedY,left:0,behavior:"instant"});}
+      catch(e){window.scrollTo(0,savedY);}
     }
   }
   if(window.MutationObserver){
