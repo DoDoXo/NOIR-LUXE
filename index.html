@@ -27,7 +27,7 @@
 
   <main class="main">
     <header class="topbar">
-      <div class="mobile-brand">NOIR <span>LUXE</span></div>
+      <div class="mobile-brand"><span class="brand-name">NOIR LUXE</span><small>Music</small></div>
       <div class="breadcrumb" id="breadcrumb">首页 <span>/</span> 音乐空间</div>
       <button class="round-btn" id="open-player-top" aria-label="打开播放器">♫</button>
     </header>
@@ -39,8 +39,8 @@
           <h1>让每一段旋律<br><em>都有自己的光。</em></h1>
           <p>一个空间，汇集你喜爱的音乐。探索多平台曲库，沉浸于纯粹聆听。</p>
           <form class="search-form" id="home-search">
-            <input id="home-query" placeholder="搜索歌曲、歌手或专辑…" autocomplete="off">
-            <button class="gold-button">开始探索 <span>↗</span></button>
+            <input id="home-query" placeholder="搜索你喜欢的音乐…" autocomplete="off">
+            <button class="gold-button">开始探索 <span>⌕</span></button>
           </form>
         </div>
         <div class="hero-art">
@@ -52,8 +52,8 @@
 
       <div class="section-head"><div><span class="eyebrow">QUICK ACCESS</span><h2>音乐平台</h2></div><span class="section-note">OFFICIAL DESTINATIONS</span></div>
       <div class="platform-grid">
-        <a class="platform-card qq" href="https://y.qq.com/" target="_blank" rel="noopener"><span class="platform-icon">Q</span><b>QQ 音乐</b><small>腾讯音乐 · 官方平台</small><span class="platform-arrow">↗</span></a>
         <a class="platform-card netease" href="https://music.163.com/" target="_blank" rel="noopener"><span class="platform-icon">云</span><b>网易云音乐</b><small>发现好音乐</small><span class="platform-arrow">↗</span></a>
+        <a class="platform-card qq" href="https://y.qq.com/" target="_blank" rel="noopener"><span class="platform-icon">Q</span><b>QQ 音乐</b><small>腾讯音乐 · 官方平台</small><span class="platform-arrow">↗</span></a>
         <a class="platform-card kuwo" href="https://www.kuwo.cn/" target="_blank" rel="noopener"><span class="platform-icon">酷</span><b>酷我音乐</b><small>海量音乐曲库</small><span class="platform-arrow">↗</span></a>
         <a class="platform-card joox" href="https://www.joox.com/" target="_blank" rel="noopener"><span class="platform-icon">J</span><b>JOOX</b><small>Music for everyone</small><span class="platform-arrow">↗</span></a>
       </div>
@@ -95,14 +95,15 @@
 </div>
 
 <nav class="mobile-nav">
-  <button class="active" data-view="home"><span>⌂</span>首页</button>
-  <button data-view="search"><span>⌕</span>搜索</button>
-  <button data-view="library"><span>♫</span>我的</button>
+  <button class="active" data-view="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11.5 12 4l8 7.5"/><path d="M6.5 9.5V20h11V9.5"/></svg>首页</button>
+  <button data-view="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>搜索</button>
+  <button data-library="favorites"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7-4.6-9.3-9C1.2 7.9 3 4.5 6.4 4.5c2 0 3.4 1.1 5.6 3.4 2.2-2.3 3.6-3.4 5.6-3.4C21 4.5 22.8 7.9 21.3 11 19 15.4 12 20 12 20Z"/></svg>收藏</button>
+  <button data-view="library"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8.2" r="3.6"/><path d="M5 20c1.4-3.4 4-5 7-5s5.6 1.6 7 5"/></svg>我的</button>
 </nav>
 
 <div class="player-dock" id="player-dock">
   <button class="dock-track" id="dock-open">
-    <img id="dock-cover" src="" alt="">
+    <img id="dock-cover" src="assets/covers/midnight-velvet.jpg" alt="">
     <span><b id="dock-title">尚未选择歌曲</b><small id="dock-artist">搜索一首歌，开始聆听</small></span>
   </button>
   <div class="dock-controls">
@@ -122,9 +123,8 @@
       <button class="round-btn" id="player-favorite">♡</button>
     </div>
     <div class="player-main">
-      <div class="album-art-wrap"><img id="player-cover" src="" alt=""><div class="vinyl-ring"></div></div>
-      <div class="player-info"><span class="eyebrow">SELECTED TRACK</span><h2 id="player-title">尚未选择歌曲</h2><p id="player-artist">搜索一首歌，开始聆听</p><div class="quality-tag" id="player-quality">NOIR LUXE</div></div>
-      <div class="lyrics-panel" id="lyrics-panel"><div class="lyrics-empty">歌词将在这里同步显示</div></div>
+      <button class="album-art-wrap" id="open-lyrics-cover" aria-label="查看歌词"><img id="player-cover" src="assets/covers/midnight-velvet.jpg" alt=""><div class="vinyl-ring"></div><span class="cover-lyrics-hint"><span>♪</span>歌词 ›</span></button>
+      <div class="player-info"><span class="eyebrow">SELECTED TRACK</span><h2 id="player-title">尚未选择歌曲</h2><p id="player-artist">搜索一首歌，开始聆听</p><div class="quality-tag" id="player-quality">NOIR LUXE</div><button class="lyrics-entry" id="open-lyrics"><span>♪</span>查看歌词 ›</button></div>
     </div>
     <div class="player-controls">
       <div class="time-row"><span id="current-time">0:00</span><input type="range" id="seek" min="0" max="1000" value="0"><span id="duration">0:00</span></div>
@@ -145,9 +145,32 @@
   </div>
 </div>
 
+<div class="lyrics-screen" id="lyrics-screen" aria-hidden="true">
+  <div class="lyrics-backdrop"></div>
+  <div class="lyrics-screen-inner">
+    <div class="lyrics-topline">
+      <button class="round-btn lyrics-back" id="close-lyrics" aria-label="返回播放页">‹</button>
+      <div class="lyrics-heading"><b id="lyrics-title">尚未选择歌曲</b><small id="lyrics-artist">搜索一首歌，开始聆听</small></div>
+      <button class="round-btn" id="lyrics-favorite" aria-label="收藏">♡</button>
+    </div>
+    <div class="lyrics-panel" id="lyrics-panel"><div class="lyrics-empty">歌词将在这里同步显示</div></div>
+    <div class="lyrics-controls">
+      <div class="time-row"><span id="lyrics-current-time">0:00</span><input type="range" id="lyrics-seek" min="0" max="1000" value="0" aria-label="播放进度"><span id="lyrics-duration">0:00</span></div>
+      <div class="lyrics-capsule">
+        <button id="lyrics-mode" title="切换播放模式" aria-label="切换播放模式">↻</button>
+        <button id="lyrics-prev" aria-label="上一首">|◀</button>
+        <button class="lyrics-play" id="lyrics-play" aria-label="播放">▶</button>
+        <button id="lyrics-next" aria-label="下一首">▶|</button>
+        <button id="lyrics-volume" title="静音" aria-label="静音">◖))</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 <input type="file" id="local-files" accept="audio/*,.mp3,.m4a,.aac,.ogg,.wav,.flac" multiple hidden>
 <audio id="audio" preload="metadata"></audio>
 <script src="script.js"></script>
+<script src="ui.js"></script>
 </body>
 </html>
