@@ -491,3 +491,84 @@
     playerInner.addEventListener("touchcancel",function(){end(true);},{passive:true});
   })();
 })();
+
+/* Lyrics screen open/close + control sync (UI only).
+   The preview build kept these bindings in its main script; the
+   formal project script.js must stay byte-identical, so they live
+   here. Playback itself is delegated to the existing player
+   controls / audio element — no source or playback logic here. */
+(function(){
+  var screen=document.getElementById("lyrics-screen");
+  if(!screen)return;
+  var audio=document.getElementById("audio");
+  function $(id){return document.getElementById(id);}
+  function syncMeta(){
+    var t=$("player-title"),a=$("player-artist");
+    if(t&&$("lyrics-title"))$("lyrics-title").textContent=t.textContent;
+    if(a&&$("lyrics-artist"))$("lyrics-artist").textContent=a.textContent;
+    var f=$("player-favorite");
+    if(f&&$("lyrics-favorite"))$("lyrics-favorite").textContent=f.textContent;
+  }
+  function syncPlay(){
+    var m=$("main-play");
+    if(m&&$("lyrics-play"))$("lyrics-play").textContent=m.textContent;
+  }
+  function fmt(s){s=Math.max(0,Math.floor(s||0));return Math.floor(s/60)+":"+String(s%60).padStart(2,"0");}
+  function syncTime(){
+    if(!audio)return;
+    var d=audio.duration||0,c=audio.currentTime||0;
+    if($("lyrics-current-time"))$("lyrics-current-time").textContent=fmt(c);
+    if($("lyrics-duration"))$("lyrics-duration").textContent=fmt(d);
+    var seek=$("lyrics-seek");
+    if(seek&&document.activeElement!==seek){
+      seek.value=d?c/d*1000:0;
+      seek.style.setProperty("--p",(d?Math.min(100,c/d*100):0).toFixed(2)+"%");
+    }
+  }
+  function openLyrics(){
+    syncMeta();syncPlay();syncTime();
+    screen.classList.add("open");
+    screen.setAttribute("aria-hidden","false");
+  }
+  function closeLyrics(){
+    screen.classList.remove("open");
+    screen.setAttribute("aria-hidden","true");
+  }
+  window.openLyrics=openLyrics;
+  window.closeLyrics=closeLyrics;
+  ["open-lyrics-cover","open-lyrics"].forEach(function(id){
+    var el=$(id);if(el)el.addEventListener("click",openLyrics);
+  });
+  var back=$("close-lyrics");
+  if(back)back.addEventListener("click",closeLyrics);
+  document.addEventListener("keydown",function(e){
+    if(e.key==="Escape"&&screen.classList.contains("open"))closeLyrics();
+  });
+  /* delegate transport to the existing player controls */
+  [["lyrics-play","main-play"],["lyrics-prev","prev-track"],
+   ["lyrics-next","next-track"],["lyrics-mode","mode-button"],
+   ["lyrics-volume","volume-button"],["lyrics-favorite","player-favorite"]
+  ].forEach(function(pair){
+    var from=$(pair[0]),to=$(pair[1]);
+    if(from&&to)from.addEventListener("click",function(){to.click();setTimeout(function(){syncPlay();syncMeta();},60);});
+  });
+  var lseek=$("lyrics-seek");
+  if(lseek&&audio)lseek.addEventListener("input",function(){
+    if(audio.duration)audio.currentTime=audio.duration*Number(lseek.value)/1000;
+    syncTime();
+  });
+  if(audio){
+    audio.addEventListener("timeupdate",syncTime);
+    audio.addEventListener("loadedmetadata",syncTime);
+    audio.addEventListener("play",syncPlay);
+    audio.addEventListener("pause",syncPlay);
+  }
+  if(window.MutationObserver){
+    ["player-title","player-artist","player-favorite"].forEach(function(id){
+      var el=$(id);if(el)new MutationObserver(syncMeta).observe(el,{childList:true,characterData:true,subtree:true});
+    });
+    var mp=$("main-play");
+    if(mp)new MutationObserver(syncPlay).observe(mp,{childList:true,characterData:true,subtree:true});
+  }
+  syncMeta();syncPlay();syncTime();
+})();
