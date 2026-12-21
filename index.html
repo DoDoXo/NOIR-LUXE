@@ -1,87 +1,89 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-theme="aurora">
+<html lang="zh-CN" data-theme="apple" data-appearance="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#05070d" />
+  <meta name="theme-color" content="#07080f" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>NOIR LUXE · 液态玻璃音乐空间</title>
-  <link rel="stylesheet" href="style.css?v=20261221" />
+  <title>NOIR LUXE · Apple Liquid Glass 音乐空间</title>
+  <link rel="stylesheet" href="style.css?v=20261221-ios27" />
 </head>
 <body>
-  <!-- Ambient Aurora Backdrop (CineVault / 影匣 Liquid Glass) -->
-  <div class="ambient" aria-hidden="true">
-    <div class="ambient__orb ambient__orb--1"></div>
-    <div class="ambient__orb ambient__orb--2"></div>
-    <div class="ambient__orb ambient__orb--3"></div>
+  <!-- Spatial Fluid Mesh Wallpaper -->
+  <div class="spatial-bg" aria-hidden="true">
+    <div class="spatial-art-wash"></div>
+    <div class="mesh-blob mesh-blob--1"></div>
+    <div class="mesh-blob mesh-blob--2"></div>
+    <div class="mesh-blob mesh-blob--3"></div>
+    <div class="mesh-blob mesh-blob--4"></div>
   </div>
 
   <div class="app-shell">
-    <!-- Desktop Liquid Glass Sidebar -->
-    <aside class="sidebar" aria-label="主导航">
+    <!-- Detached Floating Liquid Glass Sidebar -->
+    <aside class="sidebar lg-surface" aria-label="主导航">
       <div>
         <button id="brand-home-btn" class="brand" aria-label="返回首页">
-          <div class="brand__mark">N</div>
+          <div class="brand__icon">♫</div>
           <div>
-            <div class="brand__name">NOIR LUXE</div>
-            <div class="brand__sub">Liquid Glass Audio</div>
+            <div class="brand__title">NOIR LUXE</div>
+            <div class="brand__sub">Liquid Glass 27</div>
           </div>
         </button>
 
-        <div class="side-group">
-          <div class="side-label">发现 · Discover</div>
+        <div class="side-section">
+          <div class="side-label">现在就听</div>
           <nav class="side-nav">
             <button data-nav="home" class="nav-item active">
-              <span class="nav-item__left">
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6.5h-5V21H4a1 1 0 0 1-1-1v-9.5Z"/></svg>
-                <span>首页空间</span>
+              <span class="nav-item__l">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6.5h-5V21H4a1 1 0 0 1-1-1v-9.5Z"/></svg>
+                <span>每日推荐</span>
               </span>
             </button>
             <button data-nav="search" class="nav-item">
-              <span class="nav-item__left">
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-                <span>聚合搜索</span>
+              <span class="nav-item__l">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                <span>智能搜索</span>
               </span>
             </button>
             <button data-nav="sources" class="nav-item">
-              <span class="nav-item__left">
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="9"/><path d="M2 12h20M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
-                <span>音乐源管理</span>
+              <span class="nav-item__l">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M2 12h20M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
+                <span>音源与汽水</span>
               </span>
-              <span id="badge-sources" class="nav-badge">5</span>
+              <span id="badge-sources" class="nav-badge">6</span>
             </button>
           </nav>
         </div>
 
-        <div class="side-group">
-          <div class="side-label">我的音乐 · Collection</div>
+        <div class="side-section">
+          <div class="side-label">资料库</div>
           <nav class="side-nav">
             <button data-nav="library" data-tab="favorites" data-sub="favorites" class="nav-item">
-              <span class="nav-item__left">
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 20.5s-7.5-4.8-9.5-9.2C.9 7.8 3.2 4.5 6.8 4.5c2.1 0 3.7 1.1 5.2 2.8 1.5-1.7 3.1-2.8 5.2-2.8 3.6 0 5.9 3.3 4.3 6.8-2 4.4-9.5 9.2-9.5 9.2Z"/></svg>
-                <span>我的收藏</span>
+              <span class="nav-item__l">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20.5s-7.5-4.8-9.5-9.2C.9 7.8 3.2 4.5 6.8 4.5c2.1 0 3.7 1.1 5.2 2.8 1.5-1.7 3.1-2.8 5.2-2.8 3.6 0 5.9 3.3 4.3 6.8-2 4.4-9.5 9.2-9.5 9.2Z"/></svg>
+                <span>喜爱歌曲</span>
               </span>
               <span id="badge-favorites" class="nav-badge">0</span>
             </button>
             <button data-nav="library" data-tab="playlists" data-sub="playlists" class="nav-item">
-              <span class="nav-item__left">
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4 6h16M4 12h12M4 18h8"/><circle cx="18" cy="17" r="2.5"/><path d="M20.5 17v-6"/></svg>
+              <span class="nav-item__l">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h12M4 18h8"/><circle cx="18" cy="17" r="2.5"/><path d="M20.5 17v-6"/></svg>
                 <span>自建歌单</span>
               </span>
               <span id="badge-playlists" class="nav-badge">0</span>
             </button>
             <button data-nav="library" data-tab="history" data-sub="history" class="nav-item">
-              <span class="nav-item__left">
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>
+              <span class="nav-item__l">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>
                 <span>最近播放</span>
               </span>
               <span id="badge-history" class="nav-badge">0</span>
             </button>
             <button data-nav="library" data-tab="local" data-sub="local" class="nav-item">
-              <span class="nav-item__left">
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/></svg>
-                <span>本地音乐</span>
+              <span class="nav-item__l">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/></svg>
+                <span>本地无损</span>
               </span>
               <span id="badge-local" class="nav-badge">0</span>
             </button>
@@ -90,299 +92,251 @@
       </div>
 
       <div class="sidebar-foot">
-        <div class="theme-dots">
-          <span>液态光色</span>
-          <div class="theme-swatches" role="group" aria-label="切换液态玻璃主题">
-            <button class="swatch active" data-set-theme="aurora" title="极光蓝（影匣默认）" style="background:linear-gradient(135deg,#35d6ff,#5b61ff)"></button>
-            <button class="swatch" data-set-theme="noir" title="黑金奢雅" style="background:linear-gradient(135deg,#f0d7a3,#8a6a32)"></button>
-            <button class="swatch" data-set-theme="ember" title="炽焰晚霞" style="background:linear-gradient(135deg,#ff8a4c,#ff477e)"></button>
-            <button class="swatch" data-set-theme="forest" title="翡翠森光" style="background:linear-gradient(135deg,#2de3a0,#1b9aaa)"></button>
-            <button class="swatch" data-set-theme="void" title="纯黑深空" style="background:linear-gradient(135deg,#4f8cff,#111827)"></button>
+        <div class="appearance-row">
+          <span>液态玻璃</span>
+          <div class="swatches">
+            <button class="swatch active" data-set-theme="apple" title="Apple 霓虹红" style="background:linear-gradient(135deg,#ff2d6f,#7c5cff)"></button>
+            <button class="swatch" data-set-theme="aurora" title="极光冰蓝" style="background:linear-gradient(135deg,#24d8ff,#5b61ff)"></button>
+            <button class="swatch" data-set-theme="champagne" title="黑金香槟" style="background:linear-gradient(135deg,#f0c97e,#8c5c2e)"></button>
           </div>
         </div>
         <button id="open-shortcuts-btn" class="nav-item" style="padding:8px 12px;font-size:12.5px">
-          <span class="nav-item__left">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M8 13h8"/></svg>
-            <span>键盘快捷键</span>
+          <span class="nav-item__l">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M8 13h8"/></svg>
+            <span>快捷键</span>
           </span>
           <span class="nav-badge">?</span>
         </button>
       </div>
     </aside>
 
-    <!-- Main Content Column -->
+    <!-- Main Area -->
     <div class="main-wrap">
-      <header class="topbar">
+      <!-- Floating Liquid Glass Topbar Capsule -->
+      <header class="topbar lg-surface">
         <div class="topbar-left">
-          <button id="mobile-brand-btn" class="mobile-brand" aria-label="返回首页">
-            <div class="brand__mark">N</div>
-            <div>
-              <div class="brand__name" style="font-size:15px">NOIR LUXE</div>
-            </div>
+          <button id="mobile-brand-btn" class="mobile-brand" aria-label="首页">
+            <div class="brand__icon">♫</div>
+            <span style="font-weight:800;font-size:15px">NOIR LUXE</span>
           </button>
-          <div id="breadcrumb" class="breadcrumb">
-            <b>首页空间</b><span class="sep">/</span><span>Liquid Glass Audio</span>
+          <div id="topbar-heading" class="topbar-title">
+            每日推荐<span class="topbar-sub">Apple Liquid Glass · 自动换源</span>
           </div>
         </div>
 
         <div class="topbar-actions">
-          <div class="eq-pill" title="均衡器音效预设">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" style="color:var(--accent)"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M2 14h4M10 8h4M18 16h4"/></svg>
+          <div class="eq-select-pill" title="音效预设">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--accent)"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M2 14h4M10 8h4M18 16h4"/></svg>
             <select id="eq-select" aria-label="音效预设">
               <option value="flat">原声均衡</option>
               <option value="vinyl">暖黑胶</option>
-              <option value="jazz">爵士大厅</option>
+              <option value="jazz">空间爵士</option>
               <option value="midnight">深夜低音</option>
             </select>
           </div>
 
-          <button id="theme-cycle-btn" class="icon-btn" title="切换液态玻璃氛围光色" aria-label="切换主题光色">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+          <button id="appearance-toggle-btn" class="lg-orb" title="切换深色/浅色液态玻璃" aria-label="切换明暗外观">
+            <svg id="appearance-icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
           </button>
 
-          <button id="open-queue-top" class="icon-btn icon-btn--badge" title="播放队列 (Q)" aria-label="打开播放队列">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4 6h16M4 12h10M4 18h10"/><path d="m17 14 4 3-4 3v-6Z"/></svg>
+          <button id="open-queue-top" class="lg-orb" title="播放队列 (Q)" aria-label="播放队列">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h10M4 18h10"/><path d="m17 14 4 3-4 3v-6Z"/></svg>
             <span id="queue-count-dot" class="count-dot">4</span>
           </button>
 
-          <button id="open-player-top" class="icon-btn" title="展开沉浸播放器" aria-label="展开全屏播放器">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+          <button id="open-player-top" class="lg-orb" title="展开沉浸播放器" aria-label="展开全屏播放器">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
           </button>
         </div>
       </header>
 
       <main class="main-container">
-        <!-- VIEW: HOME -->
+        <!-- VIEW: HOME (DAILY RECOMMENDATIONS + ORIGINALS + RECENT) -->
         <section id="view-home" class="view active">
-          <div class="hero glass-panel">
-            <div style="position:relative;z-index:1">
-              <div class="eyebrow">APPLE LIQUID GLASS · MULTI-SOURCE HI-FI</div>
-              <h1>让每一段旋律<br/>都有通透的光泽。</h1>
-              <p>融合影匣级 Apple Liquid Glass 液态玻璃质感与多平台实时聚合音源，支持网易云、QQ 音乐、酷我、JOOX、Apple Music 与本地无损导入。</p>
-              <form id="home-search-form" class="search-bar">
-                <svg class="search-ic" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-                <input id="home-query" type="text" placeholder="搜索周杰伦、陈奕迅、林俊杰或任意歌名..." autocomplete="off" />
-                <button type="submit" class="btn btn-primary btn-sm">搜索音源</button>
+          <div class="home-hero lg-surface">
+            <div>
+              <div class="date-pill"><i></i><span id="today-date-label">今日推荐 · LIQUID GLASS 27</span></div>
+              <h1>纯净聆听，<br/>自动寻源无打扰。</h1>
+              <p>同名歌曲自动合并只显示一条，播放失败自动无缝切换至可用音源（汽水音乐、网易云、QQ、酷我、JOOX、Apple 试听）。</p>
+              <form id="home-search-form" class="search-capsule lg-surface">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--muted);flex-shrink:0"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                <input id="home-query" type="text" placeholder="搜一首歌名或歌手，自动去重合并最优音源..." autocomplete="off" />
+                <button type="submit" class="lg-btn lg-btn--primary lg-btn--sm">搜索</button>
               </form>
             </div>
 
-            <div class="hero-visual" style="position:relative;z-index:1">
-              <div id="hero-vinyl-stage" class="vinyl-stage" title="点击播放/暂停">
-                <div class="vinyl-glow"></div>
-                <div id="hero-vinyl" class="vinyl-disc paused">
-                  <div id="hero-vinyl-center" class="vinyl-center">
-                    <span>NOIR</span>
-                  </div>
+            <div class="daily-hero-card">
+              <div class="daily-hero-top">
+                <div class="daily-cal">
+                  <small id="cal-month">DEC</small>
+                  <b id="cal-day">21</b>
+                </div>
+                <div style="text-align:right">
+                  <div style="font-size:11px;font-weight:700;opacity:0.75;letter-spacing:0.1em">DAILY MIX</div>
+                  <div style="font-size:17px;font-weight:800">每日推荐歌单</div>
                 </div>
               </div>
-              <div id="hero-now-label" class="hero-now-caption">点击精选或搜索即可沉浸聆听</div>
+              <div style="font-size:12.5px;color:var(--ink-soft);line-height:1.55">
+                根据今日日期为你精选 8 首高口碑华语与流行金曲，点击即可自动匹配高音质音源与同步歌词。
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <button id="play-all-daily" class="lg-btn lg-btn--primary lg-btn--sm" style="flex:1">▶ 播放每日推荐</button>
+                <button id="refresh-daily-btn" class="lg-btn lg-btn--sm">换一批</button>
+              </div>
             </div>
           </div>
 
-          <!-- NOIR Built-in Originals -->
+          <!-- Daily Recommendations Grid -->
           <div class="section">
             <div class="section-head">
               <div>
-                <div class="eyebrow">BUILT-IN ORIGINALS</div>
+                <h2>每日推荐</h2>
+                <div class="sub" id="daily-subtitle">今日专属歌单 · 点击即自动匹配最佳音源</div>
+              </div>
+              <button id="refresh-daily-btn-2" class="lg-btn lg-btn--sm">↻ 换一批</button>
+            </div>
+            <div id="daily-grid" class="daily-grid"></div>
+          </div>
+
+          <!-- Built-in NOIR Originals -->
+          <div class="section">
+            <div class="section-head">
+              <div>
                 <h2>NOIR 精选原声</h2>
+                <div class="sub">随站内置 · 零延迟无损体验</div>
               </div>
-              <button id="play-all-originals" class="btn btn-sm">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.14v14l11-7-11-7Z"/></svg>
-                <span>播放全部</span>
-              </button>
+              <button id="play-all-originals" class="lg-btn lg-btn--sm">▶ 播放全部</button>
             </div>
-            <div id="originals-grid" class="originals-grid"></div>
-          </div>
-
-          <!-- Live Multi-Source Quick Jump -->
-          <div class="section">
-            <div class="section-head">
-              <div>
-                <div class="eyebrow">LIVE AGGREGATED SOURCES</div>
-                <h2>五大在线音乐源</h2>
-              </div>
-              <button id="home-manage-sources" class="btn btn-sm">管理与测速</button>
-            </div>
-            <div class="source-grid">
-              <button class="source-card glass-card" data-quick-source="netease">
-                <div class="source-card__left">
-                  <div class="source-badge-ic src-netease">云</div>
-                  <div><b>网易云音乐</b><small>GD Studio 全曲</small></div>
-                </div>
-              </button>
-              <button class="source-card glass-card" data-quick-source="qq">
-                <div class="source-card__left">
-                  <div class="source-badge-ic src-qq">Q</div>
-                  <div><b>QQ 音乐</b><small>vkeys 实时源</small></div>
-                </div>
-              </button>
-              <button class="source-card glass-card" data-quick-source="kuwo">
-                <div class="source-card__left">
-                  <div class="source-badge-ic src-kuwo">酷</div>
-                  <div><b>酷我音乐</b><small>oiapi 完整曲库</small></div>
-                </div>
-              </button>
-              <button class="source-card glass-card" data-quick-source="joox">
-                <div class="source-card__left">
-                  <div class="source-badge-ic src-joox">J</div>
-                  <div><b>JOOX</b><small>高码率 + 双源容灾</small></div>
-                </div>
-              </button>
-              <button class="source-card glass-card" data-quick-source="apple">
-                <div class="source-card__left">
-                  <div class="source-badge-ic src-apple"></div>
-                  <div><b>Apple Music</b><small>官方试听兜底</small></div>
-                </div>
-              </button>
-            </div>
+            <div id="originals-grid" class="daily-grid"></div>
           </div>
 
           <!-- Recent History -->
           <div class="section">
             <div class="section-head">
               <div>
-                <div class="eyebrow">RECENTLY PLAYED</div>
                 <h2>最近播放</h2>
               </div>
-              <button id="home-see-history" class="btn btn-sm">查看全部</button>
+              <button id="home-see-history" class="lg-btn lg-btn--sm">查看全部</button>
             </div>
             <div id="home-history-list" class="track-list"></div>
           </div>
         </section>
 
-        <!-- VIEW: SEARCH -->
+        <!-- VIEW: SMART DEDUPED SEARCH -->
         <section id="view-search" class="view">
-          <div class="page-head">
-            <div class="eyebrow">MULTI-SOURCE SEARCH</div>
-            <h1>全网聚合搜索</h1>
-            <p>并行检索已启用的音乐源，点击即实时解析最新播放地址与同步歌词。</p>
-          </div>
-
-          <form id="search-form" class="search-bar">
-            <svg class="search-ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-            <input id="search-input" type="text" placeholder="输入歌名、歌手或专辑，按 Enter 立即搜索..." autocomplete="off" />
-            <button type="button" id="clear-search-btn" class="icon-btn hidden" style="width:32px;height:32px" aria-label="清空搜索">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
-            </button>
-            <button type="submit" class="btn btn-primary btn-sm">搜索</button>
-          </form>
-
-          <div id="platform-filters" class="chips-row">
-            <button class="chip active" data-platform="all">全部平台</button>
-            <button class="chip" data-platform="netease"><span class="dot" style="background:#f43f5e"></span>网易云</button>
-            <button class="chip" data-platform="qq"><span class="dot" style="background:#34d399"></span>QQ 音乐</button>
-            <button class="chip" data-platform="kuwo"><span class="dot" style="background:#fbbf24"></span>酷我</button>
-            <button class="chip" data-platform="joox"><span class="dot" style="background:#2dd4bf"></span>JOOX</button>
-            <button class="chip" data-platform="apple"><span class="dot" style="background:#fb7185"></span>Apple 试听</button>
-            <button class="chip" data-platform="noir">NOIR 精选</button>
-            <button class="chip" data-platform="local">本地音乐</button>
-          </div>
-
-          <div class="search-meta-bar">
-            <div id="search-status">输入关键词开始搜索多平台曲库</div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap">
-              <button type="button" class="chip" data-hot="周杰伦">周杰伦</button>
-              <button type="button" class="chip" data-hot="陈奕迅">陈奕迅</button>
-              <button type="button" class="chip" data-hot="林俊杰">林俊杰</button>
-              <button type="button" class="chip" data-hot="邓紫棋">邓紫棋</button>
+          <div class="section-head" style="margin-bottom:14px">
+            <div>
+              <h2>智能聚合搜索</h2>
+              <div class="sub">同名歌曲自动合并只展示 1 条 · 播放时自动优选并无缝换源</div>
             </div>
           </div>
 
+          <form id="search-form" class="search-capsule lg-surface">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--muted);flex-shrink:0"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <input id="search-input" type="text" placeholder="输入歌名或歌手，按 Enter 搜索..." autocomplete="off" />
+            <button type="button" id="clear-search-btn" class="lg-orb hidden" style="width:30px;height:30px" aria-label="清空">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+            </button>
+            <button type="submit" class="lg-btn lg-btn--primary lg-btn--sm">搜索</button>
+          </form>
+
+          <div class="chips-row">
+            <button type="button" class="lg-chip" data-hot="周杰伦">周杰伦</button>
+            <button type="button" class="lg-chip" data-hot="陈奕迅">陈奕迅</button>
+            <button type="button" class="lg-chip" data-hot="林俊杰">林俊杰</button>
+            <button type="button" class="lg-chip" data-hot="邓紫棋">邓紫棋</button>
+            <button type="button" class="lg-chip" data-hot="告五人">告五人</button>
+            <button type="button" class="lg-chip" data-hot="陶喆">陶喆</button>
+            <button type="button" class="lg-chip" data-hot="王菲">王菲</button>
+          </div>
+
+          <div id="search-status" style="font-size:12.5px;color:var(--muted);margin:4px 4px 12px">输入关键词开始搜索，同名歌曲会自动去重只显示一条</div>
           <div id="search-results" class="track-list"></div>
         </section>
 
         <!-- VIEW: LIBRARY -->
         <section id="view-library" class="view">
-          <div class="section-head" style="margin-bottom:20px;flex-wrap:wrap">
+          <div class="section-head">
             <div>
-              <div class="eyebrow">PERSONAL ARCHIVE</div>
-              <h1 style="margin:4px 0 0;font-size:28px;font-weight:800;letter-spacing:-0.03em">我的音乐</h1>
+              <h2>资料库</h2>
+              <div class="sub">喜爱歌曲、自建歌单、最近播放与本地无损</div>
             </div>
-            <div class="seg-tabs" role="tablist">
-              <button class="seg-tab active" data-lib-tab="favorites">收藏</button>
+            <div class="seg-tabs">
+              <button class="seg-tab active" data-lib-tab="favorites">喜爱</button>
               <button class="seg-tab" data-lib-tab="playlists">歌单</button>
-              <button class="seg-tab" data-lib-tab="history">最近播放</button>
-              <button class="seg-tab" data-lib-tab="local">本地音乐</button>
+              <button class="seg-tab" data-lib-tab="history">最近</button>
+              <button class="seg-tab" data-lib-tab="local">本地</button>
             </div>
           </div>
 
           <div id="lib-panel-favorites" class="lib-panel track-list"></div>
 
           <div id="lib-panel-playlists" class="lib-panel hidden">
-            <form id="create-playlist-form" class="search-bar" style="max-width:480px;margin-bottom:18px">
-              <input id="new-playlist-name" type="text" maxlength="32" placeholder="输入新歌单名称（如：深夜巡航、雨夜阅读）..." />
-              <button type="submit" class="btn btn-primary btn-sm">创建歌单</button>
+            <form id="create-playlist-form" class="search-capsule lg-surface" style="max-width:460px;margin-bottom:16px">
+              <input id="new-playlist-name" type="text" maxlength="32" placeholder="输入新歌单名称..." />
+              <button type="submit" class="lg-btn lg-btn--primary lg-btn--sm">创建</button>
             </form>
             <div id="playlists-container" class="playlist-grid"></div>
           </div>
 
           <div id="lib-panel-history" class="lib-panel hidden">
-            <div class="search-meta-bar">
-              <span>所有在线音源、NOIR 原声与本地音乐的播放均会自动记录</span>
-              <button id="clear-history-btn" class="btn btn-sm">清空历史</button>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+              <span style="font-size:12.5px;color:var(--muted)">自动记录最近播放过的 40 首曲目</span>
+              <button id="clear-history-btn" class="lg-btn lg-btn--sm">清空历史</button>
             </div>
             <div id="history-container" class="track-list"></div>
           </div>
 
           <div id="lib-panel-local" class="lib-panel hidden">
-            <div class="upload-zone glass-panel">
-              <div style="position:relative;z-index:1">
-                <div style="font-weight:700;font-size:15px">导入本地无损音频（MP3 / FLAC / WAV / M4A / OGG）</div>
-                <div style="font-size:12.5px;color:var(--muted);margin-top:4px">持久化保存在当前浏览器 IndexedDB，刷新页面不丢失，接入实时频谱与均衡器。</div>
+            <div class="lg-surface" style="border-radius:26px;padding:20px 22px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;margin-bottom:16px">
+              <div style="position:relative;z-index:3">
+                <div style="font-weight:750;font-size:15px">导入本地音频（MP3 / FLAC / WAV / M4A / OGG）</div>
+                <div style="font-size:12.5px;color:var(--muted);margin-top:3px">保存在浏览器 IndexedDB，刷新不丢失，支持实时频谱与均衡器。</div>
               </div>
-              <label for="local-file-input" class="btn btn-primary" style="position:relative;z-index:1;cursor:pointer">＋ 导入本地音乐</label>
+              <label for="local-file-input" class="lg-btn lg-btn--primary" style="position:relative;z-index:3;cursor:pointer">＋ 导入本地音乐</label>
               <input id="local-file-input" type="file" accept="audio/*" multiple class="hidden" />
             </div>
             <div id="local-tracks-list" class="track-list"></div>
           </div>
         </section>
 
-        <!-- VIEW: MUSIC SOURCES MANAGER -->
+        <!-- VIEW: SOURCES MANAGER (INCLUDING QISHUI MUSIC) -->
         <section id="view-sources" class="view">
-          <div class="section-head" style="flex-wrap:wrap">
+          <div class="section-head">
             <div>
-              <div class="eyebrow">AUDIO ENGINE · SOURCE MANAGER</div>
-              <h1 style="margin:4px 0 0;font-size:28px;font-weight:800;letter-spacing:-0.03em">音乐源管理与测速</h1>
+              <h2>音乐源与汽水接入</h2>
+              <div class="sub">所有启用音源参与自动去重与无缝换源；汽水音乐兼容 GitHub 开源 guowenye/qishui-api</div>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
-              <button id="test-all-sources-btn" class="btn btn-primary btn-sm">一键检测全部音源</button>
-              <button id="reset-sources-btn" class="btn btn-sm">恢复默认源</button>
+              <button id="test-all-sources-btn" class="lg-btn lg-btn--primary lg-btn--sm">一键检测音源</button>
+              <button id="reset-sources-btn" class="lg-btn lg-btn--sm">恢复默认</button>
             </div>
           </div>
-          <p style="font-size:13px;color:var(--muted);margin:0 0 10px">
-            已重新接入并验证可用接口；你可以随时开关任意平台、测试响应延迟，或填入自定义兼容接口地址。
-          </p>
-          <div id="sources-config-grid" class="source-config-list"></div>
+          <div id="sources-config-grid" class="sources-grid"></div>
         </section>
       </main>
     </div>
   </div>
 
   <!-- FLOATING LIQUID GLASS MINI PLAYER -->
-  <div class="mini-player-wrap">
-    <div class="mini-player">
+  <div class="mini-wrap">
+    <div class="mini-pill lg-surface" data-refract="pill">
       <button id="dock-open" class="mini-track" aria-label="展开全屏播放器">
-        <div id="dock-cover" class="mini-cover paused"></div>
+        <div id="dock-cover" class="mini-cover"></div>
         <div class="mini-meta">
-          <div class="mini-title-row">
-            <span id="dock-title" class="mini-title">未选择曲目</span>
-            <span id="dock-eq-indicator" class="eq-bars paused hidden"><span></span><span></span><span></span></span>
-          </div>
-          <div id="dock-artist" class="mini-artist">点击 NOIR 精选或搜索开始聆听</div>
+          <div id="dock-title" class="mini-title">未选择曲目</div>
+          <div id="dock-artist" class="mini-sub">点击每日推荐或搜索即可自动寻源播放</div>
         </div>
       </button>
 
-      <div class="mini-controls">
-        <button id="dock-fav" class="icon-btn" style="width:36px;height:36px" title="收藏" aria-label="收藏当前曲目">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 20.5s-7.5-4.8-9.5-9.2C.9 7.8 3.2 4.5 6.8 4.5c2.1 0 3.7 1.1 5.2 2.8 1.5-1.7 3.1-2.8 5.2-2.8 3.6 0 5.9 3.3 4.3 6.8-2 4.4-9.5 9.2-9.5 9.2Z"/></svg>
-        </button>
-        <button id="dock-prev" class="icon-btn" style="width:36px;height:36px" title="上一首" aria-label="上一首">
+      <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
+        <button id="dock-prev" class="lg-orb" style="width:36px;height:36px" title="上一首" aria-label="上一首">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6V6Zm3.5 6 8.5 6V6l-8.5 6Z"/></svg>
         </button>
         <button id="dock-play" class="play-orb" title="播放/暂停 (Space)" aria-label="播放或暂停">
           <svg id="dock-play-icon" width="17" height="17" viewBox="0 0 24 24" fill="currentColor" style="margin-left:2px"><path d="M8 5.14v14l11-7-11-7Z"/></svg>
         </button>
-        <button id="dock-next" class="icon-btn" style="width:36px;height:36px" title="下一首" aria-label="下一首">
+        <button id="dock-next" class="lg-orb" style="width:36px;height:36px" title="下一首" aria-label="下一首">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M16 6h2v12h-2V6ZM6 18l8.5-6L6 6v12Z"/></svg>
         </button>
       </div>
@@ -395,36 +349,36 @@
     </div>
   </div>
 
-  <!-- MOBILE APPLE LIQUID GLASS DOCK (CineVault Style with Sliding Lens) -->
+  <!-- MOBILE iOS 27 FLOATING LIQUID GLASS TAB BAR -->
   <nav class="mobile-dock" aria-label="底部导航">
-    <div class="dock__inner">
+    <div class="dock__inner lg-surface" data-refract="dock">
       <div id="dock-lens" class="dock__lens" aria-hidden="true"></div>
-      <button class="dock-item active" data-dock-nav="home" data-dock-idx="0">
-        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6.5h-5V21H4a1 1 0 0 1-1-1v-9.5Z"/></svg>
-        <span>首页</span>
+      <button class="dock-item active" data-dock-nav="home">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6.5h-5V21H4a1 1 0 0 1-1-1v-9.5Z"/></svg>
+        <span>推荐</span>
       </button>
-      <button class="dock-item" data-dock-nav="search" data-dock-idx="1">
-        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <button class="dock-item" data-dock-nav="search">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
         <span>搜索</span>
       </button>
-      <button class="dock-item" data-dock-nav="library" data-dock-idx="2">
-        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
-        <span>曲库</span>
+      <button class="dock-item" data-dock-nav="library">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+        <span>资料库</span>
       </button>
-      <button class="dock-item" data-dock-nav="sources" data-dock-idx="3">
-        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="9"/><path d="M2 12h20M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
+      <button class="dock-item" data-dock-nav="sources">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M2 12h20M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
         <span>音源</span>
       </button>
     </div>
   </nav>
 
-  <!-- FULLSCREEN IMMERSIVE LIQUID GLASS PLAYER -->
+  <!-- APPLE MUSIC 27 FULLSCREEN NOW PLAYING -->
   <div id="player-screen" class="player-overlay hidden-overlay" aria-hidden="true">
     <div class="player-art-bg" aria-hidden="true"></div>
 
     <div class="player-header">
-      <button id="close-player" class="btn btn-sm">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+      <button id="close-player" class="lg-btn lg-btn--sm" style="color:#fff">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m6 9 6 6 6-6"/></svg>
         <span>收起</span>
       </button>
 
@@ -434,51 +388,46 @@
         <button class="seg-tab player-mode-tab" data-player-view="queue">队列</button>
       </div>
 
-      <button id="player-favorite" class="icon-btn" title="收藏" aria-label="收藏当前歌曲">
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 20.5s-7.5-4.8-9.5-9.2C.9 7.8 3.2 4.5 6.8 4.5c2.1 0 3.7 1.1 5.2 2.8 1.5-1.7 3.1-2.8 5.2-2.8 3.6 0 5.9 3.3 4.3 6.8-2 4.4-9.5 9.2-9.5 9.2Z"/></svg>
+      <button id="player-favorite" class="lg-orb" style="color:#fff" title="喜爱" aria-label="收藏">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20.5s-7.5-4.8-9.5-9.2C.9 7.8 3.2 4.5 6.8 4.5c2.1 0 3.7 1.1 5.2 2.8 1.5-1.7 3.1-2.8 5.2-2.8 3.6 0 5.9 3.3 4.3 6.8-2 4.4-9.5 9.2-9.5 9.2Z"/></svg>
       </button>
     </div>
 
     <div class="player-body">
       <div class="player-art-col">
-        <div class="player-art-frame">
+        <div id="player-art-frame" class="player-art-frame paused">
           <div id="player-cover" style="width:100%;height:100%"></div>
-          <canvas id="spectrum-canvas" width="320" height="60"></canvas>
+          <canvas id="spectrum-canvas" width="320" height="58"></canvas>
         </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center">
-          <span id="player-quality-badge" class="tag-pill tag-pill--accent">HI-RES</span>
-          <span id="player-source-badge" class="tag-pill">NOIR 精选</span>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center">
+          <span id="player-source-badge" class="track-pill" style="color:#fff">自动音源</span>
+          <button id="switch-source-btn" class="lg-btn lg-btn--sm" style="color:#fff" title="手动切换到下一个备用音源">↻ 换源</button>
         </div>
       </div>
 
       <div class="player-info-col">
-        <!-- Sub-view: Cover -->
         <div id="pv-cover">
-          <div id="player-mood-tag" class="eyebrow">NOW PLAYING</div>
           <h2 id="player-title" class="player-title">午夜丝绒</h2>
           <div id="player-artist" class="player-artist">NOIR Ensemble</div>
-          <div id="player-note" class="player-note"></div>
+          <div id="player-note" style="margin-top:12px;font-size:13px;color:rgba(255,255,255,0.62);line-height:1.65"></div>
         </div>
 
-        <!-- Sub-view: Lyrics -->
         <div id="pv-lyrics" class="hidden">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-            <span class="eyebrow">SYNCED LYRICS</span>
-            <span id="lyrics-type-badge" class="tag-pill">歌词</span>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
+            <span style="font-size:12px;font-weight:700;letter-spacing:0.12em;color:rgba(255,255,255,0.6)">SYNCED LYRICS</span>
+            <span id="lyrics-type-badge" class="track-pill" style="color:#fff">同步歌词</span>
           </div>
           <div id="lyrics-scroll-box" class="lyrics-box"></div>
         </div>
 
-        <!-- Sub-view: Queue -->
         <div id="pv-queue" class="hidden">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-            <span class="eyebrow">UP NEXT</span>
-            <span id="pv-queue-count" class="tag-pill">0 首</span>
+            <span style="font-size:12px;font-weight:700;letter-spacing:0.12em;color:rgba(255,255,255,0.6)">UP NEXT</span>
+            <span id="pv-queue-count" class="track-pill" style="color:#fff">0 首</span>
           </div>
-          <div id="pv-queue-list" class="queue-inline-box"></div>
+          <div id="pv-queue-list" style="height:260px;overflow-y:auto;display:flex;flex-direction:column;gap:6px"></div>
         </div>
 
-        <!-- Seek Bar -->
         <div>
           <input id="player-seek" type="range" min="0" max="1000" value="0" class="glass-range" aria-label="播放进度" />
           <div class="time-row">
@@ -487,36 +436,34 @@
           </div>
         </div>
 
-        <!-- Transport Controls -->
         <div class="transport-row">
-          <button id="mode-button" class="icon-btn" title="列表循环" aria-label="切换播放模式">
-            <svg id="mode-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M17 2l4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>
+          <button id="mode-button" class="lg-orb" style="color:#fff" title="列表循环" aria-label="切换播放模式">
+            <svg id="mode-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 2l4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>
           </button>
 
           <div class="transport-center">
-            <button id="prev-track" class="icon-btn" style="width:46px;height:46px" title="上一首" aria-label="上一首">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6V6Zm3.5 6 8.5 6V6l-8.5 6Z"/></svg>
+            <button id="prev-track" class="lg-orb" style="width:48px;height:48px;color:#fff" title="上一首" aria-label="上一首">
+              <svg width="21" height="21" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6V6Zm3.5 6 8.5 6V6l-8.5 6Z"/></svg>
             </button>
             <button id="main-play" class="play-orb play-orb--lg" title="播放/暂停 (Space)" aria-label="播放或暂停">
-              <svg id="main-play-icon" width="24" height="24" viewBox="0 0 24 24" fill="currentColor" style="margin-left:2px"><path d="M8 5.14v14l11-7-11-7Z"/></svg>
+              <svg id="main-play-icon" width="26" height="26" viewBox="0 0 24 24" fill="currentColor" style="margin-left:3px"><path d="M8 5.14v14l11-7-11-7Z"/></svg>
             </button>
-            <button id="next-track" class="icon-btn" style="width:46px;height:46px" title="下一首" aria-label="下一首">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M16 6h2v12h-2V6ZM6 18l8.5-6L6 6v12Z"/></svg>
+            <button id="next-track" class="lg-orb" style="width:48px;height:48px;color:#fff" title="下一首" aria-label="下一首">
+              <svg width="21" height="21" viewBox="0 0 24 24" fill="currentColor"><path d="M16 6h2v12h-2V6ZM6 18l8.5-6L6 6v12Z"/></svg>
             </button>
           </div>
 
-          <button id="player-add-playlist" class="icon-btn" title="加入歌单" aria-label="加入歌单">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+          <button id="player-add-playlist" class="lg-orb" style="color:#fff" title="加入歌单" aria-label="加入歌单">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14"/></svg>
           </button>
         </div>
 
-        <!-- Volume -->
         <div class="volume-row">
-          <button id="volume-button" class="icon-btn" style="width:34px;height:34px" title="静音 (M)" aria-label="静音切换">
-            <svg id="volume-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a9 9 0 0 1 0 14"/></svg>
+          <button id="volume-button" class="lg-orb" style="width:34px;height:34px;color:#fff" title="静音 (M)" aria-label="静音">
+            <svg id="volume-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a9 9 0 0 1 0 14"/></svg>
           </button>
-          <input id="volume-slider" type="range" min="0" max="100" value="80" class="glass-range" style="flex:1" aria-label="音量调节" />
-          <span id="volume-value" style="font-size:12px;font-family:var(--font-mono);color:var(--muted);width:36px;text-align:right">80%</span>
+          <input id="volume-slider" type="range" min="0" max="100" value="80" class="glass-range" style="flex:1" aria-label="音量" />
+          <span id="volume-value" style="font-size:12px;font-family:var(--font-mono);color:rgba(255,255,255,0.68);width:36px;text-align:right">80%</span>
         </div>
       </div>
     </div>
@@ -524,14 +471,11 @@
 
   <!-- QUEUE DRAWER -->
   <div id="queue-drawer-backdrop" class="backdrop hidden"></div>
-  <aside id="queue-drawer" class="drawer closed" aria-label="播放队列">
+  <aside id="queue-drawer" class="drawer lg-surface closed" aria-label="播放队列">
     <div class="drawer-head">
-      <div>
-        <div class="eyebrow">PLAYING QUEUE</div>
-        <h3 style="margin:4px 0 0;font-size:17px;font-weight:750">当前播放队列</h3>
-      </div>
-      <button id="close-queue-drawer" class="icon-btn" aria-label="关闭队列">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      <div style="font-size:17px;font-weight:800">播放队列</div>
+      <button id="close-queue-drawer" class="lg-orb" style="width:34px;height:34px" aria-label="关闭">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 6 6 18M6 6l12 12"/></svg>
       </button>
     </div>
     <div id="drawer-queue-list" class="drawer-body"></div>
@@ -539,53 +483,44 @@
 
   <!-- ADD TO PLAYLIST MODAL -->
   <div id="playlist-modal" class="modal-wrap hidden">
-    <div class="modal-card glass-panel">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;position:relative;z-index:1">
-        <div>
-          <div class="eyebrow">PLAYLIST</div>
-          <h3 style="margin:4px 0 0;font-size:18px;font-weight:750">添加到自建歌单</h3>
-        </div>
-        <button id="close-playlist-modal" class="icon-btn" style="width:34px;height:34px" aria-label="关闭">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+    <div class="modal-card lg-surface">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+        <h3 style="margin:0;font-size:18px;font-weight:800">添加到歌单</h3>
+        <button id="close-playlist-modal" class="lg-orb" style="width:32px;height:32px" aria-label="关闭">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 6 6 18M6 6l12 12"/></svg>
         </button>
       </div>
-      <div id="modal-track-label" style="font-size:12.5px;color:var(--muted);margin-bottom:12px;position:relative;z-index:1"></div>
-      <div id="modal-playlist-options" style="display:flex;flex-direction:column;gap:8px;max-height:200px;overflow-y:auto;margin-bottom:14px;position:relative;z-index:1"></div>
-      <form id="modal-quick-create" style="display:flex;gap:8px;position:relative;z-index:1">
-        <input id="modal-new-pl-input" type="text" maxlength="32" class="input-glass" placeholder="或快速新建歌单..." />
-        <button type="submit" class="btn btn-primary btn-sm">新建</button>
+      <div id="modal-track-label" style="font-size:12.5px;color:var(--muted);margin-bottom:12px"></div>
+      <div id="modal-playlist-options" style="display:flex;flex-direction:column;gap:8px;max-height:200px;overflow-y:auto;margin-bottom:12px"></div>
+      <form id="modal-quick-create" style="display:flex;gap:8px">
+        <input id="modal-new-pl-input" type="text" maxlength="32" class="input-glass" placeholder="或新建歌单..." />
+        <button type="submit" class="lg-btn lg-btn--primary lg-btn--sm">新建</button>
       </form>
     </div>
   </div>
 
   <!-- SHORTCUTS MODAL -->
   <div id="shortcuts-modal" class="modal-wrap hidden">
-    <div class="modal-card glass-panel">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;position:relative;z-index:1">
-        <div>
-          <div class="eyebrow">SHORTCUTS</div>
-          <h3 style="margin:4px 0 0;font-size:18px;font-weight:750">全局快捷键</h3>
-        </div>
-        <button id="close-shortcuts-modal" class="icon-btn" style="width:34px;height:34px" aria-label="关闭">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+    <div class="modal-card lg-surface">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
+        <h3 style="margin:0;font-size:18px;font-weight:800">全局快捷键</h3>
+        <button id="close-shortcuts-modal" class="lg-orb" style="width:32px;height:32px" aria-label="关闭">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 6 6 18M6 6l12 12"/></svg>
         </button>
       </div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:12.5px;position:relative;z-index:1">
-        <div class="track-row" style="justify-content:space-between;cursor:default"><span>播放/暂停</span><span class="tag-pill">Space</span></div>
-        <div class="track-row" style="justify-content:space-between;cursor:default"><span>静音切换</span><span class="tag-pill">M</span></div>
-        <div class="track-row" style="justify-content:space-between;cursor:default"><span>快退/快进 5s</span><span class="tag-pill">← / →</span></div>
-        <div class="track-row" style="justify-content:space-between;cursor:default"><span>上/下一首</span><span class="tag-pill">Shift+←/→</span></div>
-        <div class="track-row" style="justify-content:space-between;cursor:default"><span>音量调节</span><span class="tag-pill">↑ / ↓</span></div>
-        <div class="track-row" style="justify-content:space-between;cursor:default"><span>播放队列</span><span class="tag-pill">Q</span></div>
-        <div class="track-row" style="justify-content:space-between;cursor:default"><span>歌词视图</span><span class="tag-pill">L</span></div>
-        <div class="track-row" style="justify-content:space-between;cursor:default"><span>关闭浮层</span><span class="tag-pill">Esc</span></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:12.5px">
+        <div class="track-row" style="justify-content:space-between;cursor:default"><span>播放/暂停</span><span class="track-pill">Space</span></div>
+        <div class="track-row" style="justify-content:space-between;cursor:default"><span>静音</span><span class="track-pill">M</span></div>
+        <div class="track-row" style="justify-content:space-between;cursor:default"><span>快退/快进 5s</span><span class="track-pill">← / →</span></div>
+        <div class="track-row" style="justify-content:space-between;cursor:default"><span>上/下一首</span><span class="track-pill">Shift+←/→</span></div>
+        <div class="track-row" style="justify-content:space-between;cursor:default"><span>音量</span><span class="track-pill">↑ / ↓</span></div>
+        <div class="track-row" style="justify-content:space-between;cursor:default"><span>歌词页</span><span class="track-pill">L</span></div>
       </div>
     </div>
   </div>
 
-  <!-- TOAST -->
-  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <div id="toast" class="toast lg-surface" role="status" aria-live="polite"></div>
 
-  <script src="script.js?v=20261221"></script>
+  <script src="script.js?v=20261221-ios27"></script>
 </body>
 </html>
