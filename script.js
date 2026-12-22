@@ -17,14 +17,15 @@
   // =========================================================================
   // 1. SIX INTEGRATED SOURCES (Including GitHub guowenye/qishui-api)
   // =========================================================================
+  const DEFAULT_WORKER_URL = 'https://noir-luxe-api.lidodoxoxo.workers.dev';
   const DEFAULT_SOURCES = {
     qishui: {
       id: 'qishui',
       name: '汽水音乐',
       badge: '汽',
       badgeClass: 'src-qishui',
-      desc: '兼容 GitHub 开源 guowenye/qishui-api（音源 + 歌词 + 每日推荐）',
-      endpoint: 'http://127.0.0.1:3300',
+      desc: '已接入 Cloudflare Worker 汽水转发 + 同步歌词与推荐流',
+      endpoint: DEFAULT_WORKER_URL,
       enabled: true
     },
     netease: {
@@ -208,7 +209,7 @@
     playMode: 'list',
     volume: 0.8,
     muted: false,
-    workerUrl: '',
+    workerUrl: DEFAULT_WORKER_URL,
     currentTrackId: null,
     isPlaying: false,
     currentTime: 0,
@@ -247,7 +248,9 @@
       if (raw.eqPreset) state.eqPreset = raw.eqPreset;
       if (raw.playMode) state.playMode = raw.playMode;
       if (typeof raw.volume === 'number') state.volume = Math.max(0, Math.min(1, raw.volume));
-      if (typeof raw.workerUrl === 'string') state.workerUrl = raw.workerUrl.trim().replace(/\/+$/, '');
+      if (typeof raw.workerUrl === 'string' && raw.workerUrl.trim()) {
+        state.workerUrl = raw.workerUrl.trim().replace(/\/+$/, '');
+      }
       if (Array.isArray(raw.favorites)) state.favorites = raw.favorites;
       if (Array.isArray(raw.playlists)) state.playlists = raw.playlists;
       if (Array.isArray(raw.history)) state.history = raw.history;
@@ -256,6 +259,9 @@
         Object.keys(DEFAULT_SOURCES).forEach(k => {
           if (raw.sources[k]) state.sources[k] = Object.assign({}, DEFAULT_SOURCES[k], raw.sources[k]);
         });
+        if (state.sources.qishui?.endpoint === 'http://127.0.0.1:3300') {
+          state.sources.qishui.endpoint = DEFAULT_WORKER_URL;
+        }
       }
     } catch (_) {}
   }
