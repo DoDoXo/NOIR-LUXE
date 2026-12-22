@@ -1,0 +1,367 @@
+/**
+ * NOIR LUXE · Cloudflare Worker 聚合代理（完全免费额度内运行）
+ * 1. 汽水音乐接口转发（/search, /radio/tracks, /download/url, /song/detail, /lyric）
+ * 2. 酷我/HTTP 音频流 HTTPS 跨域代理（/proxy?url=...），支持 Range 断点续传与进度拖动
+ *
+ * 部署方式：Cloudflare Dashboard -> Workers & Pages -> Create Worker -> 粘贴本代码 -> Deploy
+ * 可选环境变量：QISHUI_COOKIE（若填写汽水网页版 sessionid Cookie，可解锁完整汽水账号搜歌）
+ */
+
+const LUNA_UA = 'Luna/19.1.0 Android';
+const LUNA_PC_UA = 'LunaPC/3.0.0(290101097)';
+const DESKTOP_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
+const MOBILE_UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
+
+const ALLOWED_MEDIA_HOSTS = [
+  'kuwo.cn',
+  'sycdn.kuwo.cn',
+  'music.126.net',
+  'qqmusic.qq.com',
+  'joox.com',
+  'douyinvod.com',
+  'byteimg.com',
+  'snssdk.com',
+  'mzstatic.com'
+];
+
+const ALLOWED_SHARE_HOSTS = [
+  '163cn.tv',
+  'music.163.com',
+  'y.music.163.com',
+  'c6.y.qq.com',
+  'i.y.qq.com',
+  'y.qq.com',
+  'qishui.douyin.com',
+  'music.douyin.com',
+  'beta-luna.douyin.com'
+];
+
+const CORS_HEADERS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type, Range, X-Qishui-Cookie',
+  'Access-Control-Expose-Headers': 'Content-Length, Content-Range, Content-Type, Accept-Ranges'
+};
+
+function jsonRes(data, status = 200) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { 'Content-Type': 'application/json; charset=utf-8', ...CORS_HEADERS }
+  });
+}
+
+function isAllowedMediaHost(hostname) {
+  const h = String(hostname || '').toLowerCase();
+  return ALLOWED_MEDIA_HOSTS.some(d => h === d || h.endsWith('.' + d));
+}
+
+function coverUrl(info) {
+  if (!info) return '';
+  if (typeof info === 'string') return info.replace(/^http:\/\//i, 'https://');
+  const urls = info.urls || info.url_list || [];
+  const base = urls[0] || '';
+  const uri = info.uri || '';
+  const raw = (base && uri && !base.includes(uri)) ? `${base}${uri}~c5_720x720.jpeg` : base;
+  return String(raw || '').replace(/^http:\/\//i, 'https://');
+}
+
+function normalizeTrack(tr) {
+  if (!tr || !tr.id) return null;
+  const artists = Array.isArray(tr.artists) ? tr.artists.map(a => a?.name).filter(Boolean).join(' / ') : (tr.artist || '未知歌手');
+  const dur = Number(tr.duration || 0);
+  return {
+    track_id: String(tr.id),
+    id: String(tr.id),
+    name: tr.name || '未知曲目',
+    artist: artists || '未知歌手',
+    album: tr.album?.name || '',
+    cover: coverUrl(tr.album?.url_cover),
+    duration: dur > 1000 ? Math.round(dur / 1000) : Math.round(dur)
+  };
+}
+
+async function fetchDiscoverPlaylists(cookie) {
+  const headers = { 'User-Agent': LUNA_UA, 'Content-Type': 'application/json' };
+  if (cookie) headers.Cookie = cookie;
+  const r = await fetch('https://beta-luna.douyin.com/luna/discover/mix', {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ count: 8 })
+  });
+  if (!r.ok) return [];
+  const j = await r.json();
+  const pids = [];
+  for (const blk of (j.inner_block || [])) {
+    for (const res of (blk.resources || [])) {
+      const pid = res?.entity?.playlist?.id;
+      if (pid && !pids.includes(String(pid))) pids.push(String(pid));
+      if (pids.length >= 4) break;
+    }
+    if (pids.length >= 4) break;
+  }
+  const tracks = [];
+  await Promise.all(pids.slice(0, 3).map(async pid => {
+    try {
+      const pr = await fetch('https://beta-luna.douyin.com/luna/playlist/detail', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ playlist_id: pid, count: 20 })
+      });
+      if (!pr.ok) return;
+      const pj = await pr.json();
+      for (const it of (pj.media_resources || [])) {
+        const t = normalizeTrack(it?.entity?.track_wrapper?.track);
+        if (t && !tracks.some(x => x.track_id === t.track_id)) tracks.push(t);
+      }
+    } catch (_) {}
+  }));
+  return tracks;
+}
+
+async function searchQishui(keywords, cookie) {
+  const q = String(keywords || '').trim();
+  if (!q) return [];
+  const out = [];
+
+  if (cookie) {
+    try {
+      const qs = new URLSearchParams({
+        aid: '386088', app_name: 'luna_pc', region: 'cn', geo_region: 'cn', os_region: 'cn',
+        version_name: '3.0.0', version_code: '30000000', channel: 'official', q, cursor: '0', search_method: 'input'
+      });
+      const r = await fetch(`https://api.qishui.com/luna/pc/search/track?${qs}`, {
+        headers: { 'User-Agent': LUNA_PC_UA, Cookie: cookie }
+      });
+      if (r.ok) {
+        const j = await r.json();
+        for (const g of (j.result_groups || [])) {
+          for (const item of (g.data || [])) {
+            const tr = item?.entity?.track || item?.entity?.track_wrapper?.track || item?.track;
+            const n = normalizeTrack(tr);
+            if (n) out.push(n);
+          }
+        }
+      }
+    } catch (_) {}
+  }
+
+  if (!out.length) {
+    try {
+      const headers = { 'User-Agent': LUNA_UA, 'Content-Type': 'application/json' };
+      if (cookie) headers.Cookie = cookie;
+      const r = await fetch('https://beta-luna.douyin.com/luna/search/block', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ q, search_method: 'input', count: 15, cursor: '0' })
+      });
+      if (r.ok) {
+        const j = await r.json();
+        for (const g of (j.result_groups || [])) {
+          for (const item of (g.data || [])) {
+            const n = normalizeTrack(item?.entity?.track);
+            if (n) out.push(n);
+          }
+        }
+      }
+    } catch (_) {}
+  }
+
+  // 无 Cookie 且 search/block 被风控返回空时，从汽水发现页歌单里匹配同关键词曲目
+  if (!out.length) {
+    const discover = await fetchDiscoverPlaylists(cookie);
+    const low = q.toLowerCase();
+    for (const t of discover) {
+      if (t.name.toLowerCase().includes(low) || t.artist.toLowerCase().includes(low)) out.push(t);
+    }
+  }
+  return out.slice(0, 15);
+}
+
+async function fetchTrackDetail(trackId, quality, cookie) {
+  const headers = { 'User-Agent': DESKTOP_UA };
+  if (cookie) headers.Cookie = cookie;
+  const r = await fetch(`https://beta-luna.douyin.com/luna/h5/seo_track?track_id=${encodeURIComponent(trackId)}&device_platform=web`, { headers });
+  if (r.ok) {
+    const j = await r.json();
+    const lrc = j?.lyric?.content || '';
+    const vmRaw = j?.track_player?.video_model;
+    if (vmRaw) {
+      try {
+        const vm = JSON.parse(vmRaw);
+        const list = (vm.video_list || []).filter(v => v.main_url || v.backup_url);
+        const pref = (quality === 'hires' || quality === 'flac')
+          ? ['spatial', 'lossless', 'highest', 'higher', 'medium']
+          : (quality === '320' ? ['highest', 'higher', 'medium'] : ['higher', 'medium', 'highest']);
+        let chosen = null;
+        for (const p of pref) {
+          chosen = list.find(v => String(v?.video_meta?.quality || '').toLowerCase() === p);
+          if (chosen) break;
+        }
+        chosen = chosen || list[list.length - 1];
+        if (chosen) {
+          const br = Number(chosen?.video_meta?.bitrate || 0);
+          const kbps = br > 2000 ? Math.round(br / 1000) : Math.round(br);
+          const qName = String(chosen?.video_meta?.vtype || 'm4a').toUpperCase();
+          return {
+            url: (chosen.main_url || chosen.backup_url || '').replace(/^http:\/\//i, 'https://'),
+            lyric: lrc,
+            quality: kbps >= 700 ? `无损 ${kbps}k` : `${qName} ${kbps || 128}k`
+          };
+        }
+      } catch (_) {}
+    }
+    if (lrc) return { url: '', lyric: lrc, quality: '' };
+  }
+
+  // Fallback: mobile share page
+  const sr = await fetch(`https://music.douyin.com/qishui/share/track?track_id=${encodeURIComponent(trackId)}`, {
+    headers: { 'User-Agent': MOBILE_UA }
+  });
+  if (sr.ok) {
+    const html = await sr.text();
+    const m = html.match(/<script[^>]*id="__MODERN_ROUTER_DATA__"[^>]*>([\s\S]*?)<\/script>/);
+    if (m) {
+      try {
+        const rd = JSON.parse(m[1]);
+        for (const node of Object.values(rd.loaderData || {})) {
+          const opt = node?.audioWithLyricsOption;
+          if (opt?.url) {
+            return {
+              url: String(opt.url).replace(/^http:\/\//i, 'https://'),
+              lyric: opt.lyric?.content || opt.lyric?.lrc || '',
+              quality: 'AAC 256k'
+            };
+          }
+        }
+      } catch (_) {}
+    }
+  }
+  return { url: '', lyric: '', quality: '' };
+}
+
+async function fetchQishuiPlaylistDetail(pid, cookie) {
+  const headers = { 'User-Agent': LUNA_UA, 'Content-Type': 'application/json' };
+  if (cookie) headers.Cookie = cookie;
+  const r = await fetch('https://beta-luna.douyin.com/luna/playlist/detail', {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ playlist_id: String(pid), count: 80 })
+  });
+  if (!r.ok) return { name: '', tracks: [] };
+  const pj = await r.json();
+  const tracks = [];
+  for (const it of (pj.media_resources || [])) {
+    const t = normalizeTrack(it?.entity?.track_wrapper?.track);
+    if (t) tracks.push(t);
+  }
+  return { name: pj?.playlist?.title || '汽水音乐歌单', tracks };
+}
+
+async function fetchQQPlaylist(id) {
+  const u = `https://c.y.qq.com/qzone/fcg-bin/fcg_ucc_getcdinfo_byids_cp.fcg?type=1&json=1&utf8=1&onlysong=0&disstid=${encodeURIComponent(id)}&format=json`;
+  const r = await fetch(u, { headers: { 'User-Agent': DESKTOP_UA, Referer: 'https://y.qq.com/' } });
+  if (!r.ok) return { name: '', tracks: [] };
+  const j = await r.json();
+  const cd = (j.cdlist && j.cdlist[0]) || {};
+  const tracks = (cd.songlist || []).map(s => ({
+    mid: s.songmid || s.mid || '',
+    name: s.songname || s.name || '',
+    artist: Array.isArray(s.singer) ? s.singer.map(x => x.name).filter(Boolean).join(' / ') : '',
+    album: s.albumname || '',
+    cover: s.albummid ? `https://y.gtimg.cn/music/photo_new/T002R500x500M000${s.albummid}.jpg` : '',
+    duration: Number(s.interval || 0)
+  })).filter(x => x.name);
+  return { name: cd.dissname || 'QQ 音乐歌单', tracks };
+}
+
+async function resolveShareLink(rawUrl) {
+  let parsed;
+  try { parsed = new URL(rawUrl); } catch (_) { return { error: 'Invalid url' }; }
+  const h = parsed.hostname.toLowerCase();
+  if (!ALLOWED_SHARE_HOSTS.some(d => h === d || h.endsWith('.' + d))) {
+    return { error: 'Host not allowed' };
+  }
+  const r = await fetch(parsed.toString(), {
+    headers: { 'User-Agent': MOBILE_UA },
+    redirect: 'follow'
+  });
+  return { finalUrl: r.url || parsed.toString(), status: r.status };
+}
+
+async function handleMediaProxy(targetUrl, request) {
+  let parsed;
+  try { parsed = new URL(targetUrl); } catch (_) { return jsonRes({ error: 'Invalid url' }, 400); }
+  if (!['http:', 'https:'].includes(parsed.protocol) || !isAllowedMediaHost(parsed.hostname)) {
+    return jsonRes({ error: 'Host not allowed' }, 403);
+  }
+
+  const reqHeaders = new Headers();
+  const range = request.headers.get('Range');
+  if (range) reqHeaders.set('Range', range);
+  reqHeaders.set('User-Agent', MOBILE_UA);
+
+  const upstream = await fetch(parsed.toString(), { headers: reqHeaders, redirect: 'follow' });
+  const respHeaders = new Headers(CORS_HEADERS);
+  for (const h of ['Content-Type', 'Content-Length', 'Content-Range', 'Accept-Ranges']) {
+    const val = upstream.headers.get(h);
+    if (val) respHeaders.set(h, val);
+  }
+  return new Response(upstream.body, { status: upstream.status, headers: respHeaders });
+}
+
+export default {
+  async fetch(request, env) {
+    if (request.method === 'OPTIONS') {
+      return new Response(null, { status: 204, headers: CORS_HEADERS });
+    }
+    const url = new URL(request.url);
+    const path = url.pathname.replace(/\/+$/, '') || '/';
+    const cookie = request.headers.get('X-Qishui-Cookie') || env?.QISHUI_COOKIE || '';
+
+    if (path === '/' || path === '/health') {
+      return jsonRes({ ok: true, service: 'noir-luxe-worker', qishui: true, proxy: true });
+    }
+    if (path === '/proxy') {
+      const target = url.searchParams.get('url') || '';
+      return handleMediaProxy(target, request);
+    }
+    if (path === '/radio/tracks') {
+      const tracks = await fetchDiscoverPlaylists(cookie);
+      return jsonRes({ code: 200, data: { tracks } });
+    }
+    if (path === '/playlist/detail') {
+      const pid = url.searchParams.get('playlist_id') || url.searchParams.get('id') || '';
+      if (!pid) return jsonRes({ code: 400, error: 'Missing playlist_id' }, 400);
+      const data = await fetchQishuiPlaylistDetail(pid, cookie);
+      return jsonRes({ code: 200, data });
+    }
+    if (path === '/qq-playlist') {
+      const id = url.searchParams.get('id') || '';
+      if (!id) return jsonRes({ code: 400, error: 'Missing id' }, 400);
+      const data = await fetchQQPlaylist(id);
+      return jsonRes({ code: 200, data });
+    }
+    if (path === '/resolve-share') {
+      const target = url.searchParams.get('url') || '';
+      const out = await resolveShareLink(target);
+      return jsonRes(out, out.error ? 400 : 200);
+    }
+    if (path === '/search') {
+      const keywords = url.searchParams.get('keywords') || '';
+      const tracks = await searchQishui(keywords, cookie);
+      return jsonRes({ code: 200, data: { tracks } });
+    }
+    if (path === '/download/url' || path === '/song/detail') {
+      const trackId = url.searchParams.get('track_id') || '';
+      const quality = url.searchParams.get('quality') || 'flac';
+      const detail = await fetchTrackDetail(trackId, quality, cookie);
+      return jsonRes({ code: 200, data: detail });
+    }
+    if (path === '/lyric') {
+      const trackId = url.searchParams.get('track_id') || '';
+      const detail = await fetchTrackDetail(trackId, 'flac', cookie);
+      return jsonRes({ code: 200, data: { lrc: detail.lyric || '' } });
+    }
+    return jsonRes({ error: 'Not found' }, 404);
+  }
+};

@@ -1,0 +1,13 @@
+{
+  "appId": "com.dodoxo.noirluxe",
+  "appName": "NOIR LUXE",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": true
+  },
+  "plugins": {
+    "CapacitorHttp": {
+      "enabled": true
+    }
+  }
+}

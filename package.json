@@ -1,0 +1,17 @@
+{
+  "name": "noir-luxe-player",
+  "version": "1.0.0",
+  "private": true,
+  "description": "NOIR LUXE Apple Liquid Glass Music Player (Web / PWA / Capacitor Android)",
+  "scripts": {
+    "sync:www": "node scripts/sync-www.mjs",
+    "cap:sync": "node scripts/sync-www.mjs && npx cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.2.0",
+    "@capacitor/core": "^6.2.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.2.0"
+  }
+}

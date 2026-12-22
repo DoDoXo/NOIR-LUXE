@@ -6,8 +6,12 @@
   <meta name="theme-color" content="#07080f" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="NOIR LUXE" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
   <title>NOIR LUXE · Apple Liquid Glass 音乐空间</title>
-  <link rel="stylesheet" href="style.css?v=20261221-ios27" />
+  <link rel="stylesheet" href="style.css?v=20261222-pwa" />
 </head>
 <body>
   <!-- Spatial Fluid Mesh Wallpaper -->
@@ -125,6 +129,16 @@
         </div>
 
         <div class="topbar-actions">
+          <div class="eq-select-pill" title="优先音质">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--accent)"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3Z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg>
+            <select id="quality-select" aria-label="优先音质">
+              <option value="hires">Hi-Res 母带</option>
+              <option value="flac" selected>无损 FLAC</option>
+              <option value="320">极高 320k</option>
+              <option value="128">标准 128k</option>
+            </select>
+          </div>
+
           <div class="eq-select-pill" title="音效预设">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--accent)"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M2 14h4M10 8h4M18 16h4"/></svg>
             <select id="eq-select" aria-label="音效预设">
@@ -272,11 +286,15 @@
           <div id="lib-panel-favorites" class="lib-panel track-list"></div>
 
           <div id="lib-panel-playlists" class="lib-panel hidden">
-            <form id="create-playlist-form" class="search-capsule lg-surface" style="max-width:460px;margin-bottom:16px">
-              <input id="new-playlist-name" type="text" maxlength="32" placeholder="输入新歌单名称..." />
-              <button type="submit" class="lg-btn lg-btn--primary lg-btn--sm">创建</button>
-            </form>
+            <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:16px">
+              <form id="create-playlist-form" class="search-capsule lg-surface" style="flex:1;min-width:240px;max-width:440px">
+                <input id="new-playlist-name" type="text" maxlength="32" placeholder="输入新歌单名称..." />
+                <button type="submit" class="lg-btn lg-btn--primary lg-btn--sm">创建</button>
+              </form>
+              <button type="button" id="open-import-playlist-btn" class="lg-btn lg-btn--primary" style="height:46px">＋ 导入外部歌单</button>
+            </div>
             <div id="playlists-container" class="playlist-grid"></div>
+            <div id="playlist-detail-box" class="hidden" style="margin-top:18px"></div>
           </div>
 
           <div id="lib-panel-history" class="lib-panel hidden">
@@ -310,6 +328,17 @@
             <div style="display:flex;gap:8px;flex-wrap:wrap">
               <button id="test-all-sources-btn" class="lg-btn lg-btn--primary lg-btn--sm">一键检测音源</button>
               <button id="reset-sources-btn" class="lg-btn lg-btn--sm">恢复默认</button>
+            </div>
+          </div>
+          <div class="lg-surface" style="border-radius:22px;padding:16px 18px;margin-bottom:16px;display:flex;flex-wrap:wrap;align-items:center;gap:10px;justify-content:space-between">
+            <div style="flex:1 1 260px;min-width:0">
+              <div style="font-size:13.5px;font-weight:750">Cloudflare Worker 云端代理（可选 · 用于 iOS PWA / 网页版）</div>
+              <div style="font-size:12px;color:var(--muted);margin-top:2px">填入自己部署的 Worker 地址（见项目 <code>worker/cloudflare-worker.js</code>），可同步解锁汽水音乐与酷我 HTTPS 无损转发。</div>
+            </div>
+            <div style="display:flex;gap:8px;flex:1 1 320px;align-items:center">
+              <input id="worker-proxy-input" type="url" class="input-glass" placeholder="https://noir-luxe-api.你的用户名.workers.dev" style="flex:1;min-width:0" />
+              <button type="button" id="save-worker-btn" class="lg-btn lg-btn--primary lg-btn--sm">保存</button>
+              <button type="button" id="test-worker-btn" class="lg-btn lg-btn--sm">测试</button>
             </div>
           </div>
           <div id="sources-config-grid" class="sources-grid"></div>
@@ -401,6 +430,12 @@
         </div>
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center">
           <span id="player-source-badge" class="track-pill" style="color:#fff">自动音源</span>
+          <select id="player-quality-select" class="player-quality-pill" aria-label="播放音质">
+            <option value="hires">Hi-Res</option>
+            <option value="flac" selected>FLAC</option>
+            <option value="320">320k</option>
+            <option value="128">128k</option>
+          </select>
           <button id="switch-source-btn" class="lg-btn lg-btn--sm" style="color:#fff" title="手动切换到下一个备用音源">↻ 换源</button>
         </div>
       </div>
@@ -499,6 +534,30 @@
     </div>
   </div>
 
+  <!-- IMPORT EXTERNAL PLAYLIST MODAL -->
+  <div id="import-playlist-modal" class="modal-wrap hidden">
+    <div class="modal-card lg-surface" style="width:min(520px,100%)">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+        <h3 style="margin:0;font-size:18px;font-weight:800">导入其他平台歌单</h3>
+        <button id="close-import-modal" class="lg-orb" style="width:32px;height:32px" aria-label="关闭">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div style="font-size:12.5px;color:var(--muted);line-height:1.6;margin-bottom:12px">
+        支持直接粘贴 <b>网易云音乐 / QQ 音乐 / 汽水音乐</b> 分享链接或歌单 ID（可直接粘贴整段分享文案）；也支持粘贴多行歌曲文本（每行一首，如 <code>晴天 - 周杰伦</code>）批量导入。
+      </div>
+      <form id="import-playlist-form" style="display:flex;flex-direction:column;gap:10px">
+        <input id="import-playlist-name" type="text" maxlength="32" class="input-glass" placeholder="歌单名称（留空则自动读取原歌单名）" />
+        <textarea id="import-playlist-input" class="textarea-glass" placeholder="粘贴分享链接 / 歌单 ID，或粘贴多行曲目：&#10;https://music.163.com/#/playlist?id=3778678&#10;或&#10;晴天 - 周杰伦&#10;七里香 - 周杰伦"></textarea>
+        <div id="import-playlist-status" style="font-size:12px;color:var(--muted);min-height:18px"></div>
+        <div style="display:flex;gap:8px;justify-content:flex-end">
+          <button type="button" id="cancel-import-btn" class="lg-btn lg-btn--sm">取消</button>
+          <button type="submit" id="submit-import-playlist-btn" class="lg-btn lg-btn--primary lg-btn--sm">开始导入</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- SHORTCUTS MODAL -->
   <div id="shortcuts-modal" class="modal-wrap hidden">
     <div class="modal-card lg-surface">
@@ -521,6 +580,6 @@
 
   <div id="toast" class="toast lg-surface" role="status" aria-live="polite"></div>
 
-  <script src="script.js?v=20261221-ios27"></script>
+  <script src="script.js?v=20261222-pwa"></script>
 </body>
 </html>
