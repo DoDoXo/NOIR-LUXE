@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>NOIR LUXE · 网络连接提示</title>
+  <style>
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", sans-serif;
+      color: #fff;
+      background: radial-gradient(circle at 20% 20%, rgba(250, 45, 85, 0.28), transparent 45%),
+                  radial-gradient(circle at 80% 80%, rgba(79, 124, 255, 0.28), transparent 50%),
+                  #07080f;
+    }
+    .card {
+      width: min(380px, 100%);
+      padding: 28px 24px;
+      border-radius: 28px;
+      text-align: center;
+      background: linear-gradient(155deg, rgba(255,255,255,0.16), rgba(255,255,255,0.06));
+      border: 1px solid rgba(255,255,255,0.24);
+      backdrop-filter: blur(28px);
+      -webkit-backdrop-filter: blur(28px);
+      box-shadow: 0 24px 60px rgba(0,0,0,0.45);
+    }
+    h1 { margin: 0 0 8px; font-size: 20px; }
+    p { margin: 0 0 20px; font-size: 13.5px; color: rgba(255,255,255,0.72); line-height: 1.6; }
+    button {
+      border: 0;
+      border-radius: 999px;
+      padding: 11px 24px;
+      font-size: 14px;
+      font-weight: 700;
+      color: #fff;
+      background: linear-gradient(145deg, #fa2d55, #d41c44);
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>NOIR LUXE 暂时无法连接</h1>
+    <p>当前启用了云端自动热更新模式，请确认手机已连接网络后再试。</p>
+    <button onclick="location.replace('https://dodoxo.github.io/NOIR-LUXE/')">重新连接</button>
+  </div>
+</body>
+</html>

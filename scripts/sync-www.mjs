@@ -8,6 +8,7 @@ fs.mkdirSync(out, { recursive: true });
 
 const items = [
   'index.html',
+  'offline.html',
   'style.css',
   'script.js',
   'ui.js',

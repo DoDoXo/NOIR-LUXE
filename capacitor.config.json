@@ -2,6 +2,14 @@
   "appId": "com.dodoxo.noirluxe",
   "appName": "NOIR LUXE",
   "webDir": "www",
+  "server": {
+    "url": "https://dodoxo.github.io/NOIR-LUXE/",
+    "cleartext": true,
+    "allowNavigation": [
+      "dodoxo.github.io"
+    ],
+    "errorPath": "offline.html"
+  },
   "android": {
     "allowMixedContent": true
   },

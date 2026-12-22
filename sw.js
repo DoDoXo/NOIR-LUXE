@@ -1,10 +1,10 @@
-/* NOIR LUXE PWA Service Worker: 缓存 App 外壳，外部音源与 API 一律走网络 */
-const CACHE = 'noir-luxe-shell-v2';
+/* NOIR LUXE PWA Service Worker：HTML/CSS/JS 网络优先自动热更，图标/曲库静态资源缓存优先 */
+const CACHE = 'noir-luxe-shell-v3';
 const SHELL = [
   './',
   './index.html',
-  './style.css?v=20261222-pwa',
-  './script.js?v=20261222-worker',
+  './style.css',
+  './script.js',
   './manifest.webmanifest',
   './icons/icon-192.png',
   './icons/icon-512.png',
@@ -33,17 +33,19 @@ self.addEventListener('fetch', event => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  if (req.mode === 'navigate') {
+  const isCodeOrDoc = req.mode === 'navigate' || /\.(html|css|js|webmanifest)$/i.test(url.pathname) || url.pathname.endsWith('/');
+
+  if (isCodeOrDoc) {
     event.respondWith(
-      fetch(req.url, { cache: 'no-store', credentials: 'same-origin' })
+      fetch(req, { cache: 'no-store' })
         .then(res => {
           if (res && res.ok) {
             const copy = res.clone();
-            caches.open(CACHE).then(c => c.put('./index.html', copy)).catch(() => {});
+            caches.open(CACHE).then(c => c.put(req, copy)).catch(() => {});
           }
           return res;
         })
-        .catch(() => caches.match('./index.html').then(hit => hit || caches.match('./')))
+        .catch(() => caches.match(req).then(hit => hit || (req.mode === 'navigate' ? caches.match('./index.html') : undefined)))
     );
     return;
   }
@@ -52,7 +54,7 @@ self.addEventListener('fetch', event => {
     caches.match(req).then(hit => {
       if (hit) return hit;
       return fetch(req).then(res => {
-        if (res && res.ok && /\.(css|js|png|jpg|svg|webmanifest)$/i.test(url.pathname)) {
+        if (res && res.ok) {
           const copy = res.clone();
           caches.open(CACHE).then(c => c.put(req, copy)).catch(() => {});
         }

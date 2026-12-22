@@ -2004,7 +2004,7 @@
       const artist = parts.length > 1 ? parts.slice(1).join(' / ').trim() : '';
       if (title) items.push({ title, artist: artist || '待自动匹配', album: '', coverUrl: '', duration: 0, cand: null });
     }
-    return { name: `导入歌单 (${items.length} 首)`, tracks: items };
+    return { name: '导入文本歌单', tracks: items };
   }
 
   async function importExternalPlaylist(rawInput, customName) {
