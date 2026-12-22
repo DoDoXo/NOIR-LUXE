@@ -1276,6 +1276,8 @@
     } catch (_) {}
   }
 
+  let cachedAccentRgb = '250, 45, 85';
+
   function startSpectrumLoop() {
     if (vizRaf) cancelAnimationFrame(vizRaf);
     const canvas = $('spectrum-canvas');
@@ -1284,12 +1286,21 @@
     const buffer = analyser ? new Uint8Array(analyser.frequencyBinCount) : new Uint8Array(32);
 
     function draw(ts) {
+      if (!state.playerOverlayOpen) {
+        vizRaf = 0;
+        return;
+      }
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       const bars = 26, gap = 4;
       const w = (canvas.width - 24 - gap * (bars - 1)) / bars;
-      const rgb = getComputedStyle(document.documentElement).getPropertyValue('--accent-rgb').trim() || '250, 45, 85';
 
       if (analyser && state.isPlaying && state.useWebAudio) analyser.getByteFrequencyData(buffer);
+
+      const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+      grad.addColorStop(0, 'rgba(255,255,255,0.95)');
+      grad.addColorStop(0.6, `rgba(${cachedAccentRgb},0.84)`);
+      grad.addColorStop(1, `rgba(${cachedAccentRgb},0.16)`);
+      ctx.fillStyle = grad;
 
       for (let i = 0; i < bars; i++) {
         let val = 0.08;
@@ -1303,16 +1314,12 @@
         const h = Math.max(3, val * (canvas.height - 8));
         const x = 12 + i * (w + gap);
         const y = canvas.height - h;
-        const grad = ctx.createLinearGradient(0, y, 0, canvas.height);
-        grad.addColorStop(0, 'rgba(255,255,255,0.95)');
-        grad.addColorStop(0.6, `rgba(${rgb},0.82)`);
-        grad.addColorStop(1, `rgba(${rgb},0.16)`);
-        ctx.fillStyle = grad;
         ctx.beginPath();
         ctx.roundRect(x, y, w, h, 3);
         ctx.fill();
       }
-      if (state.isPlaying) vizRaf = requestAnimationFrame(draw);
+      if (state.isPlaying && state.playerOverlayOpen) vizRaf = requestAnimationFrame(draw);
+      else vizRaf = 0;
     }
     vizRaf = requestAnimationFrame(draw);
   }
@@ -2197,6 +2204,7 @@
 
   function applyTheme(theme) {
     state.theme = theme || 'apple';
+    cachedAccentRgb = { apple: '250, 45, 85', aurora: '59, 130, 255', champagne: '229, 190, 120' }[state.theme] || '250, 45, 85';
     document.documentElement.setAttribute('data-theme', state.theme);
     document.querySelectorAll('.swatch').forEach(b => b.classList.toggle('active', b.dataset.setTheme === state.theme));
     persistState();
@@ -2257,11 +2265,13 @@
     });
 
     const lens = $('dock-lens');
-    if (lens) lens.style.transform = `translateX(${targetIdx * 100}%)`;
+    if (lens) lens.style.transform = `translate3d(${targetIdx * 100}%, 0, 0)`;
     document.querySelectorAll('.dock-item').forEach(b => b.classList.toggle('active', b.dataset.dockNav === view));
 
     renderAll();
   }
+
+  const PLAYER_SUB_ORDER = ['cover', 'lyrics', 'queue'];
 
   function openPlayerOverlay(sub = 'cover') {
     if (!state.currentTrackId) { showToast('先选择一首歌曲开始聆听'); return; }
@@ -2270,6 +2280,7 @@
     $('player-screen').classList.remove('hidden-overlay');
     $('player-screen').setAttribute('aria-hidden', 'false');
     renderTransportUI();
+    startSpectrumLoop();
   }
 
   function closePlayerOverlay() {
@@ -2279,8 +2290,15 @@
   }
 
   function setPlayerSubView(sub) {
+    if (!PLAYER_SUB_ORDER.includes(sub)) sub = 'cover';
     state.playerSubView = sub;
-    ['cover', 'lyrics', 'queue'].forEach(k => $(`pv-${k}`).classList.toggle('hidden', k !== sub));
+    const targetIdx = PLAYER_SUB_ORDER.indexOf(sub);
+    PLAYER_SUB_ORDER.forEach((k, idx) => {
+      const el = $(`pv-${k}`);
+      if (!el) return;
+      el.classList.toggle('from-left', idx < targetIdx);
+      el.classList.toggle('active', k === sub);
+    });
     document.querySelectorAll('.player-mode-tab').forEach(b => b.classList.toggle('active', b.dataset.playerView === sub));
     if (sub === 'lyrics') {
       const t = getTrackById(state.currentTrackId);
@@ -2320,7 +2338,272 @@
   // 14. INTERACTIVE SPECULAR GLINT (iOS 27 Glass Feel)
   // =========================================================================
   function initGlassGlint() {
-    // Removed pointermove CSS variable mutation for 60/120fps touch scrolling performance
+    // Removed pointermove CSS variable mutation for 120fps touch scrolling performance
+  }
+
+  // =========================================================================
+  // 14b. 120HZ INTERACTIVE TOUCH SWIPE & PLATFORM RUNTIME (iOS / Android)
+  // =========================================================================
+  let dockSuppressClickUntil = 0;
+
+  function attachStageSwipe({ stage, order, prefix, getIndex, getWidth, onProgress, onSelect, shouldIgnore }) {
+    if (!stage) return;
+    let active = false, axis = null, x0 = 0, y0 = 0, t0 = 0, dx = 0, width = 360, rafId = 0;
+
+    const getPane = idx => (idx >= 0 && idx < order.length) ? $(`${prefix}${order[idx]}`) : null;
+    const clearDragStyles = () => {
+      order.forEach(k => {
+        const el = $(`${prefix}${k}`);
+        if (!el) return;
+        el.classList.remove('dragging');
+        el.style.transform = '';
+        el.style.opacity = '';
+        el.style.visibility = '';
+      });
+    };
+
+    const paintFrame = () => {
+      rafId = 0;
+      const curIdx = getIndex();
+      const curEl = getPane(curIdx);
+      if (!curEl) return;
+
+      const atLeftEdge = curIdx === 0 && dx > 0;
+      const atRightEdge = curIdx === order.length - 1 && dx < 0;
+      const effDx = (atLeftEdge || atRightEdge) ? dx * 0.28 : dx;
+      const rawProg = Math.max(-1, Math.min(1, effDx / Math.max(1, width)));
+      const neighborIdx = effDx < 0 ? curIdx + 1 : (effDx > 0 ? curIdx - 1 : -1);
+      const nextEl = getPane(neighborIdx);
+
+      order.forEach((k, i) => {
+        const el = $(`${prefix}${k}`);
+        if (!el || i === curIdx || i === neighborIdx) return;
+        el.classList.remove('dragging');
+        el.style.transform = '';
+        el.style.opacity = '';
+        el.style.visibility = '';
+      });
+
+      curEl.classList.add('dragging');
+      curEl.style.transform = `translate3d(${effDx}px, 0, 0)`;
+      curEl.style.opacity = String(Math.max(0.35, 1 - Math.abs(rawProg) * 0.65));
+
+      if (nextEl) {
+        const enterFrom = effDx < 0 ? width : -width;
+        nextEl.classList.add('dragging');
+        nextEl.style.visibility = 'visible';
+        nextEl.style.transform = `translate3d(${enterFrom + effDx}px, 0, 0)`;
+        nextEl.style.opacity = String(Math.min(1, 0.25 + Math.abs(rawProg) * 0.75));
+      }
+
+      if (onProgress) onProgress(curIdx - rawProg);
+    };
+
+    const startDrag = (clientX, clientY, target) => {
+      if (shouldIgnore && shouldIgnore(target)) return false;
+      active = true;
+      axis = null;
+      dx = 0;
+      width = (getWidth ? getWidth() : stage.clientWidth) || window.innerWidth || 360;
+      x0 = clientX;
+      y0 = clientY;
+      t0 = Date.now();
+      return true;
+    };
+
+    const moveDrag = (clientX, clientY) => {
+      if (!active) return;
+      const mx = clientX - x0;
+      const my = clientY - y0;
+
+      if (!axis) {
+        if (Math.abs(mx) < 10 && Math.abs(my) < 10) return;
+        if (Math.abs(mx) > Math.abs(my) * 1.15) axis = 'x';
+        else { axis = 'y'; active = false; return; }
+      }
+      if (axis === 'x') {
+        dx = mx;
+        if (!rafId) rafId = requestAnimationFrame(paintFrame);
+      }
+    };
+
+    const finish = () => {
+      if (!active) return;
+      active = false;
+      if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+      if (axis !== 'x') return;
+
+      dockSuppressClickUntil = Date.now() + 260;
+      const curIdx = getIndex();
+      const dt = Math.max(1, Date.now() - t0);
+      const velocity = Math.abs(dx) / dt;
+      const commit = Math.abs(dx) > width * 0.2 || (Math.abs(dx) > 28 && velocity > 0.3);
+      let targetIdx = curIdx;
+      if (commit) {
+        if (dx < 0 && curIdx < order.length - 1) targetIdx = curIdx + 1;
+        else if (dx > 0 && curIdx > 0) targetIdx = curIdx - 1;
+      }
+
+      clearDragStyles();
+      onSelect(targetIdx, true);
+    };
+
+    stage.addEventListener('touchstart', e => {
+      if (e.touches.length === 1) startDrag(e.touches[0].clientX, e.touches[0].clientY, e.target);
+    }, { passive: true });
+    stage.addEventListener('touchmove', e => {
+      if (e.touches.length === 1) moveDrag(e.touches[0].clientX, e.touches[0].clientY);
+    }, { passive: true });
+    stage.addEventListener('touchend', finish, { passive: true });
+    stage.addEventListener('touchcancel', finish, { passive: true });
+
+    stage.addEventListener('dragstart', e => e.preventDefault());
+    let mouseDown = false;
+    stage.addEventListener('mousedown', e => {
+      if (e.button !== 0 || window.innerWidth > 1024) return;
+      if (startDrag(e.clientX, e.clientY, e.target)) mouseDown = true;
+    });
+    window.addEventListener('mousemove', e => {
+      if (mouseDown) moveDrag(e.clientX, e.clientY);
+    });
+    window.addEventListener('mouseup', () => {
+      if (!mouseDown) return;
+      mouseDown = false;
+      finish();
+    });
+  }
+
+  function initSwipeGestures() {
+    const lens = $('dock-lens');
+    const dockButtons = Array.from(document.querySelectorAll('.dock-item[data-dock-nav]'));
+
+    const syncDockLive = liveIdx => {
+      const clamped = Math.max(0, Math.min(VIEW_ORDER.length - 1, liveIdx));
+      if (lens) {
+        lens.classList.add('dragging');
+        lens.style.transform = `translate3d(${clamped * 100}%, 0, 0)`;
+      }
+      const nearest = Math.round(clamped);
+      dockButtons.forEach((b, i) => b.classList.toggle('active', i === nearest));
+    };
+
+    // 1. Horizontal swipe across main app stage (推荐 ↔ 搜索 ↔ 歌单 ↔ 我的)
+    attachStageSwipe({
+      stage: document.querySelector('.main-container'),
+      order: VIEW_ORDER,
+      prefix: 'view-',
+      getIndex: () => Math.max(0, VIEW_ORDER.indexOf(state.view)),
+      shouldIgnore: t => !!t.closest('input, textarea, select, .chips-row, .switch, .track-actions, button.seg-tab'),
+      onProgress: syncDockLive,
+      onSelect: idx => {
+        if (lens) lens.classList.remove('dragging');
+        const nextView = VIEW_ORDER[idx];
+        if (nextView && nextView !== state.view) {
+          switchView(nextView);
+        } else {
+          if (lens) lens.style.transform = `translate3d(${idx * 100}%, 0, 0)`;
+          dockButtons.forEach((b, i) => b.classList.toggle('active', i === idx));
+        }
+      }
+    });
+
+    // 2. Direct finger-slide across the bottom menu dock bar itself
+    const dockInner = document.querySelector('.dock__inner');
+    if (dockInner && lens) {
+      let draggingDock = false, startX = 0, lastPos = 0, dockRaf = 0, moved = false;
+      const updateDockFromX = clientX => {
+        const r = dockInner.getBoundingClientRect();
+        const innerW = Math.max(1, r.width - 12);
+        const rel = Math.max(0, Math.min(1, (clientX - r.left - 6) / innerW));
+        lastPos = Math.max(0, Math.min(VIEW_ORDER.length - 1, rel * VIEW_ORDER.length - 0.5));
+        if (!dockRaf) {
+          dockRaf = requestAnimationFrame(() => {
+            dockRaf = 0;
+            syncDockLive(lastPos);
+          });
+        }
+      };
+      const startDock = cx => {
+        draggingDock = true;
+        moved = false;
+        startX = cx;
+        lastPos = Math.max(0, VIEW_ORDER.indexOf(state.view));
+      };
+      const moveDock = cx => {
+        if (!draggingDock) return;
+        if (!moved && Math.abs(cx - startX) < 8) return;
+        moved = true;
+        updateDockFromX(cx);
+      };
+      const endDock = () => {
+        if (!draggingDock) return;
+        draggingDock = false;
+        if (dockRaf) { cancelAnimationFrame(dockRaf); dockRaf = 0; }
+        lens.classList.remove('dragging');
+        if (moved) {
+          dockSuppressClickUntil = Date.now() + 260;
+          const targetIdx = Math.max(0, Math.min(VIEW_ORDER.length - 1, Math.round(lastPos)));
+          switchView(VIEW_ORDER[targetIdx]);
+        }
+      };
+      dockInner.addEventListener('touchstart', e => {
+        if (e.touches.length === 1) startDock(e.touches[0].clientX);
+      }, { passive: true });
+      dockInner.addEventListener('touchmove', e => {
+        if (e.touches.length === 1) moveDock(e.touches[0].clientX);
+      }, { passive: true });
+      dockInner.addEventListener('touchend', endDock, { passive: true });
+      dockInner.addEventListener('touchcancel', endDock, { passive: true });
+
+      let dockMouse = false;
+      dockInner.addEventListener('mousedown', e => {
+        if (e.button !== 0 || window.innerWidth > 1024) return;
+        dockMouse = true;
+        startDock(e.clientX);
+      });
+      window.addEventListener('mousemove', e => {
+        if (dockMouse) moveDock(e.clientX);
+      });
+      window.addEventListener('mouseup', () => {
+        if (!dockMouse) return;
+        dockMouse = false;
+        endDock();
+      });
+    }
+
+    // 3. Fullscreen player horizontal swipe (唱片 ↔ 歌词 ↔ 队列)
+    attachStageSwipe({
+      stage: document.querySelector('#player-screen .player-body'),
+      order: PLAYER_SUB_ORDER,
+      prefix: 'pv-',
+      getIndex: () => Math.max(0, PLAYER_SUB_ORDER.indexOf(state.playerSubView)),
+      getWidth: () => $('player-substage')?.clientWidth || 340,
+      shouldIgnore: t => !!t.closest('input, select, button, .track-actions'),
+      onSelect: idx => {
+        const sub = PLAYER_SUB_ORDER[idx];
+        if (sub && sub !== state.playerSubView) setPlayerSubView(sub);
+      }
+    });
+  }
+
+  function initPlatformRuntime() {
+    if (document.documentElement.classList.contains('platform-android')) {
+      const handleAndroidBack = () => {
+        if (!$('settings-modal')?.classList.contains('hidden')) { $('settings-modal').classList.add('hidden'); return true; }
+        if (!$('import-playlist-modal')?.classList.contains('hidden')) { $('import-playlist-modal').classList.add('hidden'); return true; }
+        if (!$('playlist-modal')?.classList.contains('hidden')) { $('playlist-modal').classList.add('hidden'); return true; }
+        if (!$('shortcuts-modal')?.classList.contains('hidden')) { $('shortcuts-modal').classList.add('hidden'); return true; }
+        if (state.queueDrawerOpen) { toggleQueueDrawer(false); return true; }
+        if (state.playerOverlayOpen) { closePlayerOverlay(); return true; }
+        if (state.view !== 'home') { switchView('home'); return true; }
+        return false;
+      };
+      window.Capacitor?.Plugins?.App?.addListener?.('backButton', ({ canGoBack }) => {
+        if (!handleAndroidBack() && !canGoBack) {
+          window.Capacitor?.Plugins?.App?.minimizeApp?.() || window.Capacitor?.Plugins?.App?.exitApp?.();
+        }
+      });
+    }
   }
 
   // =========================================================================
@@ -2331,7 +2614,10 @@
     $('mobile-brand-btn').addEventListener('click', () => switchView('home'));
 
     document.querySelectorAll('.sidebar .nav-item[data-nav]').forEach(b => b.addEventListener('click', () => switchView(b.dataset.nav, b.dataset.tab)));
-    document.querySelectorAll('.dock-item[data-dock-nav]').forEach(b => b.addEventListener('click', () => switchView(b.dataset.dockNav)));
+    document.querySelectorAll('.dock-item[data-dock-nav]').forEach(b => b.addEventListener('click', () => {
+      if (Date.now() < dockSuppressClickUntil) return;
+      switchView(b.dataset.dockNav);
+    }));
     document.querySelectorAll('.seg-tab[data-home-tab]').forEach(b => b.addEventListener('click', () => setHomeTab(b.dataset.homeTab)));
     document.querySelectorAll('.seg-tab[data-lib-tab]').forEach(b => b.addEventListener('click', () => switchView('library', b.dataset.libTab)));
 
@@ -2615,6 +2901,7 @@
     $('shortcuts-modal').addEventListener('click', e => { if (e.target.id === 'shortcuts-modal') $('shortcuts-modal').classList.add('hidden'); });
 
     document.addEventListener('click', e => {
+      if (Date.now() < dockSuppressClickUntil) { e.preventDefault(); e.stopPropagation(); return; }
       const fav = e.target.closest('[data-fav-track]');
       if (fav) { e.stopPropagation(); toggleFavorite(fav.dataset.favTrack); return; }
       const add = e.target.closest('[data-add-pl]');
@@ -2699,6 +2986,8 @@
   applyAppearance(state.appearance);
   initGlassGlint();
   bindEvents();
+  initSwipeGestures();
+  initPlatformRuntime();
   buildDailyList();
   renderAll();
   loadLocalTracks();
