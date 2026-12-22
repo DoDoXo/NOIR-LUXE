@@ -201,6 +201,7 @@
   // =========================================================================
   const state = {
     view: 'home',
+    homeTab: 'daily',
     libTab: 'favorites',
     theme: 'apple',
     appearance: 'dark',
@@ -966,6 +967,8 @@
 
   function applyEqPreset(preset) {
     state.eqPreset = preset;
+    if ($('eq-select')) $('eq-select').value = preset;
+    if ($('modal-eq-select')) $('modal-eq-select').value = preset;
     if (bassFilter && trebleFilter && audioCtx) {
       const map = { flat: [0, 0], vinyl: [3.5, -2.5], jazz: [2.0, 2.5], midnight: [6.0, -1.5] };
       const [b, t] = map[preset] || [0, 0];
@@ -1213,6 +1216,7 @@
     if (!QUALITY_LABELS[q] || state.quality === q) return;
     state.quality = q;
     if ($('quality-select')) $('quality-select').value = q;
+    if ($('modal-quality-select')) $('modal-quality-select').value = q;
     if ($('player-quality-select')) $('player-quality-select').value = q;
 
     const clearCandCache = t => {
@@ -1755,14 +1759,13 @@
   }
 
   function renderLibrary() {
-    $('badge-favorites').textContent = state.favorites.length;
-    $('badge-playlists').textContent = state.playlists.length;
-    $('badge-history').textContent = state.history.length;
-    $('badge-local').textContent = state.localTracks.length;
-    $('badge-sources').textContent = Object.values(state.sources).filter(s => s.enabled).length;
+    if ($('badge-favorites')) $('badge-favorites').textContent = state.favorites.length;
+    if ($('badge-playlists')) $('badge-playlists').textContent = state.playlists.length;
+    if ($('badge-history')) $('badge-history').textContent = state.history.length;
+    if ($('badge-local')) $('badge-local').textContent = state.localTracks.length;
 
     document.querySelectorAll('.seg-tab[data-lib-tab]').forEach(b => b.classList.toggle('active', b.dataset.libTab === state.libTab));
-    ['favorites', 'playlists', 'history', 'local'].forEach(k => $(`lib-panel-${k}`).classList.toggle('hidden', state.libTab !== k));
+    ['favorites', 'history', 'local'].forEach(k => $(`lib-panel-${k}`)?.classList.toggle('hidden', state.libTab !== k));
 
     const favs = state.favorites.map(getTrackById).filter(Boolean);
     $('lib-panel-favorites').innerHTML = favs.length ? favs.map(t => trackRowHTML(t)).join('') : '<div class="empty-box">暂无喜爱歌曲。</div>';
@@ -2023,7 +2026,7 @@
         const r = await fetch(target.url, { redirect: 'follow' });
         if (r?.url) target = detectShareTarget(r.url);
       } else {
-        throw new Error('纯网页暂无法直接展开短链，请复制带 id= 的完整歌单链接，或先在「音源与汽水」配置 Cloudflare Worker');
+        throw new Error('纯网页暂无法直接展开短链，请复制带 id= 的完整歌单链接，或先在右上角「设置 → 高级」配置 Cloudflare Worker');
       }
     }
 
@@ -2075,33 +2078,34 @@
     state.playlists.unshift({ id: plId, name: finalName, tracks: ids });
     state.activePlaylistId = plId;
     persistState();
-    switchView('library', 'playlists');
+    switchView('playlists');
     return { name: finalName, count: ids.length };
   }
 
   function renderSourcesConfig() {
-    $('sources-config-grid').innerHTML = SOURCE_ORDER.map(id => {
+    const grid = $('sources-config-grid');
+    if (!grid) return;
+    grid.innerHTML = SOURCE_ORDER.map(id => {
       const src = state.sources[id];
       const h = state.sourceHealth[id];
       const pillClass = h ? (h.ok ? 'status-pill ok' : 'status-pill err') : 'status-pill';
-      const pillText = h ? (h.ok ? `正常 · ${h.ms}ms` : (id === 'qishui' ? '需运行 qishui-api 服务' : '连接失败')) : '待检测';
+      const pillText = h ? (h.ok ? `${h.ms}ms` : '异常') : '就绪';
       return `
-        <div class="source-card lg-surface">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
-            <div style="display:flex;align-items:center;gap:11px;min-width:0">
-              <div class="src-icon ${src.badgeClass}">${src.badge}</div>
-              <div style="min-width:0">
-                <b style="display:block;font-size:14.5px">${escapeHtml(src.name)}</b>
-                <small style="color:var(--muted);font-size:11.5px">${escapeHtml(src.desc)}</small>
+        <div class="source-mini-row">
+          <div style="display:flex;align-items:center;gap:9px;min-width:0;flex:1">
+            <div class="src-icon ${src.badgeClass}">${src.badge}</div>
+            <div style="min-width:0;flex:1">
+              <div style="display:flex;align-items:center;gap:6px">
+                <b style="font-size:13px">${escapeHtml(src.name)}</b>
+                <span class="${pillClass}">${pillText}</span>
               </div>
+              <small style="color:var(--muted);font-size:11px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(src.desc)}</small>
             </div>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
+            <button type="button" class="lg-btn lg-btn--sm" data-test-source="${id}">测速</button>
             <button type="button" class="switch${src.enabled ? ' on' : ''}" data-toggle-source="${id}" aria-label="开关 ${src.name}"></button>
           </div>
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-            <span class="${pillClass}">${pillText}</span>
-            <button type="button" class="lg-btn lg-btn--sm" data-test-source="${id}">测速</button>
-          </div>
-          <input type="url" class="input-glass" data-source-endpoint="${id}" value="${escapeHtml(src.endpoint)}" aria-label="${src.name} 接口地址" />
         </div>`;
     }).join('');
   }
@@ -2201,37 +2205,61 @@
   function applyAppearance(mode) {
     state.appearance = mode === 'light' ? 'light' : 'dark';
     document.documentElement.setAttribute('data-appearance', state.appearance);
-    $('appearance-icon').innerHTML = state.appearance === 'light'
-      ? '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z"/>'
-      : '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>';
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) metaTheme.setAttribute('content', state.appearance === 'light' ? '#eef2fc' : '#07080f');
+    if ($('appearance-icon')) {
+      $('appearance-icon').innerHTML = state.appearance === 'light'
+        ? '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z"/>'
+        : '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>';
+    }
+    if ($('modal-appearance-btn')) {
+      $('modal-appearance-btn').textContent = state.appearance === 'light' ? '切至深色' : '切至浅色';
+    }
     persistState();
   }
 
+  function setHomeTab(tab) {
+    if (!['daily', 'originals', 'recent'].includes(tab)) tab = 'daily';
+    state.homeTab = tab;
+    document.querySelectorAll('.seg-tab[data-home-tab]').forEach(b => b.classList.toggle('active', b.dataset.homeTab === tab));
+    ['daily', 'originals', 'recent'].forEach(k => $(`home-panel-${k}`)?.classList.toggle('active', k === tab));
+  }
+
+  const VIEW_ORDER = ['home', 'search', 'playlists', 'library'];
+
   function switchView(view, libTab) {
+    if (!VIEW_ORDER.includes(view)) view = 'home';
     state.view = view;
-    if (libTab) state.libTab = libTab;
-    ['home', 'search', 'library', 'sources'].forEach(v => $(`view-${v}`).classList.toggle('active', v === view));
+    if (libTab && ['favorites', 'history', 'local'].includes(libTab)) state.libTab = libTab;
+
+    const targetIdx = VIEW_ORDER.indexOf(view);
+    VIEW_ORDER.forEach((v, idx) => {
+      const el = $(`view-${v}`);
+      if (!el) return;
+      el.classList.toggle('from-left', idx < targetIdx);
+      el.classList.toggle('active', v === view);
+    });
 
     const titles = {
-      home: ['每日推荐', 'Apple Liquid Glass · 自动换源'],
+      home: ['每日推荐', 'Apple Liquid Glass · 零等待切换'],
       search: ['智能搜索', '同名自动去重 · 无缝换源'],
-      library: ['资料库', { favorites: '喜爱歌曲', playlists: '自建歌单', history: '最近播放', local: '本地无损' }[state.libTab]],
-      sources: ['音源与汽水', '6 大平台自动容灾']
+      playlists: ['歌单广场', '自建歌单 · 支持网易云/QQ/汽水导入'],
+      library: ['我的音乐', { favorites: '喜爱歌曲', history: '最近播放', local: '本地无损' }[state.libTab] || '喜爱歌曲']
     };
     const [h, s] = titles[view] || titles.home;
     $('topbar-heading').innerHTML = `${h}<span class="topbar-sub">${s}</span>`;
 
     document.querySelectorAll('.sidebar .nav-item').forEach(b => {
-      const m = view === 'library' ? (b.dataset.sub && b.dataset.sub === state.libTab) : (b.dataset.nav === view && !b.dataset.sub);
+      const m = view === 'library'
+        ? (b.dataset.nav === 'library' && b.dataset.sub === state.libTab)
+        : (b.dataset.nav === view && !b.dataset.sub);
       b.classList.toggle('active', !!m);
     });
 
-    const dockIdx = { home: 0, search: 1, library: 2, sources: 3 }[view] ?? 0;
     const lens = $('dock-lens');
-    if (lens) lens.style.transform = `translateX(${dockIdx * 100}%)`;
+    if (lens) lens.style.transform = `translateX(${targetIdx * 100}%)`;
     document.querySelectorAll('.dock-item').forEach(b => b.classList.toggle('active', b.dataset.dockNav === view));
 
-    if (view === 'sources') renderSourcesConfig();
     renderAll();
   }
 
@@ -2292,13 +2320,7 @@
   // 14. INTERACTIVE SPECULAR GLINT (iOS 27 Glass Feel)
   // =========================================================================
   function initGlassGlint() {
-    document.addEventListener('pointermove', e => {
-      const el = e.target.closest?.('.lg-surface');
-      if (!el) return;
-      const r = el.getBoundingClientRect();
-      el.style.setProperty('--mx', `${e.clientX - r.left}px`);
-      el.style.setProperty('--my', `${e.clientY - r.top}px`);
-    }, { passive: true });
+    // Removed pointermove CSS variable mutation for 60/120fps touch scrolling performance
   }
 
   // =========================================================================
@@ -2307,17 +2329,19 @@
   function bindEvents() {
     $('brand-home-btn').addEventListener('click', () => switchView('home'));
     $('mobile-brand-btn').addEventListener('click', () => switchView('home'));
-    $('home-see-history').addEventListener('click', () => switchView('library', 'history'));
 
     document.querySelectorAll('.sidebar .nav-item[data-nav]').forEach(b => b.addEventListener('click', () => switchView(b.dataset.nav, b.dataset.tab)));
     document.querySelectorAll('.dock-item[data-dock-nav]').forEach(b => b.addEventListener('click', () => switchView(b.dataset.dockNav)));
+    document.querySelectorAll('.seg-tab[data-home-tab]').forEach(b => b.addEventListener('click', () => setHomeTab(b.dataset.homeTab)));
     document.querySelectorAll('.seg-tab[data-lib-tab]').forEach(b => b.addEventListener('click', () => switchView('library', b.dataset.libTab)));
 
     document.querySelectorAll('.swatch').forEach(b => b.addEventListener('click', () => applyTheme(b.dataset.setTheme)));
-    $('appearance-toggle-btn').addEventListener('click', () => {
+    const toggleAppearance = () => {
       applyAppearance(state.appearance === 'dark' ? 'light' : 'dark');
       showToast(state.appearance === 'light' ? '已切换：浅色珍珠液态玻璃' : '已切换：深色极光液态玻璃');
-    });
+    };
+    $('appearance-toggle-btn')?.addEventListener('click', toggleAppearance);
+    $('modal-appearance-btn')?.addEventListener('click', toggleAppearance);
 
     // Daily Recommendations controls
     $('play-all-daily').addEventListener('click', () => {
@@ -2330,10 +2354,10 @@
       buildDailyList();
       showToast('已为你刷新今日推荐歌单');
     };
-    $('refresh-daily-btn').addEventListener('click', refreshDaily);
-    $('refresh-daily-btn-2').addEventListener('click', refreshDaily);
+    $('refresh-daily-btn')?.addEventListener('click', refreshDaily);
+    $('refresh-daily-btn-2')?.addEventListener('click', refreshDaily);
 
-    $('play-all-originals').addEventListener('click', () => {
+    $('play-all-originals')?.addEventListener('click', () => {
       state.queue = ORIGINALS.map(t => t.id);
       playTrack(ORIGINALS[0].id);
     });
@@ -2491,20 +2515,42 @@
       showToast(`${state.sources[id].name} 地址已保存`);
     });
 
-    // Transport & Modals
+    // Settings modal & Audio quality / EQ sync
+    const openSettingsModal = () => {
+      renderSourcesConfig();
+      $('settings-modal')?.classList.remove('hidden');
+    };
+    const closeSettingsModal = () => $('settings-modal')?.classList.add('hidden');
+    $('open-settings-btn')?.addEventListener('click', openSettingsModal);
+    $('close-settings-modal')?.addEventListener('click', closeSettingsModal);
+    $('settings-modal')?.addEventListener('click', e => { if (e.target.id === 'settings-modal') closeSettingsModal(); });
+
     if ($('quality-select')) {
       $('quality-select').value = state.quality;
       $('quality-select').addEventListener('change', e => setAudioQuality(e.target.value));
+    }
+    if ($('modal-quality-select')) {
+      $('modal-quality-select').value = state.quality;
+      $('modal-quality-select').addEventListener('change', e => setAudioQuality(e.target.value));
     }
     if ($('player-quality-select')) {
       $('player-quality-select').value = state.quality;
       $('player-quality-select').addEventListener('change', e => setAudioQuality(e.target.value));
     }
-    $('eq-select').value = state.eqPreset;
-    $('eq-select').addEventListener('change', e => {
-      applyEqPreset(e.target.value);
-      showToast(`音效：${e.target.options[e.target.selectedIndex].text}`);
-    });
+    if ($('eq-select')) {
+      $('eq-select').value = state.eqPreset;
+      $('eq-select').addEventListener('change', e => {
+        applyEqPreset(e.target.value);
+        showToast(`音效：${e.target.options[e.target.selectedIndex].text}`);
+      });
+    }
+    if ($('modal-eq-select')) {
+      $('modal-eq-select').value = state.eqPreset;
+      $('modal-eq-select').addEventListener('change', e => {
+        applyEqPreset(e.target.value);
+        showToast(`音效：${e.target.options[e.target.selectedIndex].text}`);
+      });
+    }
     $('dock-open').addEventListener('click', () => openPlayerOverlay('cover'));
     $('open-player-top').addEventListener('click', () => openPlayerOverlay('cover'));
     $('close-player').addEventListener('click', closePlayerOverlay);
@@ -2637,6 +2683,7 @@
       else if (e.key === 'Escape') {
         closePlayerOverlay();
         toggleQueueDrawer(false);
+        $('settings-modal')?.classList.add('hidden');
         $('playlist-modal').classList.add('hidden');
         $('import-playlist-modal')?.classList.add('hidden');
         $('shortcuts-modal').classList.add('hidden');
