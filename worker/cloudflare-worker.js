@@ -26,6 +26,7 @@ const QISHUI_OPEN_COMMON = {
 };
 
 let qsTokenCache = null;
+let biliBuvidCache = null;
 
 const ALLOWED_MEDIA_HOSTS = [
   'kuwo.cn',
@@ -39,7 +40,11 @@ const ALLOWED_MEDIA_HOSTS = [
   'mzstatic.com',
   'kugou.com',
   'kugou.net',
-  'kgimg.com'
+  'kgimg.com',
+  'bilivideo.com',
+  'bilivideo.cn',
+  'akamaized.net',
+  'mountaintoys.cn'
 ];
 
 const ALLOWED_SHARE_HOSTS = [
@@ -776,6 +781,96 @@ async function resolveShareLink(rawUrl) {
   return { finalUrl, status: r.status };
 }
 
+async function getBiliCookie() {
+  if (biliBuvidCache && Date.now() - biliBuvidCache.at < 30 * 60 * 1000) return biliBuvidCache.cookie;
+  try {
+    const r = await fetch('https://api.bilibili.com/x/frontend/finger/spi', { headers: { 'User-Agent': DESKTOP_UA } });
+    if (r.ok) {
+      const j = await r.json();
+      const b3 = j?.data?.b_3 || '';
+      const b4 = j?.data?.b_4 || '';
+      if (b3) {
+        const cookie = `buvid3=${b3}; buvid4=${b4};`;
+        biliBuvidCache = { cookie, at: Date.now() };
+        return cookie;
+      }
+    }
+  } catch (_) {}
+  return 'buvid3=infoc;';
+}
+
+function parseBiliDur(s) {
+  const parts = String(s || '').split(':').map(Number);
+  if (parts.length === 2) return (parts[0] || 0) * 60 + (parts[1] || 0);
+  if (parts.length === 3) return (parts[0] || 0) * 3600 + (parts[1] || 0) * 60 + (parts[2] || 0);
+  return 0;
+}
+
+async function fetchBiliSearch(keywords, limit = 8) {
+  const q = String(keywords || '').trim();
+  if (!q) return [];
+  const cookie = await getBiliCookie();
+  const url = `https://api.bilibili.com/x/web-interface/search/type?search_type=video&keyword=${encodeURIComponent(q)}&page=1&page_size=${Math.min(15, limit + 5)}`;
+  const r = await fetch(url, {
+    headers: { 'User-Agent': DESKTOP_UA, Referer: 'https://www.bilibili.com/', Cookie: cookie }
+  });
+  if (!r.ok) return [];
+  const j = await r.json();
+  const rows = Array.isArray(j?.data?.result) ? j.data.result : [];
+  return rows.map(v => {
+    const dur = parseBiliDur(v.duration);
+    const title = String(v.title || '').replace(/<[^>]+>/g, '').trim();
+    const pic = v.pic ? toHttps(v.pic.startsWith('//') ? 'https:' + v.pic : v.pic) : '';
+    return {
+      bvid: String(v.bvid || ''),
+      name: title,
+      artist: String(v.author || 'Bilibili'),
+      cover: pic,
+      duration: dur
+    };
+  }).filter(x => x.bvid && x.duration >= 95 && x.duration <= 600).slice(0, limit);
+}
+
+async function fetchBiliAudio(bvid) {
+  if (!bvid) return null;
+  const cookie = await getBiliCookie();
+  const vr = await fetch(`https://api.bilibili.com/x/web-interface/view?bvid=${encodeURIComponent(bvid)}`, {
+    headers: { 'User-Agent': DESKTOP_UA, Referer: 'https://www.bilibili.com/', Cookie: cookie }
+  });
+  if (!vr.ok) return null;
+  const vj = await vr.json();
+  const cid = vj?.data?.cid;
+  const dur = Number(vj?.data?.duration || 0);
+  if (!cid) return null;
+  const pr = await fetch(`https://api.bilibili.com/x/player/playurl?bvid=${encodeURIComponent(bvid)}&cid=${cid}&fnval=16`, {
+    headers: { 'User-Agent': DESKTOP_UA, Referer: 'https://www.bilibili.com/', Cookie: cookie }
+  });
+  if (!pr.ok) return null;
+  const pj = await pr.json();
+  const auds = Array.isArray(pj?.data?.dash?.audio) ? pj.data.dash.audio : [];
+  if (!auds.length) return null;
+  // Prefer AAC-LC 192k (30280) -> 132k (30232) -> 64k (30216); never FLAC/Dolby for universal iOS/Android playback
+  const preferred = [30280, 30232, 30216];
+  let chosen = null;
+  for (const pid of preferred) {
+    chosen = auds.find(a => Number(a.id) === pid);
+    if (chosen) break;
+  }
+  chosen = chosen || auds[0];
+  const allUrls = [chosen.baseUrl, chosen.base_url, ...(chosen.backupUrl || chosen.backup_url || [])].filter(Boolean);
+  // Prefer official bilivideo.com CDN host over PCDN when available
+  const bestRaw = allUrls.find(u => /bilivideo\.(?:com|cn)/i.test(u)) || allUrls[0] || '';
+  if (!bestRaw) return null;
+  const kbps = Math.round((Number(chosen.bandwidth || 192000)) / 1000);
+  return {
+    url: toHttps(bestRaw),
+    quality: kbps >= 160 ? 'AAC 192k' : `AAC ${kbps || 128}k`,
+    preview: false,
+    duration: dur,
+    cover: vj?.data?.pic ? toHttps(vj.data.pic) : ''
+  };
+}
+
 async function handleMediaProxy(targetUrl, request) {
   let parsed;
   try { parsed = new URL(targetUrl); } catch (_) { return jsonRes({ error: 'Invalid url' }, 400); }
@@ -786,13 +881,21 @@ async function handleMediaProxy(targetUrl, request) {
   const reqHeaders = new Headers();
   const range = request.headers.get('Range');
   if (range) reqHeaders.set('Range', range);
-  reqHeaders.set('User-Agent', MOBILE_UA);
+  const isBili = /bilivideo|akamaized|mountaintoys/i.test(parsed.hostname);
+  reqHeaders.set('User-Agent', isBili ? DESKTOP_UA : MOBILE_UA);
+  if (isBili) {
+    reqHeaders.set('Referer', 'https://www.bilibili.com/');
+    reqHeaders.set('Origin', 'https://www.bilibili.com');
+  }
 
   const upstream = await fetch(parsed.toString(), { headers: reqHeaders, redirect: 'follow' });
   const respHeaders = new Headers(CORS_HEADERS);
   for (const h of ['Content-Type', 'Content-Length', 'Content-Range', 'Accept-Ranges']) {
     const val = upstream.headers.get(h);
     if (val) respHeaders.set(h, val);
+  }
+  if (isBili && (!respHeaders.get('Content-Type') || /octet-stream/i.test(respHeaders.get('Content-Type')))) {
+    respHeaders.set('Content-Type', 'audio/mp4');
   }
   return new Response(upstream.body, { status: upstream.status, headers: respHeaders });
 }
@@ -829,11 +932,29 @@ export default {
         service: 'sonora-worker',
         qishui: true,
         qishuiOpenSdk: true,
+        bilibili: true,
         kugou: true,
         apple: true,
         netease: true,
         proxy: true
       });
+    }
+    if (path === '/bili-search') {
+      const keywords = url.searchParams.get('keywords') || url.searchParams.get('q') || '';
+      const limit = Math.min(12, Math.max(1, Number(url.searchParams.get('limit') || 6)));
+      const cache = caches.default;
+      const cacheKey = new Request(`https://cache.sonora.local/bili-search?${new URLSearchParams({ keywords, limit: String(limit) })}`);
+      const cached = await cache.match(cacheKey);
+      if (cached) return cached;
+      const songs = await fetchBiliSearch(keywords, limit);
+      const res = jsonRes({ code: 200, data: { songs } }, 200, 300);
+      if (songs.length && ctx?.waitUntil) ctx.waitUntil(cache.put(cacheKey, res.clone()));
+      return res;
+    }
+    if (path === '/bili-url') {
+      const bvid = url.searchParams.get('bvid') || '';
+      const data = await fetchBiliAudio(bvid);
+      return jsonRes({ code: 200, data: data || { url: '', preview: false } });
     }
     if (path === '/netease-search') {
       const keywords = url.searchParams.get('keywords') || url.searchParams.get('q') || '';

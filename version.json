@@ -1,6 +1,6 @@
 {
-  "version": "2026.12.23.10",
-  "build": 2026122310,
+  "version": "2026.12.23.11",
+  "build": 2026122311,
   "nativeBuild": 6,
   "apkUrl": "https://api.noirluxe.dpdns.org/apk/latest.apk",
   "apkFallbackUrls": [
@@ -8,6 +8,6 @@
     "https://wget.la/https://github.com/DoDoXo/NOIR-LUXE/releases/download/latest/NOIR-LUXE-android.apk",
     "https://github.com/DoDoXo/NOIR-LUXE/releases/download/latest/NOIR-LUXE-android.apk"
   ],
-  "notes": "彻底解决搜索可识别但放不出声问题：剔除失效的酷我(410)/酷狗源，升级 QQ 国内直连 320k MP3 为第一主源，JOOX 走云端加速代理+禁用 iOS 不支持的原始 FLAC，修复手机音频手势解锁中断并新增 6.5 秒卡死自动切源",
+  "notes": "双槽位音频预缓冲秒切引擎（点歌/切歌接近 0ms）；并行竞速匹配完整版并彻底堵死未验证网易云 30 秒试听漏网；QQ 同曲多版本自动兜底 + 安卓端 B站 192k 完整版防试听；搜索与歌单打开自动预热前 2 首",
   "apkRequired": false
 }
