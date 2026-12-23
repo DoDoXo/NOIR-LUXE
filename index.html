@@ -33,9 +33,39 @@
       } else {
         d.classList.add('platform-desktop');
       }
+
+      var baseH = window.innerHeight || 844;
+      window.__updateViewportMetrics = function () {
+        var vw = window.innerWidth || 390;
+        var vvh = (window.visualViewport && window.visualViewport.height) || window.innerHeight || 844;
+        var activeTag = (document.activeElement && document.activeElement.tagName) || '';
+        var inputFocused = activeTag === 'INPUT' || activeTag === 'TEXTAREA';
+        if (!inputFocused) baseH = Math.max(baseH, window.innerHeight || vvh);
+        var kbOpen = vw <= 1024 && inputFocused && (baseH - vvh > 140);
+        d.classList.toggle('kb-open', kbOpen);
+
+        var vh = kbOpen ? baseH : Math.min(window.innerHeight || vvh, vvh || window.innerHeight);
+        var ratio = vh / Math.max(1, vw);
+        d.classList.toggle('screen-compact', vw <= 1024 && (vh < 700 || ratio < 1.85));
+        d.classList.toggle('screen-tall', vw <= 1024 && ratio >= 2.18);
+        d.classList.toggle('screen-wide-mobile', vw >= 520 && vw <= 1024);
+
+        var isCompact = vh < 700 || ratio < 1.85;
+        var chromeReserve = isCompact ? 344 : 362;
+        var stageH = Math.max(210, vh - chromeReserve);
+        var cols = vw >= 520 ? 3 : 2;
+        var maxByWidth = Math.floor((vw - 44) / cols) - 16;
+        var maxByHeight = Math.floor((stageH - 104) / 2);
+        var cardArtMax = Math.max(88, Math.min(maxByWidth, maxByHeight));
+        var playerArt = Math.round(Math.max(116, Math.min(vw * (isCompact ? 0.36 : 0.43), vh * (isCompact ? 0.175 : 0.21), 205)));
+        d.style.setProperty('--app-vh', Math.round(vh) + 'px');
+        d.style.setProperty('--card-art-max', cardArtMax + 'px');
+        d.style.setProperty('--player-art-size', playerArt + 'px');
+      };
+      window.__updateViewportMetrics();
     })();
   </script>
-  <link rel="stylesheet" href="style.css?v=20261222-ios-and" />
+  <link rel="stylesheet" href="style.css?v=20261223a" />
 </head>
 <body>
   <!-- Lightweight Static Spatial Fluid Backdrop (60fps GPU friendly) -->
@@ -168,7 +198,7 @@
 
           <button id="open-queue-top" class="lg-orb" title="播放队列" aria-label="播放队列">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h10M4 18h10"/><path d="m17 14 4 3-4 3v-6Z"/></svg>
-            <span id="queue-count-dot" class="count-dot">4</span>
+            <span id="queue-count-dot" class="count-dot">0</span>
           </button>
 
           <button id="open-player-top" class="lg-orb" title="全屏播放页" aria-label="展开全屏播放器">
@@ -211,7 +241,6 @@
           <div class="home-tabs-row">
             <div class="seg-tabs">
               <button type="button" class="seg-tab active" data-home-tab="daily">每日推荐</button>
-              <button type="button" class="seg-tab" data-home-tab="originals">NOIR 原声</button>
               <button type="button" class="seg-tab" data-home-tab="recent">最近播放</button>
             </div>
             <button type="button" id="refresh-daily-btn-2" class="lg-btn lg-btn--sm">换一批</button>
@@ -220,9 +249,6 @@
           <div class="home-stage">
             <div id="home-panel-daily" class="home-panel active">
               <div id="daily-grid" class="daily-grid"></div>
-            </div>
-            <div id="home-panel-originals" class="home-panel">
-              <div id="originals-grid" class="daily-grid"></div>
             </div>
             <div id="home-panel-recent" class="home-panel">
               <div id="home-history-list" class="track-list scroll-pane"></div>
@@ -413,8 +439,8 @@
       <div class="player-info-col">
         <div id="player-substage" class="player-substage">
           <div id="pv-cover" class="player-subpane active">
-            <h2 id="player-title" class="player-title">午夜丝绒</h2>
-            <div id="player-artist" class="player-artist">NOIR Ensemble</div>
+            <h2 id="player-title" class="player-title">NOIR LUXE</h2>
+            <div id="player-artist" class="player-artist">选择歌曲开始聆听</div>
             <div id="player-note" class="player-note"></div>
           </div>
 
@@ -481,9 +507,12 @@
   <aside id="queue-drawer" class="drawer lg-surface closed" aria-label="播放队列">
     <div class="drawer-head">
       <div style="font-size:17px;font-weight:800">播放队列</div>
-      <button id="close-queue-drawer" class="lg-orb" style="width:34px;height:34px" aria-label="关闭">
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 6 6 18M6 6l12 12"/></svg>
-      </button>
+      <div style="display:flex;align-items:center;gap:8px">
+        <button type="button" id="drawer-mode-btn" class="lg-btn lg-btn--sm">列表循环</button>
+        <button id="close-queue-drawer" class="lg-orb" style="width:34px;height:34px" aria-label="关闭">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
     </div>
     <div id="drawer-queue-list" class="drawer-body scroll-pane"></div>
   </aside>
@@ -545,6 +574,10 @@
               <button type="button" id="save-worker-btn" class="lg-btn lg-btn--primary lg-btn--sm">保存</button>
               <button type="button" id="test-worker-btn" class="lg-btn lg-btn--sm">测试</button>
             </div>
+            <div style="display:flex;gap:8px;align-items:center">
+              <input id="qishui-cookie-input" type="text" class="input-glass" placeholder="可选：汽水网页 Cookie（解锁全曲库关键词搜歌）" style="flex:1;min-width:0" />
+              <button type="button" id="save-qishui-cookie-btn" class="lg-btn lg-btn--sm">保存</button>
+            </div>
             <div style="display:flex;justify-content:flex-end">
               <button type="button" id="reset-sources-btn" class="lg-btn lg-btn--sm">恢复全部默认设置</button>
             </div>
@@ -586,7 +619,7 @@
       </div>
       <form id="import-playlist-form" style="display:flex;flex-direction:column;gap:10px">
         <input id="import-playlist-name" type="text" maxlength="32" class="input-glass" placeholder="歌单名称（留空自动读取原歌单名）" />
-        <textarea id="import-playlist-input" class="textarea-glass" placeholder="粘贴分享链接 / 歌单 ID，或粘贴多行曲目：&#10;https://music.163.com/#/playlist?id=3778678&#10;或&#10;晴天 - 周杰伦&#10;七里香 - 周杰伦"></textarea>
+        <textarea id="import-playlist-input" class="textarea-glass" placeholder="粘贴网易云 / QQ / 汽水音乐歌单分享链接（含 qishui.douyin.com 短链）或歌单 ID，或每行一首：&#10;晴天 - 周杰伦&#10;七里香 - 周杰伦"></textarea>
         <div id="import-playlist-status" style="font-size:12px;color:var(--muted);min-height:18px"></div>
         <div style="display:flex;gap:8px;justify-content:flex-end">
           <button type="button" id="cancel-import-btn" class="lg-btn lg-btn--sm">取消</button>
@@ -618,6 +651,6 @@
 
   <div id="toast" class="toast lg-surface" role="status" aria-live="polite"></div>
 
-  <script src="script.js?v=20261222-ios-and"></script>
+  <script src="script.js?v=20261223a"></script>
 </body>
 </html>

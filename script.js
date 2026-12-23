@@ -24,7 +24,7 @@
       name: '汽水音乐',
       badge: '汽',
       badgeClass: 'src-qishui',
-      desc: '已接入 Cloudflare Worker 汽水转发 + 同步歌词与推荐流',
+      desc: '电台推荐流 + 汽水歌单直导 + 同步歌词与音频解析',
       endpoint: DEFAULT_WORKER_URL,
       enabled: true
     },
@@ -120,85 +120,10 @@
     { title: '唯一', artist: '告五人', tag: '浪漫巡航' }
   ];
 
-  const ORIGINALS = [
-    {
-      id: 'noir-1',
-      title: '午夜丝绒',
-      subtitle: 'Midnight Velvet',
-      artist: 'NOIR Ensemble',
-      source: 'noir',
-      sourceName: 'NOIR 原声',
-      isOriginal: true,
-      audioUrl: 'assets/audio/midnight-velvet.m4a',
-      coverUrl: 'assets/covers/midnight-velvet.jpg',
-      duration: 238,
-      note: '温暖电钢琴铺陈丝绒般的和声，融合细腻黑胶质感与低音大提琴，适合深夜独处。',
-      lyrics: [
-        { t: 0, text: '「纯音乐 · 午夜丝绒」' },
-        { t: 10, text: '液态微光落在黑胶唱针上，时间开始放慢。' },
-        { t: 28, text: '温暖电钢琴在低频空气中缓缓散开。' },
-        { t: 54, text: '城市退回窗外，只剩呼吸与和弦共振。' }
-      ]
-    },
-    {
-      id: 'noir-2',
-      title: '黑曜华尔兹',
-      subtitle: 'Obsidian Waltz',
-      artist: 'NOIR Ensemble',
-      source: 'noir',
-      sourceName: 'NOIR 原声',
-      isOriginal: true,
-      audioUrl: 'assets/audio/obsidian-waltz.m4a',
-      coverUrl: 'assets/covers/obsidian-waltz.jpg',
-      duration: 151,
-      note: '三拍子优雅律动勾勒克制而深邃的空间轮廓，弦乐光泽与钢琴琶音交织。',
-      lyrics: [
-        { t: 0, text: '「纯音乐 · 黑曜华尔兹」' },
-        { t: 12, text: '三拍子起落之间，光影在地面缓缓旋转。' },
-        { t: 38, text: '克制的低音线条托起轻盈的钢琴琶音。' }
-      ]
-    },
-    {
-      id: 'noir-3',
-      title: '月光房间',
-      subtitle: 'Moonlight Suite',
-      artist: 'NOIR Ensemble',
-      source: 'noir',
-      sourceName: 'NOIR 原声',
-      isOriginal: true,
-      audioUrl: 'assets/audio/moonlit-room.m4a',
-      coverUrl: 'assets/covers/silk-and-smoke.jpg',
-      duration: 38,
-      note: '极简空间混响与通透泛音，描绘月光穿过百叶窗投射在木地板上的静谧画面。',
-      lyrics: [
-        { t: 0, text: '「纯音乐 · 月光房间」' },
-        { t: 8, text: '月光穿过窗棂，落在静止的琴键上。' },
-        { t: 22, text: '极简泛音在空气里留下一道清澈回声。' }
-      ]
-    },
-    {
-      id: 'noir-4',
-      title: '雨夜小号',
-      subtitle: 'Rainy Trumpet',
-      artist: 'NOIR Ensemble',
-      source: 'noir',
-      sourceName: 'NOIR 原声',
-      isOriginal: true,
-      audioUrl: 'assets/audio/rainy-trumpet.m4a',
-      coverUrl: 'assets/covers/neon-rain.jpg',
-      duration: 245,
-      note: '细雨敲打玻璃的夜色里，一支略带沙哑的小号缓慢升起，霓虹倒影在湿润街面泛光。',
-      lyrics: [
-        { t: 0, text: '「纯音乐 · 雨夜小号」' },
-        { t: 14, text: '雨点轻敲玻璃，远处霓虹被拉成柔和色带。' },
-        { t: 45, text: '小号在夜雾里低声诉说，节奏松弛而笃定。' }
-      ]
-    }
-  ];
-
   // =========================================================================
   // 3. STATE & PERSISTENCE
   // =========================================================================
+  const REMOVED_ORIGINAL_IDS = new Set(['noir-1', 'noir-2', 'noir-3', 'noir-4']);
   const state = {
     view: 'home',
     homeTab: 'daily',
@@ -211,6 +136,7 @@
     volume: 0.8,
     muted: false,
     workerUrl: DEFAULT_WORKER_URL,
+    qishuiCookie: '',
     currentTrackId: null,
     isPlaying: false,
     currentTime: 0,
@@ -221,7 +147,7 @@
     queueDrawerOpen: false,
     modalTrackId: null,
     activePlaylistId: null,
-    queue: ORIGINALS.map(t => t.id),
+    queue: [],
     favorites: [],
     playlists: [],
     history: [],
@@ -252,10 +178,20 @@
       if (typeof raw.workerUrl === 'string' && raw.workerUrl.trim()) {
         state.workerUrl = raw.workerUrl.trim().replace(/\/+$/, '');
       }
-      if (Array.isArray(raw.favorites)) state.favorites = raw.favorites;
-      if (Array.isArray(raw.playlists)) state.playlists = raw.playlists;
-      if (Array.isArray(raw.history)) state.history = raw.history;
-      if (raw.remote && typeof raw.remote === 'object') state.remote = raw.remote;
+      if (typeof raw.qishuiCookie === 'string') state.qishuiCookie = raw.qishuiCookie.trim();
+      if (Array.isArray(raw.favorites)) state.favorites = raw.favorites.filter(id => !REMOVED_ORIGINAL_IDS.has(id));
+      if (Array.isArray(raw.playlists)) {
+        state.playlists = raw.playlists.map(p => ({
+          id: p.id,
+          name: p.name,
+          tracks: Array.isArray(p.tracks) ? p.tracks.filter(id => !REMOVED_ORIGINAL_IDS.has(id)) : []
+        }));
+      }
+      if (Array.isArray(raw.history)) state.history = raw.history.filter(h => h && !REMOVED_ORIGINAL_IDS.has(h.id));
+      if (raw.remote && typeof raw.remote === 'object') {
+        REMOVED_ORIGINAL_IDS.forEach(id => delete raw.remote[id]);
+        state.remote = raw.remote;
+      }
       if (raw.sources && typeof raw.sources === 'object') {
         Object.keys(DEFAULT_SOURCES).forEach(k => {
           if (raw.sources[k]) state.sources[k] = Object.assign({}, DEFAULT_SOURCES[k], raw.sources[k]);
@@ -297,6 +233,7 @@
         playMode: state.playMode,
         volume: state.volume,
         workerUrl: state.workerUrl,
+        qishuiCookie: state.qishuiCookie,
         favorites: state.favorites,
         playlists: state.playlists,
         history: state.history.slice(0, 40),
@@ -312,9 +249,8 @@
   }
 
   function getTrackById(id) {
-    if (!id) return null;
-    return ORIGINALS.find(t => t.id === id)
-      || state.localTracks.find(t => t.id === id)
+    if (!id || REMOVED_ORIGINAL_IDS.has(id)) return null;
+    return state.localTracks.find(t => t.id === id)
       || state.dailyTracks.find(t => t.id === id)
       || state.remote[id]
       || null;
@@ -444,16 +380,22 @@
     toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
   }
 
-  async function fetchJSON(url, timeout = 8000) {
+  async function fetchJSON(url, timeout = 8000, headers = null) {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), timeout);
     try {
-      const res = await fetch(url, { signal: ctrl.signal, mode: 'cors', cache: 'no-store' });
+      const opts = { signal: ctrl.signal, mode: 'cors', cache: 'no-store' };
+      if (headers && Object.keys(headers).length) opts.headers = headers;
+      const res = await fetch(url, opts);
       if (!res.ok) throw new Error('HTTP ' + res.status);
       return await res.json();
     } finally {
       clearTimeout(timer);
     }
+  }
+
+  function qishuiHeaders() {
+    return state.qishuiCookie ? { 'X-Qishui-Cookie': state.qishuiCookie } : null;
   }
 
   function decodeLrcEntities(s) {
@@ -492,14 +434,35 @@
   // =========================================================================
   // 5. SOURCE ADAPTERS (Qishui + Netease + QQ + Kuwo + JOOX + Apple)
   // =========================================================================
+  let qishuiRadioCache = { ts: 0, tracks: [] };
+
+  function mapQishuiRawList(list) {
+    if (!Array.isArray(list)) return [];
+    return list.map(x => {
+      const tid = x.track_id || x.id || x.item_id || '';
+      const artists = Array.isArray(x.artists) ? x.artists.map(a => a.name || a).join(' / ') : (x.artist || x.author || '未知歌手');
+      return {
+        source: 'qishui',
+        sourceId: String(tid),
+        title: x.name || x.title || '未知曲目',
+        artist: artists,
+        album: x.album?.name || x.album || '',
+        coverUrl: toHttps(x.cover || x.album?.url_cover?.urls?.[0] || ''),
+        duration: parseDuration(x.duration),
+        audioUrl: toHttps(x.url || x.audio_url || ''),
+        meta: { trackId: String(tid) }
+      };
+    }).filter(x => x.sourceId);
+  }
+
   async function searchQishui(q, limit = 10) {
     const base = getQishuiBase();
     const isLocalDefault = /127\.0\.0\.1|localhost/.test(base);
-    if (isNativeApp() && isLocalDefault) {
+    if (isNativeApp() && state.qishuiCookie) {
       try {
         const res = await fetch('https://beta-luna.douyin.com/luna/search/block', {
           method: 'POST',
-          headers: { 'User-Agent': 'Luna/19.1.0 Android', 'Content-Type': 'application/json' },
+          headers: { 'User-Agent': 'Luna/19.1.0 Android', 'Content-Type': 'application/json', Cookie: state.qishuiCookie },
           body: JSON.stringify({ q, search_method: 'input', count: Math.min(limit, 15), cursor: '0' })
         });
         const j = await res.json();
@@ -521,39 +484,39 @@
             });
           }
         }
-        return out.slice(0, limit);
-      } catch (_) { return []; }
+        if (out.length) return out.slice(0, limit);
+      } catch (_) {}
     }
-    // Short timeout for localhost/self-hosted qishui-api so it never slows down static visits
-    const timeout = isLocalDefault ? 1600 : 6500;
-    const payload = await fetchJSON(`${base}/search?${new URLSearchParams({ keywords: q })}`, timeout);
-    const list = payload?.data?.tracks || payload?.data?.items || payload?.tracks || (Array.isArray(payload?.data) ? payload.data : []);
-    if (!Array.isArray(list)) return [];
-    return list.slice(0, limit).map(x => {
-      const tid = x.track_id || x.id || x.item_id || '';
-      const artists = Array.isArray(x.artists) ? x.artists.map(a => a.name || a).join(' / ') : (x.artist || x.author || '未知歌手');
-      return {
-        source: 'qishui',
-        sourceId: String(tid),
-        title: x.name || x.title || '未知曲目',
-        artist: artists,
-        album: x.album?.name || x.album || '',
-        coverUrl: toHttps(x.cover || x.album?.url_cover?.urls?.[0] || ''),
-        duration: parseDuration(x.duration),
-        audioUrl: toHttps(x.url || x.audio_url || ''),
-        meta: { trackId: String(tid) }
-      };
-    }).filter(x => x.sourceId);
+
+    try {
+      const timeout = isLocalDefault ? 1600 : 6000;
+      const payload = await fetchJSON(`${base}/search?${new URLSearchParams({ keywords: q })}`, timeout, qishuiHeaders());
+      const mapped = mapQishuiRawList(payload?.data?.tracks || payload?.data?.items || payload?.tracks || (Array.isArray(payload?.data) ? payload.data : []));
+      if (mapped.length) return mapped.slice(0, limit);
+    } catch (_) {}
+
+    // Fallback: match against Qishui live curated discover pool
+    try {
+      if (!qishuiRadioCache.tracks.length || Date.now() - qishuiRadioCache.ts > 120000) {
+        const d = await fetchJSON(`${base}/radio/tracks?count=30`, 5500, qishuiHeaders());
+        qishuiRadioCache = { ts: Date.now(), tracks: mapQishuiRawList(d?.data?.tracks || d?.tracks || []) };
+      }
+      const key = foldText(q);
+      if (key && qishuiRadioCache.tracks.length) {
+        return qishuiRadioCache.tracks.filter(t => foldText(t.title).includes(key) || foldText(t.artist).includes(key)).slice(0, limit);
+      }
+    } catch (_) {}
+    return [];
   }
 
   async function resolveQishui(cand) {
     const base = getQishuiBase();
     const tid = cand.meta?.trackId || cand.sourceId;
-    if (isNativeApp() && /127\.0\.0\.1|localhost/.test(base)) {
+    if (isNativeApp()) {
       try {
-        const res = await fetch(`https://beta-luna.douyin.com/luna/h5/seo_track?track_id=${encodeURIComponent(tid)}&device_platform=web`, {
-          headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36' }
-        });
+        const headers = { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36' };
+        if (state.qishuiCookie) headers.Cookie = state.qishuiCookie;
+        const res = await fetch(`https://beta-luna.douyin.com/luna/h5/seo_track?track_id=${encodeURIComponent(tid)}&device_platform=web`, { headers });
         const j = await res.json();
         if (j?.lyric?.content) cand.rawLrc = j.lyric.content;
         const vm = j?.track_player?.video_model ? JSON.parse(j.track_player.video_model) : null;
@@ -567,7 +530,7 @@
       } catch (_) {}
     }
     try {
-      const d = await fetchJSON(`${base}/download/url?${new URLSearchParams({ track_id: tid, quality: state.quality })}`, 7000);
+      const d = await fetchJSON(`${base}/download/url?${new URLSearchParams({ track_id: tid, quality: state.quality })}`, 7000, qishuiHeaders());
       const url = d?.data?.url || d?.url || d?.data?.play_url || '';
       if (url) {
         cand.audioUrl = toHttps(url);
@@ -576,7 +539,7 @@
       }
     } catch (_) {}
     try {
-      const d2 = await fetchJSON(`${base}/song/detail?${new URLSearchParams({ track_id: tid })}`, 7000);
+      const d2 = await fetchJSON(`${base}/song/detail?${new URLSearchParams({ track_id: tid })}`, 7000, qishuiHeaders());
       const url = d2?.data?.url || d2?.data?.audio_url || d2?.data?.play_url || '';
       if (url) {
         cand.audioUrl = toHttps(url);
@@ -1008,13 +971,13 @@
           cur.activeCandidateIndex++;
           const nextSrc = SOURCE_LABELS[cur.candidates[cur.activeCandidateIndex].source] || '备用音源';
           showToast(`当前音源不可用，已自动切换至 ${nextSrc}…`);
-          startAudioForTrack(cur, true);
+          startAudioForTrack(cur, true, null, true);
           return;
         }
         if (!cur._expanded) {
           cur.activeCandidateIndex = cur.candidates.length;
           showToast('当前音源不可用，正在跨平台自动匹配备用源…');
-          startAudioForTrack(cur, true);
+          startAudioForTrack(cur, true, null, true);
           return;
         }
       }
@@ -1060,19 +1023,19 @@
     }
   }
 
-  async function startAudioForTrack(track, resetTime = true, seekTarget = null) {
-    const token = ++state.playToken;
-    ensureAudioCtx();
-    stopAllAudio();
+  let preloadTimer = null;
+  let warmAudio = null;
 
-    if (resetTime) {
-      state.currentTime = 0;
-      state.duration = track.duration || 0;
-    } else if (typeof seekTarget === 'number') {
-      state.currentTime = seekTarget;
-    }
+  function syncAudioLoopFlag() {
+    const isSingle = state.playMode === 'single';
+    if (waAudio) waAudio.loop = isSingle;
+    if (plainAudio) plainAudio.loop = isSingle;
+  }
 
-    // If Daily/Imported track hasn't gathered multi-source candidates yet, search now
+  async function resolveTrackMedia(track, checkToken = null, forceResolve = false) {
+    if (!track || !track.isRemote) return track?.audioUrl || '';
+    if (!forceResolve && track.audioUrl) return track.audioUrl;
+
     const mainArtist = String(track.artist || '').split(/[\/,&、，]|feat\.?/i)[0].trim();
     const searchQuery = (mainArtist && mainArtist !== '未知歌手' && mainArtist !== '自动匹配歌手')
       ? `${track.title} ${mainArtist}`
@@ -1082,7 +1045,7 @@
       if (track._expanded) return false;
       track._expanded = true;
       const merged = await searchAllMerged(searchQuery, 4);
-      if (token !== state.playToken) return false;
+      if (checkToken && checkToken() === false) return false;
       const best = merged[0];
       if (best && best.candidates.length) {
         const existing = Array.isArray(track.candidates) ? track.candidates : [];
@@ -1098,15 +1061,13 @@
       return false;
     };
 
-    if (track.isRemote && (!Array.isArray(track.candidates) || !track.candidates.length) && !track.audioUrl) {
-      showToast(`正在为「${track.title}」自动匹配最优音源…`);
+    if ((!Array.isArray(track.candidates) || !track.candidates.length) && !track.audioUrl) {
       await expandCandidates();
-      if (token !== state.playToken) return;
+      if (checkToken && checkToken() === false) return '';
     }
 
-    // Auto-resolve through candidates until one yields a full stream URL (prefer full over trial previews)
-    if (track.isRemote && Array.isArray(track.candidates) && track.candidates.length) {
-      track.audioUrl = '';
+    if (Array.isArray(track.candidates) && track.candidates.length) {
+      if (forceResolve) track.audioUrl = '';
       let resolvedUrl = '';
       let previewFallback = null;
       const tryResolveFrom = async (startIdx) => {
@@ -1118,7 +1079,7 @@
           } else if (RESOLVERS[cand.source]) {
             try { url = await RESOLVERS[cand.source](cand); } catch (_) { url = ''; }
           }
-          if (token !== state.playToken) return 'aborted';
+          if (checkToken && checkToken() === false) return 'aborted';
           if (!url) continue;
 
           const isPreview = cand.source === 'apple' || /试听/.test(cand.qualityTag || '') || /\/RS02/i.test(url);
@@ -1148,16 +1109,15 @@
 
       const startIdx = track.activeCandidateIndex || 0;
       const status1 = await tryResolveFrom(startIdx);
-      if (status1 === 'aborted') return;
+      if (status1 === 'aborted') return '';
 
-      // If imported/single-source track failed on its original platform, expand across all sources automatically!
       if (!resolvedUrl && !track._expanded) {
         const beforeLen = track.candidates.length;
         const added = await expandCandidates();
-        if (token !== state.playToken) return;
+        if (checkToken && checkToken() === false) return '';
         if (added && track.candidates.length > beforeLen) {
           const status2 = await tryResolveFrom(beforeLen);
-          if (status2 === 'aborted') return;
+          if (status2 === 'aborted') return '';
         }
       }
 
@@ -1179,19 +1139,66 @@
       }
       registerRemote(track);
     }
+    return track.audioUrl || '';
+  }
+
+  function scheduleNextPreload() {
+    clearTimeout(preloadTimer);
+    if (state.playMode === 'single' || state.queue.length < 2) return;
+    preloadTimer = setTimeout(async () => {
+      const idx = state.queue.indexOf(state.currentTrackId);
+      if (idx < 0) return;
+      const nextId = state.queue[(idx + 1) % state.queue.length];
+      if (!nextId || nextId === state.currentTrackId) return;
+      const nextTrack = getTrackById(nextId);
+      if (!nextTrack || !nextTrack.isRemote) return;
+      try {
+        const url = await resolveTrackMedia(nextTrack, null, false);
+        if (url) {
+          if (!warmAudio) {
+            warmAudio = new Audio();
+            warmAudio.preload = 'metadata';
+          }
+          if (warmAudio.src !== url) warmAudio.src = url;
+          fetchLyricsForTrack(nextTrack);
+        }
+      } catch (_) {}
+    }, 1200);
+  }
+
+  async function startAudioForTrack(track, resetTime = true, seekTarget = null, forceResolve = false) {
+    const token = ++state.playToken;
+    ensureAudioCtx();
+    stopAllAudio();
+
+    if (resetTime) {
+      state.currentTime = 0;
+      state.duration = track.duration || 0;
+    } else if (typeof seekTarget === 'number') {
+      state.currentTime = seekTarget;
+    }
+
+    if (track.isRemote && (forceResolve || !track.audioUrl)) {
+      if (!Array.isArray(track.candidates) || !track.candidates.length) {
+        showToast(`正在为「${track.title}」匹配音源…`);
+      }
+      await resolveTrackMedia(track, () => token === state.playToken, forceResolve);
+      if (token !== state.playToken) return;
+    }
 
     if (!track.audioUrl) {
       state.isPlaying = false;
       renderTransportUI();
-      showToast('未获取到可播放音源，请稍后再试');
+      showToast('未获取到可播放音源，已尝试自动换源');
       return;
     }
 
-    const sameOrigin = track.isLocal || track.isOriginal || !/^https?:/i.test(track.audioUrl);
+    const sameOrigin = track.isLocal || !/^https?:/i.test(track.audioUrl);
     state.useWebAudio = sameOrigin;
     const el = sameOrigin ? ensureWaAudio() : ensurePlainAudio();
     activeAudio = el;
     activeSrc = track.audioUrl;
+    syncAudioLoopFlag();
 
     if (el.src !== track.audioUrl) {
       el.src = track.audioUrl;
@@ -1203,7 +1210,10 @@
       el.addEventListener('loadedmetadata', restorePos, { once: true });
     }
     applyVolume();
-    el.play().then(() => updateMediaSession(track)).catch(() => {
+    el.play().then(() => {
+      updateMediaSession(track);
+      scheduleNextPreload();
+    }).catch(() => {
       showToast('请再次点击播放按钮以开始播放');
     });
 
@@ -1489,11 +1499,18 @@
   // =========================================================================
   // 10. PLAYBACK ACTIONS
   // =========================================================================
+  function syncPlayingRowClasses() {
+    document.querySelectorAll('.track-row[data-play-track]').forEach(row => {
+      row.classList.toggle('playing', row.dataset.playTrack === state.currentTrackId);
+    });
+  }
+
   function playTrack(trackId, opts = {}) {
     const track = getTrackById(trackId);
     if (!track) return;
-    if (track.isRemote && !opts.keepCandidate) track.activeCandidateIndex = 0;
-    if (!state.queue.includes(trackId)) state.queue.push(trackId);
+    if (track.isRemote && !opts.keepCandidate && opts.forceResolve) track.activeCandidateIndex = 0;
+    const queueAdded = !state.queue.includes(trackId);
+    if (queueAdded) state.queue.push(trackId);
     state.currentTrackId = trackId;
     state.isPlaying = true;
     const now = new Date();
@@ -1502,13 +1519,22 @@
     if (track.isRemote) registerRemote(track);
     persistState();
 
-    startAudioForTrack(track, true);
+    startAudioForTrack(track, true, null, !!opts.forceResolve);
     if (opts.openPlayer) openPlayerOverlay('cover');
-    renderAll();
+    syncPlayingRowClasses();
+    if ($('badge-history')) $('badge-history').textContent = state.history.length;
+    if (queueAdded || opts.refreshQueue) renderQueueLists();
+    renderHomeHistory();
+    renderTransportUI();
   }
 
   function togglePlayPause() {
-    if (!state.currentTrackId) { playTrack(ORIGINALS[0].id); return; }
+    if (!state.currentTrackId) {
+      const firstId = state.queue[0] || state.dailyTracks[0]?.id;
+      if (firstId) playTrack(firstId);
+      else showToast('请先选择一首歌曲或搜索曲目');
+      return;
+    }
     const track = getTrackById(state.currentTrackId);
     if (!track) return;
     if (state.isPlaying) {
@@ -1528,8 +1554,17 @@
   }
 
   function handleTrackEnd() {
-    if (state.playMode === 'single') playTrack(state.currentTrackId);
-    else playNext();
+    if (state.playMode === 'single') {
+      if (activeAudio && activeSrc) {
+        state.currentTime = 0;
+        activeAudio.currentTime = 0;
+        activeAudio.play().catch(() => playTrack(state.currentTrackId));
+        return;
+      }
+      playTrack(state.currentTrackId);
+      return;
+    }
+    playNext();
   }
 
   function playNext() {
@@ -1577,6 +1612,8 @@
     const modes = ['list', 'single', 'shuffle'];
     const labels = { list: '列表循环', single: '单曲循环', shuffle: '随机播放' };
     state.playMode = modes[(modes.indexOf(state.playMode) + 1) % modes.length];
+    syncAudioLoopFlag();
+    scheduleNextPreload();
     persistState();
     renderTransportUI();
     showToast(`播放模式：${labels[state.playMode]}`);
@@ -1723,22 +1760,6 @@
     `).join('');
   }
 
-  function renderOriginals() {
-    $('originals-grid').innerHTML = ORIGINALS.map(t => `
-      <button type="button" class="daily-card lg-card" data-play-card="${escapeHtml(t.id)}">
-        <div class="daily-card__art">
-          ${coverImgHtml(t)}
-          <span class="daily-card__tag">NOIR 原声</span>
-          <span class="daily-card__play">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" style="margin-left:2px"><path d="M8 5.14v14l11-7-11-7Z"/></svg>
-          </span>
-        </div>
-        <div class="daily-card__title">${escapeHtml(t.title)}</div>
-        <div class="daily-card__artist">${escapeHtml(t.subtitle)} · ${fmtTime(t.duration)}</div>
-      </button>
-    `).join('');
-  }
-
   function renderHomeHistory() {
     const list = state.history.map(h => getTrackById(h.id)).filter(Boolean).slice(0, 5);
     $('home-history-list').innerHTML = list.length
@@ -1808,7 +1829,8 @@
               <h3>${escapeHtml(activePl.name)}（${plTracks.length} 首）</h3>
               <div class="sub">点击任意曲目自动匹配多平台无损音源与同步歌词</div>
             </div>
-            <div style="display:flex;gap:8px">
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+              <button type="button" class="lg-btn lg-btn--sm" id="pl-detail-mode-btn">${{ list: '列表循环', single: '单曲循环', shuffle: '随机播放' }[state.playMode] || '列表循环'}</button>
               <button type="button" class="lg-btn lg-btn--primary lg-btn--sm" data-play-pl="${escapeHtml(activePl.id)}" ${plTracks.length ? '' : 'disabled'}>▶ 播放全部</button>
               <button type="button" class="lg-btn lg-btn--sm" id="close-pl-detail-btn">收起</button>
             </div>
@@ -1832,9 +1854,6 @@
     const urlMatch = trimmed.match(/https?:\/\/[^\s<>"']+/i);
     if (urlMatch) {
       const url = urlMatch[0].replace(/[),.;!?，。；！？】》」]+$/, '');
-      if (/163cn\.tv|c6\.y\.qq\.com|qishui\.douyin\.com/i.test(url)) {
-        return { mode: 'short_url', url };
-      }
       if (/163\.com/i.test(url)) {
         const m = url.match(/[?&#/]id=(\d+)/i) || url.match(/\/playlist\/(\d+)/i);
         if (m) return { mode: 'netease', id: m[1] };
@@ -1847,8 +1866,13 @@
         const m = url.match(/[?&#](?:playlist_id|id)=(\d+)/i) || url.match(/\/playlist\/(\d+)/i);
         if (m) return { mode: 'qishui', id: m[1] };
       }
+      if (/163cn\.tv|c6\.y\.qq\.com|qishui\.douyin\.com|v\.douyin\.com/i.test(url)) {
+        return { mode: 'short_url', url };
+      }
       return { mode: 'unknown_url', url };
     }
+    const inlinePid = trimmed.match(/playlist_id[=:](\d{6,})/i);
+    if (inlinePid) return { mode: 'qishui', id: inlinePid[1] };
 
     if (lines.length === 1 && /^(?:netease|wy|qq|tx|qishui|qs)[:：](\d{4,})$/i.test(lines[0])) {
       const m = lines[0].match(/^(netease|wy|qq|tx|qishui|qs)[:：](\d{4,})$/i);
@@ -1969,28 +1993,69 @@
     throw new Error('未能解析该 QQ 音乐歌单（请检查是否公开）');
   }
 
+  function extractQishuiPlaylistFromHtml(html) {
+    if (!html) return null;
+    const marker = '_ROUTER_DATA = {';
+    const start = html.indexOf(marker);
+    if (start >= 0) {
+      const jsonStart = start + '_ROUTER_DATA = '.length;
+      let end = html.indexOf('function runWindowFn', jsonStart);
+      if (end < 0) end = html.indexOf('</script>', jsonStart);
+      if (end > jsonStart) {
+        try {
+          const rd = JSON.parse(html.slice(jsonStart, end).trim().replace(/;+$/, ''));
+          const pp = rd?.loaderData?.playlist_page;
+          const medias = Array.isArray(pp?.medias) ? pp.medias : [];
+          const tracks = medias.map(m => m?.entity?.track || m?.entity?.track_wrapper?.track).filter(Boolean).map(tr => ({
+            title: tr.name || '未知曲目',
+            artist: (tr.artists || []).map(a => a?.name).filter(Boolean).join(' / ') || '未知歌手',
+            album: tr.album?.name || '',
+            coverUrl: toHttps(tr.album?.url_cover?.urls?.[0] || ''),
+            duration: parseDuration(tr.duration || 0),
+            cand: { source: 'qishui', sourceId: String(tr.id), title: tr.name || '未知曲目', artist: (tr.artists || []).map(a => a?.name).filter(Boolean).join(' / ') || '未知歌手', album: tr.album?.name || '', coverUrl: toHttps(tr.album?.url_cover?.urls?.[0] || ''), duration: parseDuration(tr.duration || 0), audioUrl: '', meta: { trackId: String(tr.id) } }
+          }));
+          if (tracks.length) return { name: pp?.playlistInfo?.title || pp?.metaData?.title || '汽水音乐歌单', tracks };
+        } catch (_) {}
+      }
+    }
+    return null;
+  }
+
   async function fetchQishuiPlaylist(id) {
     const base = getQishuiBase();
-    if (isNativeApp() && /127\.0\.0\.1|localhost/.test(base)) {
-      const r = await fetch('https://beta-luna.douyin.com/luna/playlist/detail', {
-        method: 'POST',
-        headers: { 'User-Agent': 'Luna/19.1.0 Android', 'Content-Type': 'application/json' },
-        body: JSON.stringify({ playlist_id: String(id), count: 80 })
-      });
-      const pj = await r.json();
-      const tracks = (pj.media_resources || []).map(it => it?.entity?.track_wrapper?.track).filter(Boolean).map(tr => ({
-        title: tr.name || '未知曲目',
-        artist: (tr.artists || []).map(a => a?.name).filter(Boolean).join(' / ') || '未知歌手',
-        album: tr.album?.name || '',
-        coverUrl: toHttps(tr.album?.url_cover?.urls?.[0] || ''),
-        duration: parseDuration(tr.duration || 0),
-        cand: { source: 'qishui', sourceId: String(tr.id), title: tr.name || '未知曲目', artist: (tr.artists || []).map(a => a?.name).filter(Boolean).join(' / ') || '未知歌手', album: tr.album?.name || '', coverUrl: toHttps(tr.album?.url_cover?.urls?.[0] || ''), duration: parseDuration(tr.duration || 0), audioUrl: '', meta: { trackId: String(tr.id) } }
-      }));
-      if (tracks.length) return { name: pj?.playlist?.title || `汽水歌单 ${id}`, tracks };
+    if (isNativeApp()) {
+      try {
+        const sr = await fetch(`https://music.douyin.com/qishui/share/playlist?playlist_id=${encodeURIComponent(id)}`, {
+          headers: { 'User-Agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15' }
+        });
+        if (sr.ok) {
+          const parsed = extractQishuiPlaylistFromHtml(await sr.text());
+          if (parsed?.tracks?.length) return parsed;
+        }
+      } catch (_) {}
+      try {
+        const headers = { 'User-Agent': 'Luna/19.1.0 Android', 'Content-Type': 'application/json' };
+        if (state.qishuiCookie) headers.Cookie = state.qishuiCookie;
+        const r = await fetch('https://beta-luna.douyin.com/luna/playlist/detail', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ playlist_id: String(id), count: 80 })
+        });
+        const pj = await r.json();
+        const tracks = (pj.media_resources || []).map(it => it?.entity?.track_wrapper?.track || it?.entity?.track).filter(Boolean).map(tr => ({
+          title: tr.name || '未知曲目',
+          artist: (tr.artists || []).map(a => a?.name).filter(Boolean).join(' / ') || '未知歌手',
+          album: tr.album?.name || '',
+          coverUrl: toHttps(tr.album?.url_cover?.urls?.[0] || ''),
+          duration: parseDuration(tr.duration || 0),
+          cand: { source: 'qishui', sourceId: String(tr.id), title: tr.name || '未知曲目', artist: (tr.artists || []).map(a => a?.name).filter(Boolean).join(' / ') || '未知歌手', album: tr.album?.name || '', coverUrl: toHttps(tr.album?.url_cover?.urls?.[0] || ''), duration: parseDuration(tr.duration || 0), audioUrl: '', meta: { trackId: String(tr.id) } }
+        }));
+        if (tracks.length) return { name: pj?.playlist?.title || `汽水歌单 ${id}`, tracks };
+      } catch (_) {}
     }
-    const d = await fetchJSON(`${base}/playlist/detail?${new URLSearchParams({ playlist_id: String(id), id: String(id) })}`, 8000);
+    const d = await fetchJSON(`${base}/playlist/detail?${new URLSearchParams({ playlist_id: String(id), id: String(id) })}`, 8500, qishuiHeaders());
     const list = d?.data?.tracks || d?.tracks || [];
-    if (!list.length) throw new Error('未能解析该汽水歌单，请先配置 Worker 或本地 qishui-api');
+    if (!list.length) throw new Error('未能解析该汽水歌单（请确认链接公开或更新 Worker 服务）');
     return {
       name: d?.data?.name || `汽水歌单 ${id}`,
       tracks: list.map(x => ({
@@ -2026,13 +2091,30 @@
 
     if (target.mode === 'short_url') {
       setStatus('正在解析短链接跳转…');
-      if (state.workerUrl) {
-        const res = await fetchJSON(`${state.workerUrl}/resolve-share?${new URLSearchParams({ url: target.url })}`, 8000);
+      if (isNativeApp()) {
+        try {
+          const r = await fetch(target.url, {
+            headers: { 'User-Agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15' },
+            redirect: 'follow'
+          });
+          if (r?.url) target = detectShareTarget(r.url);
+          if (target.mode === 'short_url' || target.mode === 'unknown_url') {
+            const html = await r.text();
+            const urlHit = html.match(/https?:\/\/(?:music\.douyin\.com\/qishui\/share\/playlist|music\.163\.com\/[#\w/]*playlist|y\.qq\.com\/n\/ryqq\/playlist)[^"'\s<>\\]+/i);
+            if (urlHit) target = detectShareTarget(urlHit[0].replace(/\\u002F/gi, '/'));
+            else {
+              const pidHit = html.match(/(?:playlist_id|disstid)["':=\s\\u0026]+(\d{6,})/i);
+              if (pidHit && /douyin|qishui/i.test((r.url || '') + html)) {
+                target = { mode: 'qishui', id: pidHit[1] };
+              }
+            }
+          }
+        } catch (_) {}
+      }
+      if ((target.mode === 'short_url' || target.mode === 'unknown_url') && state.workerUrl) {
+        const res = await fetchJSON(`${state.workerUrl}/resolve-share?${new URLSearchParams({ url: target.url })}`, 8000, qishuiHeaders());
         if (res?.finalUrl) target = detectShareTarget(res.finalUrl);
-      } else if (isNativeApp()) {
-        const r = await fetch(target.url, { redirect: 'follow' });
-        if (r?.url) target = detectShareTarget(r.url);
-      } else {
+      } else if (target.mode === 'short_url' && !state.workerUrl) {
         throw new Error('纯网页暂无法直接展开短链，请复制带 id= 的完整歌单链接，或先在右上角「设置 → 高级」配置 Cloudflare Worker');
       }
     }
@@ -2120,8 +2202,25 @@
   async function testSource(id) {
     const t0 = performance.now();
     try {
-      const list = await SEARCHERS[id]('周杰伦', 2);
-      state.sourceHealth[id] = { ok: list.length > 0, ms: Math.round(performance.now() - t0) };
+      if (id === 'qishui') {
+        const base = getQishuiBase();
+        if (isNativeApp()) {
+          const r = await fetch('https://beta-luna.douyin.com/luna/discover/mix', {
+            method: 'POST',
+            headers: { 'User-Agent': 'Luna/19.1.0 Android', 'Content-Type': 'application/json' },
+            body: JSON.stringify({ count: 3 })
+          });
+          const j = await r.json();
+          state.sourceHealth[id] = { ok: Array.isArray(j?.inner_block) && j.inner_block.length > 0, ms: Math.round(performance.now() - t0) };
+        } else {
+          const r = await fetchJSON(`${base}/radio/tracks?count=4`, 6000, qishuiHeaders());
+          const list = r?.data?.tracks || r?.tracks || [];
+          state.sourceHealth[id] = { ok: Array.isArray(list) && list.length > 0, ms: Math.round(performance.now() - t0) };
+        }
+      } else {
+        const list = await SEARCHERS[id]('周杰伦', 2);
+        state.sourceHealth[id] = { ok: list.length > 0, ms: Math.round(performance.now() - t0) };
+      }
     } catch (_) {
       state.sourceHealth[id] = { ok: false, ms: Math.round(performance.now() - t0) };
     }
@@ -2155,6 +2254,11 @@
       shuffle: '<path d="M16 3h5v5"/><path d="M4 20 21 3"/><path d="M21 16v5h-5"/><path d="M15 15l6 6"/><path d="M4 4l5 5"/>'
     };
     $('mode-icon').innerHTML = modeIcons[state.playMode] || modeIcons.list;
+    const modeLabels = { list: '列表循环', single: '单曲循环', shuffle: '随机播放' };
+    const modeLabel = modeLabels[state.playMode] || '列表循环';
+    if ($('mode-button')) $('mode-button').title = modeLabel;
+    if ($('drawer-mode-btn')) $('drawer-mode-btn').textContent = modeLabel;
+    if ($('pl-detail-mode-btn')) $('pl-detail-mode-btn').textContent = modeLabel;
 
     if (!track) return;
 
@@ -2227,10 +2331,10 @@
   }
 
   function setHomeTab(tab) {
-    if (!['daily', 'originals', 'recent'].includes(tab)) tab = 'daily';
+    if (!['daily', 'recent'].includes(tab)) tab = 'daily';
     state.homeTab = tab;
     document.querySelectorAll('.seg-tab[data-home-tab]').forEach(b => b.classList.toggle('active', b.dataset.homeTab === tab));
-    ['daily', 'originals', 'recent'].forEach(k => $(`home-panel-${k}`)?.classList.toggle('active', k === tab));
+    ['daily', 'recent'].forEach(k => $(`home-panel-${k}`)?.classList.toggle('active', k === tab));
   }
 
   const VIEW_ORDER = ['home', 'search', 'playlists', 'library'];
@@ -2325,7 +2429,6 @@
 
   function renderAll() {
     renderDailyGrid();
-    renderOriginals();
     renderHomeHistory();
     renderSearch();
     renderLibrary();
@@ -2642,11 +2745,15 @@
     };
     $('refresh-daily-btn')?.addEventListener('click', refreshDaily);
     $('refresh-daily-btn-2')?.addEventListener('click', refreshDaily);
+    $('drawer-mode-btn')?.addEventListener('click', cyclePlayMode);
 
-    $('play-all-originals')?.addEventListener('click', () => {
-      state.queue = ORIGINALS.map(t => t.id);
-      playTrack(ORIGINALS[0].id);
-    });
+    if (typeof window.__updateViewportMetrics === 'function') {
+      window.addEventListener('resize', window.__updateViewportMetrics, { passive: true });
+      window.addEventListener('orientationchange', () => setTimeout(window.__updateViewportMetrics, 120), { passive: true });
+      window.visualViewport?.addEventListener('resize', window.__updateViewportMetrics, { passive: true });
+      document.addEventListener('focusin', () => setTimeout(window.__updateViewportMetrics, 80));
+      document.addEventListener('focusout', () => setTimeout(window.__updateViewportMetrics, 80));
+    }
 
     // Search
     $('home-search-form').addEventListener('submit', e => {
@@ -2738,6 +2845,15 @@
     });
 
     // Sources
+    if ($('qishui-cookie-input')) {
+      $('qishui-cookie-input').value = state.qishuiCookie || '';
+      $('save-qishui-cookie-btn')?.addEventListener('click', () => {
+        state.qishuiCookie = $('qishui-cookie-input').value.trim();
+        state.apiCache = {};
+        persistState();
+        showToast(state.qishuiCookie ? '汽水 Cookie 已保存' : '已清除汽水 Cookie');
+      });
+    }
     if ($('worker-proxy-input')) {
       $('worker-proxy-input').value = state.workerUrl || '';
       $('save-worker-btn').addEventListener('click', () => {
@@ -2916,7 +3032,11 @@
       const playPl = e.target.closest('[data-play-pl]');
       if (playPl) {
         const pl = state.playlists.find(p => p.id === playPl.dataset.playPl);
-        if (pl && pl.tracks.length) { state.queue = [...pl.tracks]; playTrack(pl.tracks[0]); }
+        if (pl && pl.tracks.length) { state.queue = [...pl.tracks]; playTrack(pl.tracks[0], { refreshQueue: true }); }
+        return;
+      }
+      if (e.target.closest('#pl-detail-mode-btn')) {
+        cyclePlayMode();
         return;
       }
       const delPl = e.target.closest('[data-del-pl]');
@@ -2946,9 +3066,20 @@
       const retry = e.target.closest('[data-empty-action="retry-search"]');
       if (retry) { delete state.apiCache[state.searchQuery.trim()]; runSearch(); return; }
       const daily = e.target.closest('[data-play-daily]');
-      if (daily) { playTrack(daily.dataset.playDaily, { openPlayer: true }); return; }
-      const card = e.target.closest('[data-play-card]');
-      if (card) { playTrack(card.dataset.playCard, { openPlayer: true }); return; }
+      if (daily) {
+        if (!state.queue.length || state.queue.every(id => id.startsWith('daily:'))) {
+          state.queue = state.dailyTracks.map(t => t.id);
+        }
+        playTrack(daily.dataset.playDaily, { openPlayer: true, refreshQueue: true });
+        return;
+      }
+      const plRow = e.target.closest('#playlist-detail-box [data-play-track]');
+      if (plRow) {
+        const activePl = state.playlists.find(p => p.id === state.activePlaylistId);
+        if (activePl && activePl.tracks.length) state.queue = [...activePl.tracks];
+        playTrack(plRow.dataset.playTrack, { refreshQueue: true });
+        return;
+      }
       const row = e.target.closest('[data-play-track]');
       if (row) playTrack(row.dataset.playTrack);
     });

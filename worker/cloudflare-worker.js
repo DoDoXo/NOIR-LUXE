@@ -33,7 +33,10 @@ const ALLOWED_SHARE_HOSTS = [
   'y.qq.com',
   'qishui.douyin.com',
   'music.douyin.com',
-  'beta-luna.douyin.com'
+  'beta-luna.douyin.com',
+  'v.douyin.com',
+  'www.douyin.com',
+  'douyin.com'
 ];
 
 const CORS_HEADERS = {
@@ -100,17 +103,10 @@ async function fetchDiscoverPlaylists(cookie) {
     if (pids.length >= 4) break;
   }
   const tracks = [];
-  await Promise.all(pids.slice(0, 3).map(async pid => {
+  await Promise.all(pids.slice(0, 4).map(async pid => {
     try {
-      const pr = await fetch('https://beta-luna.douyin.com/luna/playlist/detail', {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({ playlist_id: pid, count: 20 })
-      });
-      if (!pr.ok) return;
-      const pj = await pr.json();
-      for (const it of (pj.media_resources || [])) {
-        const t = normalizeTrack(it?.entity?.track_wrapper?.track);
+      const detail = await fetchQishuiPlaylistDetail(pid, cookie);
+      for (const t of (detail.tracks || []).slice(0, 20)) {
         if (t && !tracks.some(x => x.track_id === t.track_id)) tracks.push(t);
       }
     } catch (_) {}
@@ -239,22 +235,65 @@ async function fetchTrackDetail(trackId, quality, cookie) {
   return { url: '', lyric: '', quality: '' };
 }
 
-async function fetchQishuiPlaylistDetail(pid, cookie) {
-  const headers = { 'User-Agent': LUNA_UA, 'Content-Type': 'application/json' };
-  if (cookie) headers.Cookie = cookie;
-  const r = await fetch('https://beta-luna.douyin.com/luna/playlist/detail', {
-    method: 'POST',
-    headers,
-    body: JSON.stringify({ playlist_id: String(pid), count: 80 })
-  });
-  if (!r.ok) return { name: '', tracks: [] };
-  const pj = await r.json();
-  const tracks = [];
-  for (const it of (pj.media_resources || [])) {
-    const t = normalizeTrack(it?.entity?.track_wrapper?.track);
-    if (t) tracks.push(t);
+function extractQishuiPlaylistFromHtml(html) {
+  if (!html) return null;
+  const marker = '_ROUTER_DATA = {';
+  const start = html.indexOf(marker);
+  if (start >= 0) {
+    const jsonStart = start + '_ROUTER_DATA = '.length;
+    let end = html.indexOf('function runWindowFn', jsonStart);
+    if (end < 0) end = html.indexOf('</script>', jsonStart);
+    if (end > jsonStart) {
+      const raw = html.slice(jsonStart, end).trim().replace(/;+$/, '');
+      try {
+        const rd = JSON.parse(raw);
+        const pp = rd?.loaderData?.playlist_page;
+        const medias = Array.isArray(pp?.medias) ? pp.medias : [];
+        const tracks = medias.map(m => normalizeTrack(m?.entity?.track || m?.entity?.track_wrapper?.track)).filter(Boolean);
+        const name = pp?.playlistInfo?.title || pp?.metaData?.title || '';
+        if (tracks.length) return { name, tracks };
+      } catch (_) {}
+    }
   }
-  return { name: pj?.playlist?.title || '汽水音乐歌单', tracks };
+  return null;
+}
+
+async function fetchQishuiPlaylistDetail(pid, cookie) {
+  let best = { name: '', tracks: [] };
+  // 1. Try H5 share page SSR data first (not subject to overseas API 1-track preview limit)
+  try {
+    const sr = await fetch(`https://music.douyin.com/qishui/share/playlist?playlist_id=${encodeURIComponent(pid)}`, {
+      headers: { 'User-Agent': MOBILE_UA }
+    });
+    if (sr.ok) {
+      const parsed = extractQishuiPlaylistFromHtml(await sr.text());
+      if (parsed && parsed.tracks.length) best = parsed;
+    }
+  } catch (_) {}
+
+  // 2. Also query Luna detail API and take whichever returns more tracks
+  try {
+    const headers = { 'User-Agent': LUNA_UA, 'Content-Type': 'application/json' };
+    if (cookie) headers.Cookie = cookie;
+    const r = await fetch('https://beta-luna.douyin.com/luna/playlist/detail', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ playlist_id: String(pid), count: 80 })
+    });
+    if (r.ok) {
+      const pj = await r.json();
+      const tracks = (pj.media_resources || [])
+        .map(it => normalizeTrack(it?.entity?.track_wrapper?.track || it?.entity?.track))
+        .filter(Boolean);
+      if (tracks.length > best.tracks.length) {
+        best = { name: pj?.playlist?.title || best.name || '汽水音乐歌单', tracks };
+      } else if (!best.name && pj?.playlist?.title) {
+        best.name = pj.playlist.title;
+      }
+    }
+  } catch (_) {}
+
+  return { name: best.name || '汽水音乐歌单', tracks: best.tracks };
 }
 
 async function fetchQQPlaylist(id) {
@@ -285,7 +324,22 @@ async function resolveShareLink(rawUrl) {
     headers: { 'User-Agent': MOBILE_UA },
     redirect: 'follow'
   });
-  return { finalUrl: r.url || parsed.toString(), status: r.status };
+  let finalUrl = r.url || parsed.toString();
+  if (!/[?&#/](?:id|disstid|playlist_id)=(\d+)|\/playlist\/(\d+)/i.test(finalUrl)) {
+    try {
+      const html = await r.text();
+      const urlHit = html.match(/https?:\/\/(?:music\.douyin\.com\/qishui\/share\/playlist|music\.163\.com\/[#\w/]*playlist|y\.qq\.com\/n\/ryqq\/playlist)[^"'\s<>\\]+/i);
+      if (urlHit) {
+        finalUrl = urlHit[0].replace(/\\u002F/gi, '/');
+      } else {
+        const pidHit = html.match(/(?:playlist_id|disstid)["':=\s\\u0026]+(\d{6,})/i);
+        if (pidHit && /douyin|qishui/i.test(finalUrl + html)) {
+          finalUrl = `https://music.douyin.com/qishui/share/playlist?playlist_id=${pidHit[1]}`;
+        }
+      }
+    } catch (_) {}
+  }
+  return { finalUrl, status: r.status };
 }
 
 async function handleMediaProxy(targetUrl, request) {

@@ -88,7 +88,7 @@ html, body {
   position: fixed;
   inset: 0;
   width: 100%;
-  height: 100dvh;
+  height: var(--app-vh, 100dvh);
   margin: 0;
   padding: 0;
   overflow: hidden;
@@ -235,7 +235,7 @@ html[data-appearance="light"] .lg-chip { background: rgba(255, 255, 255, 0.72); 
 .app-shell {
   display: flex;
   width: 100%;
-  height: 100dvh;
+  height: var(--app-vh, 100dvh);
   padding: 14px;
   gap: 16px;
   overflow: hidden;
@@ -884,7 +884,7 @@ html[data-appearance="light"] .textarea-glass { background: rgba(255, 255, 255, 
 .player-overlay {
   position: fixed;
   inset: 0;
-  height: 100dvh;
+  height: var(--app-vh, 100dvh);
   z-index: 70;
   display: flex;
   flex-direction: column;
@@ -1078,28 +1078,71 @@ input[type="range"].glass-range::-webkit-slider-thumb {
   .home-top-strip { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .search-capsule { min-width: 0; width: 100%; }
   .daily-banner { min-width: 0; width: 100%; overflow: hidden; padding: 8px 10px; border-radius: 18px; }
-  .daily-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 9px; }
+  .daily-grid {
+    height: 100%;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+  }
+  /* Show 4 crisp 1:1 cards on 1 screen on mobile so Home NEVER stretches or clips text */
   #daily-grid .daily-card:nth-child(n+5) { display: none; }
-  .daily-card { padding: 8px; gap: 5px; border-radius: 18px; }
-  .daily-card__art { border-radius: 12px; }
+  .daily-card { padding: 8px; gap: 5px; border-radius: 18px; align-items: stretch; }
+  .daily-card__art {
+    flex: 1 1 0;
+    min-height: 0;
+    width: auto;
+    max-width: 100%;
+    max-height: var(--card-art-max, 180px);
+    aspect-ratio: 1 / 1;
+    align-self: center;
+    margin: auto 0;
+    border-radius: 13px;
+  }
   .daily-card__play { width: 28px; height: 28px; right: 6px; bottom: 6px; }
   .daily-card__title { font-size: 13px; }
   .daily-card__artist { font-size: 11px; }
 
-  .mini-wrap { left: 50%; width: min(440px, calc(100vw - 20px)); bottom: calc(68px + var(--safe-bottom)); }
-  .mobile-dock { display: block; }
+  /* Responsive aspect-ratio adjustments (compact vs ultra-tall vs foldable) */
+  html.screen-wide-mobile .daily-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  html.screen-wide-mobile #daily-grid .daily-card:nth-child(n+5) { display: flex; }
+  html.screen-wide-mobile #daily-grid .daily-card:nth-child(n+7) { display: none; }
+
+  html.screen-compact .topbar { padding: 4px 8px 4px 10px; }
+  html.screen-compact .main-wrap { gap: 7px; padding-bottom: calc(122px + var(--safe-bottom)); }
+  html.screen-compact .home-top-strip { gap: 6px; }
+  html.screen-compact .daily-banner { padding: 6px 9px; }
+  html.screen-compact .daily-cal { width: 34px; height: 34px; border-radius: 10px; }
+  html.screen-compact .daily-cal b { font-size: 15px; }
+  html.screen-compact .daily-card { padding: 6px; gap: 4px; border-radius: 15px; }
+
+  html.screen-tall .daily-grid { gap: 12px; }
+  html.screen-tall .daily-card { padding: 10px; gap: 7px; }
+
+  /* Hide floating dock/mini-player cleanly when soft keyboard opens while typing */
+  html.kb-open .mobile-dock,
+  html.kb-open .mini-wrap {
+    opacity: 0;
+    pointer-events: none;
+    transform: translate3d(0, 24px, 0);
+  }
+  html.kb-open .main-wrap { padding-bottom: 10px !important; }
+
+  .mini-wrap { left: 50%; width: min(440px, calc(100vw - 20px)); bottom: calc(68px + var(--safe-bottom)); transition: opacity 0.18s ease, transform 0.2s ease; }
+  .mobile-dock { display: block; transition: opacity 0.18s ease, transform 0.2s ease; }
   .dock__inner { touch-action: pan-y; }
 
   /* Single-screen locked mobile player */
   .player-header { padding: calc(10px + var(--safe-top)) 14px 4px; }
-  .player-body { grid-template-columns: 1fr; grid-template-rows: auto 1fr; gap: 10px; padding: 4px 16px calc(14px + var(--safe-bottom)); align-content: space-between; }
-  .player-art-frame { width: min(44vw, 20dvh); max-width: 190px; border-radius: 22px; }
+  .player-body { grid-template-columns: 1fr; grid-template-rows: auto 1fr; gap: clamp(6px, 1.4dvh, 12px); padding: 4px 16px calc(14px + var(--safe-bottom)); align-content: space-between; }
+  .player-art-frame { width: var(--player-art-size, min(42vw, 20dvh)); max-width: 205px; border-radius: 22px; }
   .player-note { display: none; }
-  .player-info-col { gap: 10px; justify-content: flex-end; }
-  .player-substage { height: 24dvh; min-height: 146px; }
-  .player-title { font-size: 20px; text-align: center; }
-  .player-artist { font-size: 13.5px; text-align: center; }
-  .lyrics-box { padding: 12px 10% 12px 4px; }
+  .player-info-col { gap: clamp(7px, 1.3dvh, 11px); justify-content: flex-end; }
+  .player-substage { height: clamp(128px, 23dvh, 230px); min-height: 120px; }
+  .player-title { font-size: clamp(18px, 4.8vw, 22px); text-align: center; }
+  .player-artist { font-size: 13px; text-align: center; }
+  .lyrics-box { padding: 10px 10% 10px 4px; }
+  html.screen-compact .player-substage { height: clamp(106px, 20dvh, 160px); }
+  html.platform-ios .volume-row { display: none; }
 }
 
 /* ================= PLATFORM A: iOS Dedicated Adaptation (Safari & Home-Screen PWA) ================= */
