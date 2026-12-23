@@ -1,19 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <!-- Base application theme. -->
-    <style name="AppTheme" parent="Theme.AppCompat.DayNight.NoActionBar">
+    <!-- Base application theme (always dark so native Android dialogs never render black text on dark surfaces). -->
+    <style name="AppTheme" parent="Theme.AppCompat.NoActionBar">
         <item name="colorPrimary">#07080f</item>
         <item name="colorPrimaryDark">#07080f</item>
         <item name="colorAccent">#fa2d55</item>
+        <item name="android:textColorPrimary">#ffffff</item>
+        <item name="android:textColorSecondary">#b8bed6</item>
         <item name="android:windowBackground">#07080f</item>
         <item name="android:statusBarColor">#07080f</item>
         <item name="android:navigationBarColor">#07080f</item>
     </style>
 
-    <style name="AppTheme.NoActionBar" parent="Theme.AppCompat.DayNight.NoActionBar">
+    <style name="AppTheme.NoActionBar" parent="Theme.AppCompat.NoActionBar">
         <item name="windowActionBar">false</item>
         <item name="windowNoTitle">true</item>
+        <item name="android:textColorPrimary">#ffffff</item>
+        <item name="android:textColorSecondary">#b8bed6</item>
         <item name="android:background">#07080f</item>
         <item name="android:windowBackground">#07080f</item>
         <item name="android:statusBarColor">#07080f</item>

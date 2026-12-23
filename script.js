@@ -2,8 +2,8 @@
   'use strict';
 
   const STORE_KEY = 'noir-luxe-ios27-v5';
-  const CLIENT_VERSION = '2026.12.23.4';
-  const CLIENT_BUILD = 2026122304;
+  const CLIENT_VERSION = '2026.12.23.5';
+  const CLIENT_BUILD = 2026122305;
   const PROMPTED_UPDATE_KEY = 'noir-last-prompted-update';
   const VERSION_CHECK_URL = 'https://dodoxo.github.io/NOIR-LUXE/version.json';
   const DEFAULT_APK_URL = 'https://github.com/DoDoXo/NOIR-LUXE/releases/download/latest/NOIR-LUXE-android.apk';
@@ -570,44 +570,158 @@
     return '';
   }
 
+  let gdBlockedUntil = 0;
+
   async function searchNetease(q, limit = 10) {
     const base = state.sources.netease.endpoint;
-    const p = new URLSearchParams({ types: 'search', source: 'netease', name: q, count: String(limit), pages: '1' });
-    const rows = await fetchJSON(`${base}?${p}`, 8000);
-    if (!Array.isArray(rows)) return [];
-    return rows.slice(0, limit).map(x => ({
-      source: 'netease',
-      sourceId: String(x.id),
-      title: x.name || '未知曲目',
-      artist: Array.isArray(x.artist) ? x.artist.join(' / ') : (x.artist || '未知歌手'),
-      album: x.album || '',
-      coverUrl: '',
-      duration: 0,
-      audioUrl: '',
-      meta: { urlId: x.url_id || x.id, picId: x.pic_id || '', lyricId: x.lyric_id || x.id }
-    }));
+    if (Date.now() > gdBlockedUntil) {
+      try {
+        const p = new URLSearchParams({ types: 'search', source: 'netease', name: q, count: String(limit), pages: '1' });
+        const rows = await fetchJSON(`${base}?${p}`, 3800);
+        if (Array.isArray(rows) && rows.length) {
+          return rows.slice(0, limit).map(x => ({
+            source: 'netease',
+            sourceId: String(x.id),
+            title: x.name || '未知曲目',
+            artist: Array.isArray(x.artist) ? x.artist.join(' / ') : (x.artist || '未知歌手'),
+            album: x.album || '',
+            coverUrl: '',
+            duration: 0,
+            audioUrl: '',
+            meta: { urlId: x.url_id || x.id, picId: x.pic_id || '', lyricId: x.lyric_id || x.id }
+          }));
+        }
+      } catch (_) {
+        gdBlockedUntil = Date.now() + 90000;
+      }
+    }
+
+    // Fallback 1: vkeys NetEase API (CORS-enabled & fast in Mainland China)
+    try {
+      const payload = await fetchJSON(`https://api.vkeys.cn/v2/music/netease?${new URLSearchParams({ word: q, num: String(limit) })}`, 5500);
+      const rows = Array.isArray(payload?.data) ? payload.data : [];
+      if (rows.length) {
+        return rows.slice(0, limit).map(x => ({
+          source: 'netease',
+          sourceId: String(x.id),
+          title: x.song || x.name || '未知曲目',
+          artist: x.singer || '未知歌手',
+          album: x.album || '',
+          coverUrl: toHttps(x.cover || ''),
+          duration: 0,
+          audioUrl: '',
+          meta: { urlId: x.id, lyricId: x.id, provider: 'vkeys' }
+        }));
+      }
+    } catch (_) {}
+
+    // Fallback 2: Native NetEase Web API (on APK) or Cloudflare Worker /netease-search
+    if (isNativeApp()) {
+      try {
+        const qs = new URLSearchParams({ csrf_token: '', s: q, type: '1', offset: '0', total: 'true', limit: String(limit) });
+        const r = await fetch(`https://music.163.com/api/search/get/web?${qs}`, {
+          headers: { Referer: 'https://music.163.com/', 'User-Agent': 'Mozilla/5.0' }
+        });
+        const j = await r.json();
+        const songs = Array.isArray(j?.result?.songs) ? j.result.songs : [];
+        if (songs.length) {
+          return songs.slice(0, limit).map(s => ({
+            source: 'netease',
+            sourceId: String(s.id),
+            title: s.name || '未知曲目',
+            artist: Array.isArray(s.artists) ? s.artists.map(a => a?.name).filter(Boolean).join(' / ') : '未知歌手',
+            album: s.album?.name || '',
+            coverUrl: toHttps(s.album?.picUrl || ''),
+            duration: Math.round(Number(s.duration || 0) / 1000),
+            audioUrl: '',
+            meta: { urlId: s.id, lyricId: s.id, provider: 'web' }
+          }));
+        }
+      } catch (_) {}
+    }
+
+    if (state.workerUrl) {
+      try {
+        const d = await fetchJSON(`${state.workerUrl}/netease-search?${new URLSearchParams({ keywords: q, limit: String(limit) })}`, 5500);
+        const songs = Array.isArray(d?.data?.songs) ? d.data.songs : [];
+        if (songs.length) {
+          return songs.slice(0, limit).map(s => ({
+            source: 'netease',
+            sourceId: String(s.id),
+            title: s.name || '未知曲目',
+            artist: s.artist || '未知歌手',
+            album: s.album || '',
+            coverUrl: toHttps(s.cover || ''),
+            duration: Number(s.duration || 0),
+            audioUrl: '',
+            meta: { urlId: s.id, lyricId: s.id, provider: 'worker' }
+          }));
+        }
+      } catch (_) {}
+    }
+    return [];
   }
 
   async function resolveNetease(cand) {
     const base = state.sources.netease.endpoint;
-    const id = cand.meta?.urlId || cand.sourceId;
+    const id = String(cand.meta?.urlId || cand.sourceId);
     const chain = getGdBitrateChain(state.quality);
-    for (let i = 0; i < chain.length; i++) {
-      const br = chain[i];
-      try {
-        const d = await fetchJSON(`${base}?${new URLSearchParams({ types: 'url', source: 'netease', id: String(id), br })}`, 5500);
-        if (d && d.url) {
-          cand.audioUrl = toHttps(d.url);
-          cand.qualityTag = formatGdQualityTag(d.url, d.br, br);
+    if (Date.now() > gdBlockedUntil) {
+      for (let i = 0; i < chain.length; i++) {
+        const br = chain[i];
+        try {
+          const d = await fetchJSON(`${base}?${new URLSearchParams({ types: 'url', source: 'netease', id, br })}`, 3800);
+          if (d && d.url) {
+            cand.audioUrl = toHttps(d.url);
+            cand.qualityTag = formatGdQualityTag(d.url, d.br, br);
+            break;
+          }
+          if (d && !d.url && Number(d.size || 0) === 0 && Number(d.br || 0) === 0) break;
+        } catch (_) {
+          gdBlockedUntil = Date.now() + 90000;
           break;
         }
-        // If NetEase explicitly returns empty url & size 0, lower bitrates are also unavailable -> skip immediately
-        if (d && !d.url && Number(d.size || 0) === 0 && Number(d.br || 0) === 0) break;
+      }
+    }
+
+    // Fallback 1: vkeys NetEase URL resolver
+    if (!cand.audioUrl) {
+      const vkQuality = (state.quality === 'hires' || state.quality === 'flac') ? ['5', '4', '3'] : (state.quality === '320' ? ['4', '3'] : ['3']);
+      for (const q of vkQuality) {
+        try {
+          const d = await fetchJSON(`https://api.vkeys.cn/v2/music/netease?${new URLSearchParams({ id, quality: q })}`, 4500);
+          const u = d?.data?.url;
+          if (u) {
+            cand.audioUrl = toHttps(u);
+            cand.qualityTag = d?.data?.quality || (/\.flac/i.test(u) ? '无损 FLAC' : '高音质');
+            if (!cand.coverUrl && d?.data?.cover) cand.coverUrl = toHttps(d.data.cover);
+            break;
+          }
+        } catch (_) {}
+      }
+    }
+
+    // Fallback 2: injahow Meting NetEase audio endpoint (HTTP 302 -> music.126.net)
+    if (!cand.audioUrl && id) {
+      try {
+        const metingUrl = `https://api.injahow.cn/meting/?${new URLSearchParams({ server: 'netease', type: 'url', id })}`;
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 4500);
+        const r = await fetch(metingUrl, { method: 'HEAD', signal: ctrl.signal, redirect: 'follow' }).catch(() => null);
+        clearTimeout(timer);
+        if (r && r.ok && r.url && !/\.m4a\?0$/i.test(r.url)) {
+          cand.audioUrl = toHttps(r.url);
+          cand.qualityTag = '320k MP3';
+        } else if (!r) {
+          cand.audioUrl = metingUrl;
+          cand.qualityTag = '标准音源';
+        }
       } catch (_) {}
     }
-    if (!cand.coverUrl && cand.meta?.picId) {
+
+    if (!cand.coverUrl && cand.meta?.picId && Date.now() > gdBlockedUntil) {
       try {
-        const pic = await fetchJSON(`${base}?${new URLSearchParams({ types: 'pic', source: 'netease', id: String(cand.meta.picId), size: '500' })}`, 5000);
+        const pic = await fetchJSON(`${base}?${new URLSearchParams({ types: 'pic', source: 'netease', id: String(cand.meta.picId), size: '500' })}`, 3500);
         if (pic && pic.url) cand.coverUrl = toHttps(pic.url);
       } catch (_) {}
     }
@@ -1093,6 +1207,8 @@
       }
       // AUTOMATIC FAILOVER: seamlessly jump to the next backup source or expand candidates!
       if (cur && cur.isRemote && Array.isArray(cur.candidates)) {
+        const failedSrc = cur.candidates[cur.activeCandidateIndex || 0]?.source;
+        if (failedSrc) setTimeout(() => testSource(failedSrc), 400);
         if (cur.activeCandidateIndex + 1 < cur.candidates.length) {
           cur.activeCandidateIndex++;
           const nextSrc = SOURCE_LABELS[cur.candidates[cur.activeCandidateIndex].source] || '备用音源';
@@ -1385,17 +1501,161 @@
     }
   }
 
+  function closeGlassPicker() {
+    $('picker-modal')?.classList.add('hidden');
+  }
+
+  function openGlassPicker({ title, subtitle = '', options = [], onSelect }) {
+    const modal = $('picker-modal');
+    const titleEl = $('picker-modal-title');
+    const subEl = $('picker-modal-sub');
+    const box = $('picker-modal-options');
+    if (!modal || !box) return;
+    if (titleEl) titleEl.textContent = title || '选择选项';
+    if (subEl) {
+      subEl.textContent = subtitle;
+      subEl.classList.toggle('hidden', !subtitle);
+    }
+    box.innerHTML = options.map((opt, idx) => `
+      <button type="button" class="picker-option${opt.active ? ' active' : ''}" data-picker-idx="${idx}">
+        <div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1">
+          ${opt.badge ? `<span class="src-icon ${opt.badgeClass || ''}" style="width:28px;height:28px;font-size:12px">${escapeHtml(opt.badge)}</span>` : ''}
+          <div style="min-width:0;flex:1">
+            <div style="font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(opt.label)}</div>
+            ${opt.desc ? `<div class="picker-option__sub">${escapeHtml(opt.desc)}</div>` : ''}
+          </div>
+        </div>
+        <div class="picker-check">${opt.active ? '✓' : ''}</div>
+      </button>
+    `).join('');
+    box.onclick = e => {
+      const btn = e.target.closest('[data-picker-idx]');
+      if (!btn) return;
+      const idx = Number(btn.dataset.pickerIdx);
+      closeGlassPicker();
+      if (typeof onSelect === 'function' && options[idx]) onSelect(options[idx]);
+    };
+    modal.classList.remove('hidden');
+  }
+
+  function openQualityPicker() {
+    const descs = {
+      hires: '最高母带品质（支持源优先无损母带）',
+      flac: '无损 FLAC 音质（推荐，均衡稳定）',
+      '320': '高音质 320kbps MP3 / AAC',
+      '128': '流畅省流模式（弱网快速起播）'
+    };
+    openGlassPicker({
+      title: '选择优先音质',
+      subtitle: '切换后会为你重新加载当前播放曲目的对应音质',
+      options: Object.keys(QUALITY_LABELS).map(k => ({
+        value: k,
+        label: QUALITY_LABELS[k],
+        desc: descs[k] || '',
+        active: state.quality === k
+      })),
+      onSelect: opt => setAudioQuality(opt.value)
+    });
+  }
+
+  function openEqPicker() {
+    const sel = $('modal-eq-select') || $('eq-select');
+    const items = sel
+      ? Array.from(sel.options).map(o => ({ value: o.value, label: o.text }))
+      : [
+          { value: 'flat', label: '原声均衡' },
+          { value: 'bass', label: '深沉重低音' },
+          { value: 'vocal', label: '通透人声' },
+          { value: 'spatial', label: '空间环绕' }
+        ];
+    openGlassPicker({
+      title: '选择音效预设',
+      options: items.map(it => ({
+        value: it.value,
+        label: it.label,
+        active: state.eqPreset === it.value
+      })),
+      onSelect: opt => {
+        applyEqPreset(opt.value);
+        showToast(`音效：${opt.label}`);
+      }
+    });
+  }
+
   function switchToNextSource() {
     const track = getTrackById(state.currentTrackId);
-    if (!track || !track.isRemote || !Array.isArray(track.candidates) || track.candidates.length < 2) {
-      showToast('当前曲目没有更多备用音源');
+    if (!track || !track.isRemote) {
+      showToast('当前本地曲目无需切换音源');
       return;
     }
-    track.activeCandidateIndex = ((track.activeCandidateIndex || 0) + 1) % track.candidates.length;
-    const nextLabel = SOURCE_LABELS[track.candidates[track.activeCandidateIndex].source] || '备用源';
-    showToast(`正在切换至 ${nextLabel}…`);
-    state.isPlaying = true;
-    startAudioForTrack(track, true);
+    const cands = Array.isArray(track.candidates) ? track.candidates : [];
+    if (!cands.length) {
+      showToast('正在为当前歌曲全网搜索可用音源…');
+      expandCandidatesAndOpenPicker(track);
+      return;
+    }
+    const curIdx = track.activeCandidateIndex || 0;
+    const opts = cands.map((c, idx) => {
+      const srcCfg = state.sources[c.source] || {};
+      const h = state.sourceHealth[c.source];
+      const healthDesc = h ? (h.ok ? `自检在线 ${h.ms}ms` : '自检异常') : '可用源';
+      const qDesc = c.qualityTag ? `${c.qualityTag} · ` : '';
+      return {
+        idx,
+        badge: srcCfg.badge || '♪',
+        badgeClass: srcCfg.badgeClass || '',
+        label: `${SOURCE_LABELS[c.source] || srcCfg.name || c.source} · ${c.title || track.title}`,
+        desc: `${qDesc}${c.artist || track.artist || ''} · ${healthDesc}`,
+        active: idx === curIdx
+      };
+    });
+    opts.push({
+      action: 'expand',
+      badge: '↻',
+      badgeClass: 'src-apple',
+      label: '全网重新搜索更多备用音源',
+      desc: '从 6 大平台中重新匹配无损和备用链路',
+      active: false
+    });
+    openGlassPicker({
+      title: '切换播放音源',
+      subtitle: `${track.title}（共 ${cands.length} 个已匹配音源，点击即刻切换）`,
+      options: opts,
+      onSelect: async opt => {
+        if (opt.action === 'expand') {
+          await expandCandidatesAndOpenPicker(track);
+          return;
+        }
+        if (typeof opt.idx === 'number') {
+          track.activeCandidateIndex = opt.idx;
+          const nextLabel = SOURCE_LABELS[cands[opt.idx]?.source] || '备用源';
+          showToast(`正在切换至 ${nextLabel}…`);
+          state.isPlaying = true;
+          startAudioForTrack(track, true, null, true);
+        }
+      }
+    });
+  }
+
+  async function expandCandidatesAndOpenPicker(track) {
+    showToast(`正在全网搜寻「${track.title}」的更多音源…`);
+    const merged = await searchAllSources(`${track.title} ${track.artist || ''}`, 4);
+    const hit = merged.find(m => Array.isArray(m.candidates) && m.candidates.length) || merged[0];
+    if (hit && Array.isArray(hit.candidates) && hit.candidates.length) {
+      const existing = Array.isArray(track.candidates) ? track.candidates : [];
+      const seen = new Set(existing.map(c => `${c.source}:${c.sourceId}`));
+      hit.candidates.forEach(c => {
+        const k = `${c.source}:${c.sourceId}`;
+        if (!seen.has(k)) { seen.add(k); existing.push(c); }
+      });
+      track.candidates = existing;
+      track._expanded = true;
+      registerRemote(track);
+      renderTransportUI();
+      switchToNextSource();
+    } else {
+      showToast('暂未搜到更多可切换音源');
+    }
   }
 
   function updateMediaSession(track) {
@@ -1498,10 +1758,25 @@
     // 2. Cached Netease candidate lyrics
     const ne = cands.find(c => c.source === 'netease');
     if (!rawLrc && ne) {
-      try {
-        const d = await fetchJSON(`${state.sources.netease.endpoint}?${new URLSearchParams({ types: 'lyric', source: 'netease', id: String(ne.meta?.lyricId || ne.sourceId) })}`, 5500);
-        rawLrc = d?.lyric || '';
-      } catch (_) {}
+      const lid = String(ne.meta?.lyricId || ne.sourceId);
+      if (Date.now() > gdBlockedUntil) {
+        try {
+          const d = await fetchJSON(`${state.sources.netease.endpoint}?${new URLSearchParams({ types: 'lyric', source: 'netease', id: lid })}`, 4000);
+          rawLrc = d?.lyric || '';
+        } catch (_) {}
+      }
+      if (!rawLrc) {
+        try {
+          const r = await fetch(`https://api.injahow.cn/meting/?${new URLSearchParams({ server: 'netease', type: 'lrc', id: lid })}`);
+          if (r.ok) rawLrc = await r.text();
+        } catch (_) {}
+      }
+      if (!rawLrc && state.workerUrl) {
+        try {
+          const d = await fetchJSON(`${state.workerUrl}/netease-lyric?${new URLSearchParams({ id: lid })}`, 4000);
+          rawLrc = d?.lrc || '';
+        } catch (_) {}
+      }
     }
     // 3. Cached QQ candidate lyrics
     const qq = cands.find(c => c.source === 'qq');
@@ -1523,7 +1798,7 @@
         }
       } catch (_) {}
     }
-    // 5. Dynamic NetEase lyric lookup + Meting fallback
+    // 5. Dynamic NetEase lyric lookup + Meting / Worker fallback
     if (!rawLrc) {
       try {
         const hits = await searchNetease(lyrQuery, 3);
@@ -1531,14 +1806,22 @@
         const match = hits.find(h => foldText(h.title) === tKey) || hits[0];
         if (match) {
           const lid = String(match.meta?.lyricId || match.sourceId);
-          try {
-            const d = await fetchJSON(`${state.sources.netease.endpoint}?${new URLSearchParams({ types: 'lyric', source: 'netease', id: lid })}`, 5500);
-            rawLrc = d?.lyric || '';
-          } catch (_) {}
+          if (Date.now() > gdBlockedUntil) {
+            try {
+              const d = await fetchJSON(`${state.sources.netease.endpoint}?${new URLSearchParams({ types: 'lyric', source: 'netease', id: lid })}`, 4000);
+              rawLrc = d?.lyric || '';
+            } catch (_) {}
+          }
           if (!rawLrc) {
             try {
               const r = await fetch(`https://api.injahow.cn/meting/?${new URLSearchParams({ server: 'netease', type: 'lrc', id: lid })}`);
               if (r.ok) rawLrc = await r.text();
+            } catch (_) {}
+          }
+          if (!rawLrc && state.workerUrl) {
+            try {
+              const d = await fetchJSON(`${state.workerUrl}/netease-lyric?${new URLSearchParams({ id: lid })}`, 4000);
+              rawLrc = d?.lrc || '';
             } catch (_) {}
           }
         }
@@ -2301,7 +2584,30 @@
     return { name: finalName, count: ids.length };
   }
 
+  let lastAutoSourceCheckAt = 0;
+  let autoCheckRunning = false;
+
+  function renderSourceAutoBanner() {
+    const banner = $('sources-auto-banner');
+    if (!banner) return;
+    const enabled = SOURCE_ORDER.filter(id => state.sources[id]?.enabled !== false);
+    const checked = enabled.filter(id => state.sourceHealth[id]);
+    if (!checked.length) {
+      banner.innerHTML = '<span>正在准备自动巡检各音乐源…</span>';
+      return;
+    }
+    const okCount = checked.filter(id => state.sourceHealth[id].ok).length;
+    const failNames = checked.filter(id => !state.sourceHealth[id].ok).map(id => SOURCE_LABELS[id] || id);
+    const tStr = lastAutoSourceCheckAt ? new Date(lastAutoSourceCheckAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+    if (okCount === checked.length) {
+      banner.innerHTML = `<span style="color:#34d399;font-weight:700">● 自动自检正常：${okCount}/${checked.length} 个音源在线</span><span>${tStr}</span>`;
+    } else {
+      banner.innerHTML = `<span style="color:#fbbf24;font-weight:650">● ${okCount}/${checked.length} 在线 · 异常：${escapeHtml(failNames.join(' / '))}（播放自动跳过）</span><span>${tStr}</span>`;
+    }
+  }
+
   function renderSourcesConfig() {
+    renderSourceAutoBanner();
     const grid = $('sources-config-grid');
     if (!grid) return;
     grid.innerHTML = SOURCE_ORDER.map(id => {
@@ -2372,6 +2678,29 @@
       state.sourceHealth[id] = { ok: false, ms: Math.round(performance.now() - t0) };
     }
     renderSourcesConfig();
+  }
+
+  async function autoCheckAllSources(manual = false) {
+    if (autoCheckRunning) return;
+    if (!manual && Date.now() - lastAutoSourceCheckAt < 300000) return;
+    autoCheckRunning = true;
+    try {
+      const enabled = SOURCE_ORDER.filter(id => state.sources[id]?.enabled !== false);
+      await Promise.allSettled(enabled.map(id => testSource(id)));
+      lastAutoSourceCheckAt = Date.now();
+      renderSourcesConfig();
+      const failed = enabled.filter(id => state.sourceHealth[id] && !state.sourceHealth[id].ok);
+      if (manual) {
+        showToast(failed.length
+          ? `自检完成：${enabled.length - failed.length}/${enabled.length} 在线，异常源播放时将自动跳过`
+          : `全部 ${enabled.length} 个音源检测正常`);
+      } else if (failed.length && failed.length < enabled.length) {
+        const names = failed.map(id => SOURCE_LABELS[id] || id).join('、');
+        showToast(`音源自检：${names} 暂不可用，已自动切至其余健康音源`);
+      }
+    } finally {
+      autoCheckRunning = false;
+    }
   }
 
   function renderQueueLists() {
@@ -2852,6 +3181,7 @@
     }
     if (document.documentElement.classList.contains('platform-android')) {
       const handleAndroidBack = () => {
+        if (!$('picker-modal')?.classList.contains('hidden')) { $('picker-modal').classList.add('hidden'); return true; }
         if (!$('update-modal')?.classList.contains('hidden')) { $('update-modal').classList.add('hidden'); return true; }
         if (!$('settings-modal')?.classList.contains('hidden')) { $('settings-modal').classList.add('hidden'); return true; }
         if (!$('import-playlist-modal')?.classList.contains('hidden')) { $('import-playlist-modal').classList.add('hidden'); return true; }
@@ -3267,9 +3597,8 @@
       });
     }
     $('test-all-sources-btn').addEventListener('click', async () => {
-      showToast('正在并发检测 6 个音乐源…');
-      await Promise.all(SOURCE_ORDER.map(id => testSource(id)));
-      showToast('全部音源检测完成');
+      showToast('正在并发自检 6 个音乐源…');
+      await autoCheckAllSources(true);
     });
     $('reset-sources-btn').addEventListener('click', () => {
       state.sources = JSON.parse(JSON.stringify(DEFAULT_SOURCES));
@@ -3332,6 +3661,27 @@
     $('close-settings-modal')?.addEventListener('click', closeSettingsModal);
     $('settings-modal')?.addEventListener('click', e => { if (e.target.id === 'settings-modal') closeSettingsModal(); });
 
+    const useGlassPicker = () => window.innerWidth <= 1024 || isAndroidClient() || document.documentElement.classList.contains('platform-ios');
+    const interceptGlassSelect = (el, openFn) => {
+      if (!el) return;
+      const fire = e => {
+        if (!useGlassPicker()) return;
+        e.preventDefault();
+        e.stopPropagation();
+        el.blur();
+        openFn();
+      };
+      el.addEventListener('touchstart', fire, { passive: false });
+      el.addEventListener('mousedown', fire);
+      el.addEventListener('keydown', e => {
+        if (!useGlassPicker()) return;
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          openFn();
+        }
+      });
+    };
+
     if ($('quality-select')) {
       $('quality-select').value = state.quality;
       $('quality-select').addEventListener('change', e => setAudioQuality(e.target.value));
@@ -3339,10 +3689,12 @@
     if ($('modal-quality-select')) {
       $('modal-quality-select').value = state.quality;
       $('modal-quality-select').addEventListener('change', e => setAudioQuality(e.target.value));
+      interceptGlassSelect($('modal-quality-select'), openQualityPicker);
     }
     if ($('player-quality-select')) {
       $('player-quality-select').value = state.quality;
       $('player-quality-select').addEventListener('change', e => setAudioQuality(e.target.value));
+      interceptGlassSelect($('player-quality-select'), openQualityPicker);
     }
     if ($('eq-select')) {
       $('eq-select').value = state.eqPreset;
@@ -3357,7 +3709,10 @@
         applyEqPreset(e.target.value);
         showToast(`音效：${e.target.options[e.target.selectedIndex].text}`);
       });
+      interceptGlassSelect($('modal-eq-select'), openEqPicker);
     }
+    $('close-picker-modal')?.addEventListener('click', closeGlassPicker);
+    $('picker-modal')?.addEventListener('click', e => { if (e.target.id === 'picker-modal') closeGlassPicker(); });
     $('dock-open').addEventListener('click', () => openPlayerOverlay('cover'));
     $('open-player-top').addEventListener('click', () => openPlayerOverlay('cover'));
     $('close-player').addEventListener('click', closePlayerOverlay);
@@ -3506,6 +3861,7 @@
       else if (e.key === 'Escape') {
         closePlayerOverlay();
         toggleQueueDrawer(false);
+        closeGlassPicker();
         $('update-modal')?.classList.add('hidden');
         $('settings-modal')?.classList.add('hidden');
         $('playlist-modal').classList.add('hidden');
@@ -3536,7 +3892,12 @@
     }).catch(() => {});
   }
   setTimeout(() => checkAppUpdate(false), 1800);
+  setTimeout(() => autoCheckAllSources(false), 2600);
+  window.addEventListener('online', () => autoCheckAllSources(false));
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') checkAppUpdate(false);
+    if (document.visibilityState === 'visible') {
+      checkAppUpdate(false);
+      autoCheckAllSources(false);
+    }
   });
 })();

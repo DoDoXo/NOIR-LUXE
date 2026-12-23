@@ -91,7 +91,7 @@
       }, { passive: true });
     })();
   </script>
-  <link rel="stylesheet" href="style.css?v=20261223d" />
+  <link rel="stylesheet" href="style.css?v=20261223e" />
 </head>
 <body>
   <!-- Lightweight Static Spatial Fluid Backdrop (60fps GPU friendly) -->
@@ -594,7 +594,7 @@
         <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-radius:14px;background:rgba(255,255,255,0.06);border:1px solid var(--stroke);font-size:13px;font-weight:650">
           <div style="display:flex;align-items:center;gap:8px">
             <span>版本与在线更新</span>
-            <span id="settings-version-label" class="track-pill">v2026.12.23.4</span>
+            <span id="settings-version-label" class="track-pill">v2026.12.23.5</span>
           </div>
           <button type="button" id="settings-update-btn" class="lg-btn lg-btn--sm" style="position:relative">
             <span id="settings-update-dot" class="inline-dot ok"></span>
@@ -603,8 +603,11 @@
         </div>
 
         <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px">
-          <span style="font-size:13px;font-weight:700">内置 6 大音源（已自动就绪）</span>
-          <button type="button" id="test-all-sources-btn" class="lg-btn lg-btn--primary lg-btn--sm">一键检测</button>
+          <span style="font-size:13px;font-weight:700">内置 6 大音源（自动自检护航）</span>
+          <button type="button" id="test-all-sources-btn" class="lg-btn lg-btn--primary lg-btn--sm">立即自检</button>
+        </div>
+        <div id="sources-auto-banner" class="sources-auto-banner">
+          <span>正在准备自动巡检各音乐源…</span>
         </div>
         <div id="sources-config-grid" style="display:flex;flex-direction:column;gap:8px"></div>
 
@@ -687,7 +690,7 @@
       <div style="display:flex;flex-direction:column;gap:10px;font-size:13px">
         <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-radius:14px;background:rgba(255,255,255,0.06);border:1px solid var(--stroke)">
           <span>当前界面版本</span>
-          <b id="update-current-ver" style="font-family:var(--font-mono)">v2026.12.23.4</b>
+          <b id="update-current-ver" style="font-family:var(--font-mono)">v2026.12.23.5</b>
         </div>
         <div id="update-android-apk-row" class="hidden" style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-radius:14px;background:rgba(255,255,255,0.06);border:1px solid var(--stroke)">
           <span>安卓原生内核</span>
@@ -718,6 +721,20 @@
     </div>
   </div>
 
+  <!-- LIQUID GLASS PICKER MODAL (Replaces dark/black native Android <select> & Source Switcher) -->
+  <div id="picker-modal" class="modal-wrap hidden">
+    <div class="modal-card lg-surface" style="max-width:400px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+        <h3 id="picker-modal-title" style="margin:0;font-size:18px;font-weight:800">选择选项</h3>
+        <button id="close-picker-modal" class="lg-orb" style="width:32px;height:32px" aria-label="关闭">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div id="picker-modal-sub" style="font-size:12px;color:var(--muted);margin-bottom:12px" class="hidden"></div>
+      <div id="picker-modal-options" class="picker-options"></div>
+    </div>
+  </div>
+
   <!-- SHORTCUTS MODAL -->
   <div id="shortcuts-modal" class="modal-wrap hidden">
     <div class="modal-card lg-surface">
@@ -740,6 +757,6 @@
 
   <div id="toast" class="toast lg-surface" role="status" aria-live="polite"></div>
 
-  <script src="script.js?v=20261223d"></script>
+  <script src="script.js?v=20261223e"></script>
 </body>
 </html>

@@ -114,6 +114,35 @@ async function fetchDiscoverPlaylists(cookie, maxPlaylists = 4) {
   return tracks;
 }
 
+async function fetchNeteaseWebSearch(keywords, limit = 10) {
+  const q = String(keywords || '').trim();
+  if (!q) return [];
+  const qs = new URLSearchParams({ csrf_token: '', s: q, type: '1', offset: '0', total: 'true', limit: String(limit) });
+  const r = await fetch(`https://music.163.com/api/search/get/web?${qs}`, {
+    headers: { 'User-Agent': DESKTOP_UA, Referer: 'https://music.163.com/' }
+  });
+  if (!r.ok) return [];
+  const j = await r.json();
+  const songs = (j && j.result && Array.isArray(j.result.songs)) ? j.result.songs : [];
+  return songs.slice(0, limit).map(s => ({
+    id: String(s.id),
+    name: s.name || '未知曲目',
+    artist: Array.isArray(s.artists) ? s.artists.map(a => a && a.name).filter(Boolean).join(' / ') : '未知歌手',
+    album: (s.album && s.album.name) || '',
+    cover: (s.album && s.album.picUrl) ? String(s.album.picUrl).replace(/^http:\/\//i, 'https://') : '',
+    duration: Math.round(Number(s.duration || 0) / 1000)
+  }));
+}
+
+async function fetchNeteaseLyric(id) {
+  if (!id) return '';
+  const r = await fetch(`https://music.163.com/api/song/lyric?id=${encodeURIComponent(id)}&lv=1&kv=1&tv=-1`, {
+    headers: { 'User-Agent': DESKTOP_UA, Referer: 'https://music.163.com/' }
+  });
+  if (!r.ok) return '';
+  const j = await r.json();
+  return (j && j.lrc && j.lrc.lyric) || '';
+}
 async function fetchAppleSearch(term, limit = 10, country = 'hk') {
   const q = String(term || '').trim();
   if (!q) return { resultCount: 0, results: [] };
@@ -390,7 +419,27 @@ export default {
     const cookie = request.headers.get('X-Qishui-Cookie') || env?.QISHUI_COOKIE || '';
 
     if (path === '/' || path === '/health') {
-      return jsonRes({ ok: true, service: 'noir-luxe-worker', qishui: true, apple: true, proxy: true });
+      return jsonRes({ ok: true, service: 'noir-luxe-worker', qishui: true, apple: true, netease: true, proxy: true });
+    }
+    if (path === '/netease-search') {
+      const keywords = url.searchParams.get('keywords') || url.searchParams.get('q') || '';
+      const limit = Math.min(20, Math.max(1, Number(url.searchParams.get('limit') || 10)));
+      const cache = caches.default;
+      const cacheKey = new Request(`https://cache.noir-luxe.local/netease-search?${new URLSearchParams({ keywords, limit: String(limit) })}`);
+      const cached = await cache.match(cacheKey);
+      if (cached) return cached;
+      const songs = await fetchNeteaseWebSearch(keywords, limit);
+      const res = new Response(JSON.stringify({ code: 200, data: { songs } }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=300', ...CORS_HEADERS }
+      });
+      if (songs.length && ctx?.waitUntil) ctx.waitUntil(cache.put(cacheKey, res.clone()));
+      return res;
+    }
+    if (path === '/netease-lyric') {
+      const id = url.searchParams.get('id') || '';
+      const lrc = await fetchNeteaseLyric(id);
+      return jsonRes({ code: 200, lrc });
     }
     if (path === '/proxy') {
       const target = url.searchParams.get('url') || '';

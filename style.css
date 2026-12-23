@@ -469,9 +469,13 @@ html[data-appearance="light"] .appearance-row { background: rgba(255, 255, 255, 
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #34d399;
+  background: #ff3b5c;
   box-shadow: 0 0 0 2px rgba(15, 19, 34, 0.85);
   pointer-events: none;
+}
+/* Latest version: hide topbar update dot completely (neither green nor red) */
+.update-dot.ok {
+  display: none;
 }
 .inline-dot {
   display: inline-block;
@@ -831,7 +835,71 @@ html[data-appearance="light"] .seg-tabs { background: rgba(255, 255, 255, 0.56);
   font-size: 12.5px;
   outline: none;
 }
+select.input-glass option,
+.player-quality-pill option {
+  background: #161a26;
+  color: #ffffff;
+}
 html[data-appearance="light"] .input-glass { background: rgba(255, 255, 255, 0.75); }
+html[data-appearance="light"] select.input-glass option { background: #f8faff; color: #0f1322; }
+
+.picker-options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.picker-option {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  border: 1px solid var(--stroke);
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--ink);
+  text-align: left;
+  transition: transform 0.16s var(--ease-apple), background 0.16s ease, border-color 0.16s ease;
+}
+.picker-option:active { transform: scale(0.985); }
+.picker-option.active {
+  background: linear-gradient(135deg, rgba(var(--accent-rgb), 0.22), rgba(255, 255, 255, 0.09));
+  border-color: rgba(var(--accent-rgb), 0.65);
+}
+.picker-option__sub {
+  font-size: 11.5px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+.picker-check {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.28);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  font-size: 11px;
+  font-weight: 800;
+}
+.picker-option.active .picker-check {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+.sources-auto-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--stroke);
+  font-size: 11.5px;
+  color: var(--muted);
+}
 .textarea-glass {
   width: 100%;
   min-height: 110px;
