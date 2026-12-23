@@ -115,12 +115,14 @@ async function resolveViaJoox(item) {
     const d0 = await fetchJson(`${JOOX_API}?${p}`, 8000);
     const d = d0?.data || {};
     const links = d['播放链接'] || {};
-    const order = ['MP3 320', 'OGG 320', 'AAC 192', 'MP3 128', '无损FLAC'];
+    const order = ['MP3 320', 'AAC 192', 'MP3 128'];
     const picked = order.find(k => links[k]);
-    const url = picked ? toHttps(links[picked]) : toHttps(d.url || '');
+    const rawUrl = picked ? toHttps(links[picked]) : toHttps(d.url || '');
     const dur = parseDuration(d['时长'] || d.duration || 0);
-    if (!url || (dur > 0 && dur < 115)) return null;
-    if (!(await probeAudio(url))) return null;
+    if (!rawUrl || /\.flac(\?|$)/i.test(rawUrl) || (dur > 0 && dur < 115)) return null;
+    // Proxy HK JOOX MP3 through our Cloudflare Worker so Mainland China iOS/Android play without VPN!
+    const proxiedUrl = `${WORKER}/proxy?url=${encodeURIComponent(rawUrl)}`;
+    if (!(await probeAudio(proxiedUrl))) return null;
     return {
       source: 'joox',
       sourceId: String(d.songmid || d['歌曲ID'] || item.title),
@@ -130,9 +132,9 @@ async function resolveViaJoox(item) {
       tag: item.tag,
       coverUrl: toHttps(d['专辑图片'] || d['封面'] || ''),
       duration: dur || 220,
-      audioUrl: url,
-      qualityTag: picked || '320k',
-      expireAt: extractExpireAt(url),
+      audioUrl: proxiedUrl,
+      qualityTag: picked || '320k MP3',
+      expireAt: extractExpireAt(rawUrl),
       meta: { provider: 'apicx', query: q, rank: 1 }
     };
   } catch (_) {
@@ -179,27 +181,29 @@ async function resolveViaQQ(item) {
     for (const row of rows.slice(0, 2)) {
       const mid = row.mid || '';
       if (!mid) continue;
-      const d = await fetchJson(`${QQ_LINK_API}?${new URLSearchParams({ mid, quality: '6' })}`, 7000);
-      const info = d?.data;
-      if (!info?.url || /试听/.test(String(info.message || '')) || /\/RS02/i.test(info.url)) continue;
-      const url = toHttps(info.url);
-      const dur = parseDuration(row.interval || 0);
-      if (dur > 0 && dur < 115) continue;
-      if (!(await probeAudio(url))) continue;
-      return {
-        source: 'qq',
-        sourceId: mid,
-        title: item.title,
-        artist: item.artist,
-        album: row.album || '',
-        tag: item.tag,
-        coverUrl: toHttps(row.cover || ''),
-        duration: dur || 220,
-        audioUrl: url,
-        qualityTag: String(info.kbps || '320k').replace(/kbps/i, 'k').trim(),
-        expireAt: extractExpireAt(url),
-        meta: { mid }
-      };
+      for (const qv of ['8', '6', '4']) {
+        const d = await fetchJson(`${QQ_LINK_API}?${new URLSearchParams({ mid, quality: qv })}`, 6500);
+        const info = d?.data;
+        if (!info?.url || /试听/.test(String(info.message || '')) || /\/RS02/i.test(info.url) || /\.flac(\?|$)/i.test(info.url)) continue;
+        const url = toHttps(info.url);
+        const dur = parseDuration(row.interval || 0);
+        if (dur > 0 && dur < 115) continue;
+        if (!(await probeAudio(url))) continue;
+        return {
+          source: 'qq',
+          sourceId: mid,
+          title: item.title,
+          artist: item.artist,
+          album: row.album || '',
+          tag: item.tag,
+          coverUrl: toHttps(row.cover || ''),
+          duration: dur || 220,
+          audioUrl: url,
+          qualityTag: String(info.kbps || '320k').replace(/kbps/i, 'k').trim(),
+          expireAt: extractExpireAt(url),
+          meta: { mid }
+        };
+      }
     }
   } catch (_) {}
   return null;
@@ -250,10 +254,10 @@ async function run() {
   for (let i = 0; i < CURATED.length; i += 4) {
     const batch = CURATED.slice(i, i + 4);
     const settled = await Promise.all(batch.map(async item => {
-      const hit = (await resolveViaJoox(item))
-        || (await resolveViaQQ(item))
-        || (await resolveViaQishuiSearch(item))
-        || (await resolveViaKuwo(item));
+      // Priority: 1. QQ direct Mainland China HTTPS MP3 -> 2. Worker-proxied JOOX MP3 320 -> 3. Qishui full track (deleted dead Kuwo 410)
+      const hit = (await resolveViaQQ(item))
+        || (await resolveViaJoox(item))
+        || (await resolveViaQishuiSearch(item));
       if (!hit) return null;
       return hydrateCover(hit);
     }));

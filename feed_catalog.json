@@ -1,41 +1,37 @@
 {
-  "generatedAt": "2026-12-23T06:16:57.222Z",
+  "generatedAt": "2026-12-23T06:38:26.041Z",
   "count": 24,
   "tracks": [
     {
-      "source": "joox",
-      "sourceId": "ZE2F3FF0FB5C62",
+      "source": "qq",
+      "sourceId": "0039MnYb0qxYhV",
       "title": "晴天",
       "artist": "周杰伦",
-      "album": "葉惠美",
+      "album": "叶惠美",
       "tag": "华语经典",
-      "coverUrl": "https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/8c/47/86/8c47862d-e254-8b49-30cf-d1f05ebba05b/23UM1IM56855.rgb.jpg/600x600bb.jpg",
-      "duration": 269,
-      "audioUrl": "https://hk.stream.music.joox.com/M800ZE2F3FF0FB5C62.mp3?uin=605520947&guid=api.cxzja.cn&vkey=2D631099B1FACF3B67FD409BB90A14A5F7BC4C47222607C4FF2BED6480B5F7CAD20CF6161523FA2DB79C4F4C3D38954950D38D2394632E2C",
-      "qualityTag": "MP3 320",
-      "expireAt": 1798024603,
+      "coverUrl": "https://y.qq.com/music/photo_new/T002R800x800M000000MkMni19ClKG.jpg",
+      "duration": 220,
+      "audioUrl": "https://ws.stream.qqmusic.qq.com/M800003Qui1q2u1Zho.mp3?guid=0&vkey=801BCD4869000DF62DC6E141F10FDD902439EF98D98DF7C1931AAFC1ED9B0043D1CEB4AC4F7A1A38302B35DA406BEAAF62BA2C0A82FF9CCC__v21e297ed3&uin=1152921505349757380&fromtag=119093",
+      "qualityTag": "320k",
+      "expireAt": 1798025878,
       "meta": {
-        "provider": "apicx",
-        "query": "晴天 周杰伦",
-        "rank": 1
+        "mid": "0039MnYb0qxYhV"
       }
     },
     {
-      "source": "joox",
-      "sourceId": "ZB8E4763FAC0BD",
+      "source": "qq",
+      "sourceId": "003aAPj81VWrbL",
       "title": "富士山下",
       "artist": "陈奕迅",
       "album": "What's Going On...?",
       "tag": "粤语深情",
-      "coverUrl": "https://is1-ssl.mzstatic.com/image/thumb/Music123/v4/3d/c8/b2/3dc8b298-9e3f-8cc4-c2bf-bed01bfe7f49/19UM1IM04340.rgb.jpg/600x600bb.jpg",
-      "duration": 259,
-      "audioUrl": "https://hk.stream.music.joox.com/M800ZB8E4763FAC0BD.mp3?uin=605520947&guid=api.cxzja.cn&vkey=BE5F3608AC045CF94438A3FBBB8E5DE3A3CFD09E014D66E9A4D571D4199CB6E7E2124791A300A723D56B5A0C045FA5DB1DBC35C8EAE48E99",
-      "qualityTag": "MP3 320",
-      "expireAt": 1798024603,
+      "coverUrl": "https://y.qq.com/music/photo_new/T002R800x800M000004Z85XP1c25b7.jpg",
+      "duration": 220,
+      "audioUrl": "https://ws.stream.qqmusic.qq.com/M800001dXZ352YGvqU.mp3?guid=0&vkey=8A78FC4817F447E647E0772B303418EB56426994CA2C1CA8FD8CDC932C226809D3DF9CFEE41DC9B1674DE255361C61B228ADA0B06CB56EBE__v21e2a1670&uin=1152921505349757380&fromtag=119093",
+      "qualityTag": "319k",
+      "expireAt": 1798025879,
       "meta": {
-        "provider": "apicx",
-        "query": "富士山下 陈奕迅",
-        "rank": 1
+        "mid": "003aAPj81VWrbL"
       }
     },
     {
@@ -47,98 +43,75 @@
       "tag": "流行金曲",
       "coverUrl": "https://y.qq.com/music/photo_new/T002R800x800M000001gqOnU3DTg2S.jpg",
       "duration": 220,
-      "audioUrl": "https://ws.stream.qqmusic.qq.com/M5000025XXDX1gcBxI.mp3?guid=0&vkey=7C2ACEF183BD4C6040F476046AEEF5A8E4BBB73FFB66111D5C6B76C34F381A673041A162FD23CFF169F6C8DC709FAF0EF143B1FD4431F67E__v2b932955&uin=1152921505349757380&fromtag=119042",
-      "qualityTag": "127k",
-      "expireAt": 1798024603,
+      "audioUrl": "https://ws.stream.qqmusic.qq.com/M8000025XXDX1gcBxI.mp3?guid=0&vkey=4184FC121B118BF006758AC2EAB069799E8D19739FB0E31A67872D5D1D942AC305E8D1D0A6DB2FFAAEC16503442C2A8F454FC9105D56501A__v215df3ba1&uin=1152921505349757380&fromtag=119093",
+      "qualityTag": "319k",
+      "expireAt": 1798025879,
       "meta": {
         "mid": "002CxSLT41D5tD"
       }
     },
     {
-      "source": "joox",
-      "sourceId": "ZB883D882748BC",
+      "source": "qq",
+      "sourceId": "002E3MtF0IAMMY",
       "title": "光年之外",
       "artist": "邓紫棋",
-      "album": "光年之外 - 電影 : Passengers 中國區主題曲",
+      "album": "光年之外",
       "tag": "燃情现场",
-      "coverUrl": "",
-      "duration": 235,
-      "audioUrl": "https://hk.stream.music.joox.com/M800ZB883D882748BC.mp3?uin=605520947&guid=api.cxzja.cn&vkey=664B53034625024460AD49636E4787E7A9E873A4263D97B53586BADCC6F9103DA886C37B7CF5666451778B1B70EF23773C2914313F7724D6",
-      "qualityTag": "MP3 320",
-      "expireAt": 1798024603,
+      "coverUrl": "https://y.qq.com/music/photo_new/T002R800x800M000001mTkmb4GJlh4.jpg",
+      "duration": 220,
+      "audioUrl": "https://ws.stream.qqmusic.qq.com/M8000029Lt3K2XVP75.mp3?guid=0&vkey=8A00DD4884C1C3DF8466AC3CF6412DAB8D06033C6C8568E503D52E1257B9F545F919ABC4F3FD7B1544D49FF2451F491C30665ED8A2C50CE4__v2b932b66&uin=1152921505349757380&fromtag=119093",
+      "qualityTag": "320k",
+      "expireAt": 1798025879,
       "meta": {
-        "provider": "apicx",
-        "query": "光年之外 邓紫棋",
-        "rank": 1
+        "mid": "002E3MtF0IAMMY"
       }
     },
     {
-      "source": "joox",
-      "sourceId": "Z03FA7F1BA3302",
+      "source": "qq",
+      "sourceId": "0044lCLh0QK3am",
       "title": "爱我还是他",
       "artist": "陶喆",
       "album": "太平盛世",
       "tag": "R&B 灵魂",
-      "coverUrl": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/13/56/1d/13561dbd-f524-4095-09b5-99d73dae858b/4894972853391.jpg/600x600bb.jpg",
-      "duration": 292,
-      "audioUrl": "https://hk.stream.music.joox.com/M800Z03FA7F1BA3302.mp3?uin=605520947&guid=api.cxzja.cn&vkey=A66404062834FC42E3EA445DC63B38F72C7865965DC4DAE16AF3549F39163B44E1F58AC9ED42182DD395CC0FA3BE6FA4EAC41E4858668284",
-      "qualityTag": "MP3 320",
-      "expireAt": 1798024604,
+      "coverUrl": "https://y.qq.com/music/photo_new/T002R800x800M000003ofGzS3C23Ow.jpg",
+      "duration": 220,
+      "audioUrl": "https://ws.stream.qqmusic.qq.com/M500000aPUsU3dcp4G.mp3?guid=0&vkey=12F717EC3ED08BB7ABD252D91710557CD9DBAFCB74073513CEBC4A0E41DCA8252EEC58DED8392B5C503DBEBBD2B7C317F3FDD79F6308109D__v21e2a1670&uin=1152921505349757380&fromtag=119042",
+      "qualityTag": "128k",
+      "expireAt": 1798025880,
       "meta": {
-        "provider": "apicx",
-        "query": "爱我还是他 陶喆",
-        "rank": 1
+        "mid": "0044lCLh0QK3am"
       }
     },
     {
-      "source": "joox",
-      "sourceId": "ZF062938C9F7A6",
+      "source": "qq",
+      "sourceId": "003cSLOO35W3yP",
       "title": "特别的人",
       "artist": "方大同",
-      "album": "危險世界",
+      "album": "危险世界",
       "tag": "温暖治愈",
-      "coverUrl": "https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/35/d7/2a/35d72a0a-7e0c-fc2d-b2da-4bd030219997/190296501159.jpg/600x600bb.jpg",
-      "duration": 259,
-      "audioUrl": "https://hk.stream.music.joox.com/M800ZF062938C9F7A6.mp3?uin=605520947&guid=api.cxzja.cn&vkey=ED6A9BD393B6A8F5A199830127D6BFE23EFD096681EA9DACE094E1BB272F27BC45AE65825ED137D9B12F80A29CBA3F3D7DCCAC3D4C1448BD",
-      "qualityTag": "MP3 320",
-      "expireAt": 1798024604,
+      "coverUrl": "https://y.qq.com/music/photo_new/T002R800x800M000000GvdTR0qcKh8.jpg",
+      "duration": 220,
+      "audioUrl": "https://ws.stream.qqmusic.qq.com/M50000159wc43VgTEW.mp3?guid=0&vkey=5C23A1D064F565CDC82D0D93FEAD4DD1B46D384F3270A6E61936EA638BC916B9A19E71D000AA20261EFA16087B63FB0724CD49417B308C5F__v2b9a899d&uin=1152921505349757380&fromtag=119042",
+      "qualityTag": "127k",
+      "expireAt": 1798025879,
       "meta": {
-        "provider": "apicx",
-        "query": "特别的人 方大同",
-        "rank": 1
+        "mid": "003cSLOO35W3yP"
       }
     },
     {
-      "source": "kuwo",
-      "sourceId": "MUSIC_55723998",
-      "title": "披星戴月的想你",
-      "artist": "告五人",
-      "album": "披星戴月的想你",
-      "tag": "独立乐队",
-      "coverUrl": "https://kwimg3.kuwo.cn/star/albumcover/800/94/98/2875225960.jpg",
-      "duration": 349,
-      "audioUrl": "https://api.noirluxe.dpdns.org/proxy?url=http%3A%2F%2Fkw-er.kuwo.cn%2F0099cea01500d26c011213f66753cdb1%2F6b2b6715%2Fresource%2F30106%2Ftrackmedia%2FC2000003aDcY0HjvY2.m4a%3Fbitrate%2448%26format%24aac%26source%24kwplayer_ar_5.1.0.0_B_jiakong_vh.apk%26type%24convert_url_with_sign%26user%240%26loginUid%24",
-      "qualityTag": "320k MP3",
-      "expireAt": 1798024610,
-      "meta": {
-        "query": "披星戴月的想你 告五人",
-        "rank": 1
-      }
-    },
-    {
-      "source": "qishui",
-      "sourceId": "7657026498337982514",
+      "source": "qq",
+      "sourceId": "003kLvu04bLGzi",
       "title": "消愁",
       "artist": "毛不易",
-      "album": "消愁(一杯敬朝阳 一杯敬月光)",
+      "album": "明日之子 第7期",
       "tag": "深夜民谣",
-      "coverUrl": "https://p3-luna.douyinpic.com/img/tos-cn-v-2774c002/o4EBUhA5USeoaCxlc3eBQjAFiBa7DbAEyAfizR~c5_375x375.jpg",
-      "duration": 182,
-      "audioUrl": "https://v5-se-gddgtc-luna.douyinvod.com/39f9f85a9e8e8b0ebd1bf78f08837acc/6b2cc795/video/tos/cn/tos-cn-ve-2774/ogvCTi8MrgADiMOIhxWEpaIPtzQkIUzQMBzMq/?a=8478&ch=0&cr=5&dr=0&cd=0%7C0%7C0%7C5&br=126&bt=126&ft=H6XWy4BeHuuD.5XONg2VvjpDt1q-TrKlr566RkaLIBO9UjVhWL6&mime_type=audio_mp4&qs=6&rc=Njs8Z2U2OztmPGhlNDU3ZEBpamtmZW05cmhtPDMzNDlkM0A2Y15jLTNiXy4xLTI0M2M2YSNkbWIxMmRrbC5hLS1kYS9zcw%3D%3D&btag=c0000e00028000&dy_q=1798006608&l=2026122314164895F6A7AD30C9DC1661F9",
-      "qualityTag": "高音质",
-      "expireAt": 1798024608,
+      "coverUrl": "https://y.qq.com/music/photo_new/T002R800x800M000002xoonH2Bk7FR.jpg",
+      "duration": 220,
+      "audioUrl": "https://ws.stream.qqmusic.qq.com/M800003dLIby3f5EnR.mp3?guid=0&vkey=68BD6C62F168E6F2CA5D07EC52B9307E13E3851A4EAA67C3DADA0F89257531F4ED1605553D0FB3983A83EE444419ACDFD920556477120418__v21e2a17c5&uin=1152921505349757380&fromtag=119093",
+      "qualityTag": "320k",
+      "expireAt": 1798025879,
       "meta": {
-        "trackId": "7657026498337982514"
+        "mid": "003kLvu04bLGzi"
       }
     },
     {
@@ -152,7 +125,7 @@
       "duration": 220,
       "audioUrl": "https://ws.stream.qqmusic.qq.com/M5000045WzXO2EcvI3.mp3?guid=0&vkey=459E489CAF8101F443FE02AAA62DBBC7563C6A56C3318CDD4BC7ABF364872424F078DEF026B47303479DEC156A7AF57C1537FE338B7B54FC__v2b9abca0&uin=1152921505349757380&fromtag=119042",
       "qualityTag": "127k",
-      "expireAt": 1798024611,
+      "expireAt": 1798025891,
       "meta": {
         "mid": "0011nEwm2XPayS"
       }
@@ -166,9 +139,9 @@
       "tag": "青春记忆",
       "coverUrl": "https://y.qq.com/music/photo_new/T002R800x800M000002ehzTm0TxXC2.jpg",
       "duration": 220,
-      "audioUrl": "https://ws.stream.qqmusic.qq.com/M500000LBTkR0Wn7Qt.mp3?guid=0&vkey=6B33F473F5FD23ED4E804EE453012C65D7F65B135BCBDB37B591184BAF1E3A13726FFCA1BBB54EECBF0C36E24B73E93F1B0A245F9BE731ED__v2b9ab326&uin=1152921505349757380&fromtag=119042",
-      "qualityTag": "128k",
-      "expireAt": 1798024611,
+      "audioUrl": "https://ws.stream.qqmusic.qq.com/M800000LBTkR0Wn7Qt.mp3?guid=0&vkey=CF2856D32467D9F7A046D0FDE400F4EA3426724577E1B1C203CE2477A46ADF61DE4EAE427A0D7EB3DFFE099A94C464DFE467D49D440B5288__v2b9ab332&uin=1152921505349757380&fromtag=119093",
+      "qualityTag": "320k",
+      "expireAt": 1798025891,
       "meta": {
         "mid": "001xJbdb2MBaaz"
       }
@@ -184,27 +157,25 @@
       "duration": 220,
       "audioUrl": "https://ws.stream.qqmusic.qq.com/M500001qC1i037BtAx.mp3?guid=0&vkey=6B01928140E41990E079A86FABE08A8303F251BA403F64A72D96C9300E6597FDA2E6968039CF1FE0121A5C9B7BC8D0B98659023554D5EA67__v2b9abcc6&uin=1152921505349757380&fromtag=119042",
       "qualityTag": "128k",
-      "expireAt": 1798024611,
+      "expireAt": 1798025891,
       "meta": {
         "mid": "002M8hNI2QgtRY"
       }
     },
     {
-      "source": "joox",
-      "sourceId": "Z71F871CFAD6FB",
+      "source": "qq",
+      "sourceId": "001Qu4I30eVFYb",
       "title": "演员",
       "artist": "薛之谦",
-      "album": "農民與土地",
+      "album": "绅士",
       "tag": "都市情歌",
-      "coverUrl": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/b0/09/04/b009043f-f576-54ce-5b1f-d7896d6933c0/9555150772273.jpg/600x600bb.jpg",
-      "duration": 292,
-      "audioUrl": "https://hk.stream.music.joox.com/M800Z71F871CFAD6FB.mp3?uin=605520947&guid=api.cxzja.cn&vkey=64C67A3AFF716FA81AFB0050289C897FEB348FA787DF2D4977DF033EAB19566F3A74A0E545F7B1C05A2E8B5B25A4505CB72ED096306BCECF",
-      "qualityTag": "MP3 320",
-      "expireAt": 1798024610,
+      "coverUrl": "https://y.qq.com/music/photo_new/T002R800x800M000003y8dsH2wBHlo.jpg",
+      "duration": 220,
+      "audioUrl": "https://ws.stream.qqmusic.qq.com/M800002rAkMl4bBHo6.mp3?guid=0&vkey=E90C82C5DDE0221541289701BBF90F5FF6C39552D0F02BAA01E5BC2C6B70B3F1441C7E12E6B61ABBABB3662D38E41014B2B491C79FC0D0CA__v2b9aae5a&uin=1152921505349757380&fromtag=119093",
+      "qualityTag": "319k",
+      "expireAt": 1798025891,
       "meta": {
-        "provider": "apicx",
-        "query": "演员 薛之谦",
-        "rank": 1
+        "mid": "001Qu4I30eVFYb"
       }
     },
     {
@@ -216,9 +187,9 @@
       "tag": "质感男声",
       "coverUrl": "",
       "duration": 279,
-      "audioUrl": "https://hk.stream.music.joox.com/M800Z6155430547E8E.mp3?uin=605520947&guid=api.cxzja.cn&vkey=853DF3422C8F3A4B441DE2B4E14D93EEDF5C3CC31B811F1E00A621734A6D427039851F3D78B733FE5861ACBF10966B22F26A8408ECB99A48",
+      "audioUrl": "https://api.noirluxe.dpdns.org/proxy?url=https%3A%2F%2Fhk.stream.music.joox.com%2FM800Z6155430547E8E.mp3%3Fuin%3D605520947%26guid%3Dapi.cxzja.cn%26vkey%3D24BCD51835927D85FAFFE8418B4BDEFB5BB712D00CBA5C3DC7C5DC2571146C061F2BCA7161F922CD81AC7D145E495374694A199FBCAF87D5",
       "qualityTag": "MP3 320",
-      "expireAt": 1798024611,
+      "expireAt": 1798025894,
       "meta": {
         "provider": "apicx",
         "query": "年少有为 李荣浩",
@@ -226,55 +197,51 @@
       }
     },
     {
-      "source": "joox",
-      "sourceId": "Z1CA0ABD00EFF8",
+      "source": "qq",
+      "sourceId": "003IGhQO0JdnuC",
       "title": "红色高跟鞋",
       "artist": "蔡健雅",
       "album": "若你碰到他",
       "tag": "微醺爵士",
-      "coverUrl": "",
-      "duration": 206,
-      "audioUrl": "https://hk.stream.music.joox.com/M800Z1CA0ABD00EFF8.mp3?uin=605520947&guid=api.cxzja.cn&vkey=18DB3FA71DA40C99ACB2A7EB09F9E8305AD43EB19DFB54789FF66D4B322F02FBFC489901A8E06717D3C7B852214B83D3C75C41622ED99DE5",
-      "qualityTag": "MP3 320",
-      "expireAt": 1798024611,
+      "coverUrl": "https://y.qq.com/music/photo_new/T002R800x800M000002dOge41xlS8x.jpg",
+      "duration": 220,
+      "audioUrl": "https://ws.stream.qqmusic.qq.com/M8000048DHuW1mB0uJ.mp3?guid=0&vkey=9029AABA45F54D23BFB2C74770F589B27A1B58181DACF7600C8B1DDB12F0833C49319950445BFFF32B324F185E22B6FF56C664D318D0100B__v2b9abca0&uin=1152921505349757380&fromtag=119093",
+      "qualityTag": "320k",
+      "expireAt": 1798025891,
       "meta": {
-        "provider": "apicx",
-        "query": "红色高跟鞋 蔡健雅",
-        "rank": 1
+        "mid": "003IGhQO0JdnuC"
       }
     },
     {
-      "source": "qishui",
-      "sourceId": "7105993663582341133",
+      "source": "qq",
+      "sourceId": "000uslWZ0lckpk",
       "title": "大鱼",
       "artist": "周深",
-      "album": "大鱼钢琴版（Cover 周深）",
+      "album": "",
       "tag": "空灵天籁",
-      "coverUrl": "https://p3-luna.douyinpic.com/img/tos-cn-v-2774c002/396a8eed0257417fb4746cec451bdc74~c5_375x375.jpg",
-      "duration": 282,
-      "audioUrl": "https://v26-luna.douyinvod.com/df27640cc5c69450d77c188f5df80703/6b2cc7fe/video/tos/cn/tos-cn-ve-2774/oAEWwEDUIAgjo1gb2JeCB86WeHR7OtCAnBSZQb/?a=8478&ch=0&cr=5&dr=0&cd=0%7C0%7C0%7C5&br=126&bt=126&ft=H6XWy-DnFuuD.WEONn26vjp~fytLjrKpr566RkatOIupejVhWL6&mime_type=audio_mp4&qs=6&rc=NTs0NGc3aWYzOTc7O2k2ZkBpM3JwOWc6ZnRsaDMzNDlkM0AuYS0xLjFhXi0xNjA2YjY0YSNjam9kcjQwNS1gLS1kYS9zcw%3D%3D&btag=c0000e00030000&dy_q=1798006612&l=20261223141652FCB9601DBD93057854E1",
-      "qualityTag": "高音质",
-      "expireAt": 1798024612,
+      "coverUrl": "https://y.qq.com/music/photo_new/T062R800x800M000004ElZ5e01Z9rX.jpg",
+      "duration": 220,
+      "audioUrl": "https://ws.stream.qqmusic.qq.com/M800000uslWZ0lckpk.mp3?guid=0&vkey=57398A3FBB2EBE3D1A9C9935123F56263D554B02D69EED7CC3C07DAE6EF40C59299DEAE55AC337ADA4BC87332FEA78FC8F8B06304B91C6F1__v21519312d&uin=1152921505349757380&fromtag=119093",
+      "qualityTag": "320k",
+      "expireAt": 1798025892,
       "meta": {
-        "trackId": "7105993663582341133"
+        "mid": "000uslWZ0lckpk"
       }
     },
     {
-      "source": "joox",
-      "sourceId": "ZDE8F7D6B963B4",
+      "source": "qq",
+      "sourceId": "004Z8Ihr0JIu5s",
       "title": "七里香",
       "artist": "周杰伦",
       "album": "七里香",
       "tag": "夏日限定",
-      "coverUrl": "",
-      "duration": 299,
-      "audioUrl": "https://hk.stream.music.joox.com/M800ZDE8F7D6B963B4.mp3?uin=605520947&guid=api.cxzja.cn&vkey=0ECA557751AE3B101346594AB046443E0DFC343303C36128B0EA632219693ECE815CD202E566BE18CA08251DB97BD18868B0AE291D3DDD74",
-      "qualityTag": "MP3 320",
-      "expireAt": 1798024611,
+      "coverUrl": "https://y.qq.com/music/photo_new/T002R800x800M000003DFRzD192KKD.jpg",
+      "duration": 220,
+      "audioUrl": "https://ws.stream.qqmusic.qq.com/M8000012Ez0a1tFcOI.mp3?guid=0&vkey=7556CD265F57CEFD6C959F8B5B6C880389444DD86B18B548AF3ECC5CF890B358C7DF1EB4C966C9B9F9D2F85B94DB7808B8781989B4988BB1__v2b9abcd9&uin=1152921505349757380&fromtag=119093",
+      "qualityTag": "319k",
+      "expireAt": 1798025891,
       "meta": {
-        "provider": "apicx",
-        "query": "七里香 周杰伦",
-        "rank": 1
+        "mid": "004Z8Ihr0JIu5s"
       }
     },
     {
@@ -288,27 +255,25 @@
       "duration": 220,
       "audioUrl": "https://ws.stream.qqmusic.qq.com/M500004egEiS1pT7d3.mp3?guid=0&vkey=E334668CCD8AC9219372EA758F66CDF8B8D9089B06575DFA66E98D140B47F23A74723873F2FD4B01DEAC0E4C203493047CD0B3452657C074__v215192ad3&uin=1152921505349757380&fromtag=119042",
       "qualityTag": "127k",
-      "expireAt": 1798024613,
+      "expireAt": 1798025895,
       "meta": {
         "mid": "003UkWuI0E8U0l"
       }
     },
     {
-      "source": "joox",
-      "sourceId": "Z8191F3B5A5698",
+      "source": "qq",
+      "sourceId": "004TXEXY2G2c7C",
       "title": "江南",
       "artist": "林俊杰",
-      "album": "江南",
+      "album": "第二天堂",
       "tag": "复古国风",
-      "coverUrl": "https://is1-ssl.mzstatic.com/image/thumb/Music49/v4/9b/98/eb/9b98ebae-69b1-8009-678c-65e94124e0a8/dj.cqtiyqmo.jpg/600x600bb.jpg",
-      "duration": 267,
-      "audioUrl": "https://hk.stream.music.joox.com/M800Z8191F3B5A5698.mp3?uin=605520947&guid=api.cxzja.cn&vkey=91EDED83544853F1EA170987BCE922709EEE327E49083F6581CAC77377C1E883398236A4C5B78DE9246F53FA728D77220611CB90F4653C61",
-      "qualityTag": "MP3 320",
-      "expireAt": 1798024612,
+      "coverUrl": "https://y.qq.com/music/photo_new/T002R800x800M000000y5gq7449K9I.jpg",
+      "duration": 220,
+      "audioUrl": "https://ws.stream.qqmusic.qq.com/M800003NikJo0a0uzm.mp3?guid=0&vkey=6655D686DB2A1A31A36B990AD1301C2756D61DAA04B742109984EA244C4B251DCCF923786A738B68524A156C7D19933CE93258226EF116A5__v2b9ab334&uin=1152921505349757380&fromtag=119093",
+      "qualityTag": "320k",
+      "expireAt": 1798025895,
       "meta": {
-        "provider": "apicx",
-        "query": "江南 林俊杰",
-        "rank": 1
+        "mid": "004TXEXY2G2c7C"
       }
     },
     {
@@ -320,29 +285,27 @@
       "tag": "高音震撼",
       "coverUrl": "https://y.qq.com/music/photo_new/T002R800x800M000002YFufr4bXZyI.jpg",
       "duration": 220,
-      "audioUrl": "https://ws.stream.qqmusic.qq.com/M500002lwPKS2pIots.mp3?guid=0&vkey=F15E2813E2C8A2789B04FD4A6B9C79CFFC7F1BAAA76C869A98D617565FA3B4DB6BCCAA2FCABAD1F0F5BD154A4CF6183B72B2646F80523585__v2b9abcd9&uin=1152921505349757380&fromtag=119042",
-      "qualityTag": "128k",
-      "expireAt": 1798024613,
+      "audioUrl": "https://ws.stream.qqmusic.qq.com/M800002lwPKS2pIots.mp3?guid=0&vkey=F268736F9623FB0E53FCEF8145E0B16885AE72314755CA820F0E965001230E6434832616EA121F36E0A56DE1366BF288FEE657BAB6852EAE__v21e297ed3&uin=1152921505349757380&fromtag=119093",
+      "qualityTag": "320k",
+      "expireAt": 1798025894,
       "meta": {
         "mid": "001X0PDf0W4lBq"
       }
     },
     {
-      "source": "joox",
-      "sourceId": "ZF2E3271745EEC",
+      "source": "qq",
+      "sourceId": "001zMQr71F1Qo8",
       "title": "夜曲",
       "artist": "周杰伦",
-      "album": "十一月的蕭邦",
+      "album": "十一月的萧邦",
       "tag": "深夜氛围",
-      "coverUrl": "https://is1-ssl.mzstatic.com/image/thumb/Music126/v4/69/49/61/694961f3-1414-355e-66e4-9649ba13ec55/23UM1IM57770.rgb.jpg/600x600bb.jpg",
-      "duration": 226,
-      "audioUrl": "https://hk.stream.music.joox.com/M800ZF2E3271745EEC.mp3?uin=605520947&guid=api.cxzja.cn&vkey=D01DA18678468F1D4F44436E905AA5775323C2CC7DD8F0AF49133D0783F36C5FF1389CF4F6AC37A2233245A4E2E3B52E36169D7B864E3AA7",
-      "qualityTag": "MP3 320",
-      "expireAt": 1798024612,
+      "coverUrl": "https://y.qq.com/music/photo_new/T002R800x800M0000024bjiL2aocxT.jpg",
+      "duration": 220,
+      "audioUrl": "https://ws.stream.qqmusic.qq.com/M8000024jrso28p8VA.mp3?guid=0&vkey=27E741432E51A5F33103EA9371CA7696E5376E5E37153EDCF5366D4D8011BAF46D36DE3157F5377712D18182D0B34A119E70F6B41ECD9EB9__v2b9abcd9&uin=1152921505349757380&fromtag=119093",
+      "qualityTag": "320k",
+      "expireAt": 1798025895,
       "meta": {
-        "provider": "apicx",
-        "query": "夜曲 周杰伦",
-        "rank": 1
+        "mid": "001zMQr71F1Qo8"
       }
     },
     {
@@ -354,59 +317,75 @@
       "tag": "浪漫巡航",
       "coverUrl": "https://y.qq.com/music/photo_new/T002R800x800M000000P4Dod0GzRlM.jpg",
       "duration": 220,
-      "audioUrl": "https://ws.stream.qqmusic.qq.com/M500000vK5Zc1s4TCB.mp3?guid=0&vkey=1ECB785AA481A108DC3F741598368FF838D7659CFFC90E3FDB8AF774215FC3F954CA483A0A49A783402FF397C920770FAD16AD3DE78D8EF9__v215192ad3&uin=1152921505349757380&fromtag=119042",
-      "qualityTag": "128k",
-      "expireAt": 1798024613,
+      "audioUrl": "https://ws.stream.qqmusic.qq.com/M800000vK5Zc1s4TCB.mp3?guid=0&vkey=F884308A6A0D06AB99E4E75EADDCD91C484C858AAC9A31D4DF6C9B37679C034FE256A3D4092C100C99B4180964FBDBE8D260EAEFC9EAA1E1__v21e297afd&uin=1152921505349757380&fromtag=119093",
+      "qualityTag": "320k",
+      "expireAt": 1798025895,
       "meta": {
         "mid": "0023jgxa0Ym5yo"
       }
     },
     {
       "source": "qishui",
-      "sourceId": "7499363715433678857",
-      "title": "春秋",
-      "artist": "张敬轩",
-      "album": "春秋",
-      "tag": "粤语质感",
-      "coverUrl": "https://p3-luna.douyinpic.com/img/tos-cn-v-2774c002/oEA7EDEDAefAqgLAHoxTt3SEvAFcpZCEiyB3dg~c5_375x375.jpg",
-      "duration": 236,
-      "audioUrl": "https://v5-ex-luna.douyinvod.com/70662dd7469ab488a50874fd098b4574/6b2cc7d2/video/tos/cn/tos-cn-ve-2774/owIKkzCQEJTHxFTOkQADkAQaabBfFfepSMD1Ej/?a=8478&ch=0&cr=5&dr=0&cd=0%7C0%7C0%7C5&br=126&bt=126&ft=H6XWy-DnFuuD.WEONn26vjp~fytLjrK-r566Rka5rIupejVhWL6&mime_type=audio_mp4&qs=6&rc=NTk5Zmc1ZDRkM2hkODNpaUBpM3U8Z2w5cmlrMzMzNDlkM0AvMDEyXzAxX2ExYS5hMl5gYSM1M15jMmRzcDZhLS1kYWFzcw%3D%3D&btag=c0000e00028000&dy_q=1798006615&l=202612231416559AC825094ED79828F719",
+      "sourceId": "7655492833307117568",
+      "title": "慢慢流",
+      "artist": "回声岛",
+      "album": "慢慢流",
+      "tag": "汽水精选",
+      "coverUrl": "https://p3-luna.douyinpic.com/img/tos-cn-v-2774c002/ooQ13toi0EAsCfYfQ4faAIAAgoQUY9DvfDCKmK~c5_375x375.jpg",
+      "duration": 270,
+      "audioUrl": "https://v26-luna.douyinvod.com/8b015e6da394f7291b75747b20e1a450/6b2cccfd/video/tos/cn/tos-cn-ve-2774/o0KezcXMDMY4P9r9CaFQDwZ0iBfSqEAIEGgQtP/?a=8478&ch=0&cr=5&dr=0&cd=0%7C0%7C0%7C5&br=126&bt=126&ft=H6XWy-DnFuuD.WEONn26vjp~fytLjrKZX566RkaNOIupejVhWL6&mime_type=audio_mp4&qs=6&rc=Nzo6OGhoOGg5OzxkMzw3NkBpajVzNW85cnd2OzMzNDlkM0AvX181NDAyXzMxM19hXzEwYSM0aTBnMmQ0cnJhLS1kYTBzcw%3D%3D&btag=c0000e00030000&dy_q=1798007904&l=202612231438248F7B136B136DED1EA9BB",
       "qualityTag": "高音质",
-      "expireAt": 1798024615,
+      "expireAt": 1798025904,
       "meta": {
-        "trackId": "7499363715433678857"
+        "trackId": "7655492833307117568"
       }
     },
     {
       "source": "qishui",
-      "sourceId": "7709014553108006952",
-      "title": "累了(DJ氛围感无损版)",
-      "artist": "星星日记",
-      "album": "片刻真心不算余生",
+      "sourceId": "7715634860580358182",
+      "title": "HSO",
+      "artist": "CAISEN",
+      "album": "HSO",
       "tag": "汽水精选",
-      "coverUrl": "https://p3-luna.douyinpic.com/img/tos-cn-v-2774c002/oUr7nfA9fFEcuaDiADzVTqCu9EBEFaA9jfAE3q~c5_375x375.jpg",
-      "duration": 249,
-      "audioUrl": "https://v5-se-gddgtc-luna.douyinvod.com/f94ccb8b5ef9d02f9d4c4529c6dad0e2/6b2cc7e0/video/tos/cn/tos-cn-ve-2774/ocyxAK7gRnX1CSr4CLen1eIPvGCfesKdmAEvPM/?a=8478&ch=0&cr=5&dr=0&cd=0%7C0%7C0%7C5&br=126&bt=126&ft=H6XWy4BeHuuD.5XONg2VvjpDt1q-TrK_r566RkaEsBO9UjVhWL6&mime_type=audio_mp4&qs=6&rc=aTo7aDllZTUzODQ1OGU2O0BpMzo6N2o5cnZ5ZTMzNDlkM0A1MzIyMzE0XzMxNGMxNS4wYSNjbTJmMmRzX3FhLS1kYTBzcw%3D%3D&btag=c0000e00030000&dy_q=1798006616&l=20261223141656B4A820D286154910FCCC",
+      "coverUrl": "https://p3-luna.douyinpic.com/img/tos-cn-v-2774c002/oIchtATEZC6fYGARcgA37EAEECerx1D5pNYAFB~c5_375x375.jpg",
+      "duration": 124,
+      "audioUrl": "https://v95-se-zjwztc-luna.douyinvod.com/4b3f3774aa48cee787fbc1df87e67f43/6b2ccc6b/video/tos/cn/tos-cn-ve-2774/oEhBiABicI62UsQQBYWivjMbA1cGBfQAhZq1sT/?a=8478&ch=0&cr=5&dr=0&cd=0%7C0%7C0%7C5&br=126&bt=126&ft=6BtHqI1Hdss1CBE5vjNvjViZn37bKQJEoGYMMug3X~AmQAQ9H6KM&mime_type=audio_mp4&qs=6&rc=OWloNjxnaTU7ZzVoPGg1NUBpamk4dXA5cjZxZjMzNDlkM0BjMjVhLWNeNi8xNF8zLzRjYSNubTEtMmRjMDZhLS1kYS9zcw%3D%3D&btag=c0000e00028000&dy_q=1798007904&l=2026122314382433864A550FBD3A2C2F35",
       "qualityTag": "高音质",
-      "expireAt": 1798024616,
+      "expireAt": 1798025904,
       "meta": {
-        "trackId": "7709014553108006952"
+        "trackId": "7715634860580358182"
       }
     },
     {
       "source": "qishui",
-      "sourceId": "7706462111270160447",
-      "title": "落花雨 (尘飞舞缓落旧纸扇)",
-      "artist": "萧萧微醺",
-      "album": "慢品人间烟火",
+      "sourceId": "7638797293894142015",
+      "title": "英雄逐鹿",
+      "artist": "杨东",
+      "album": "英雄逐鹿",
       "tag": "汽水精选",
-      "coverUrl": "https://p3-luna.douyinpic.com/img/tos-cn-v-2774c002/ogLArQF6EiwySDEwcCbi9A0EWAa2IAVBPU2v0~c5_375x375.jpg",
-      "duration": 158,
-      "audioUrl": "https://v5-se-ex-mc-luna.douyinvod.com/472545ce74c8f18cbaa2fbc446b6dc02/6b2cc787/video/tos/cn/tos-cn-ve-2774/o8qcDsyj2BgIWCiZ3AAMCXYQCetwgPfbO63Biv/?a=8478&ch=0&cr=5&dr=0&cd=0%7C0%7C0%7C5&br=126&bt=126&ft=H6XWy4BeHuuD.5XONg2VvjpDt1q-TrKRr566RkafUBO9UjVhWL6&mime_type=audio_mp4&qs=6&rc=NDZnNzVkO2RnZTtoM2RlOEBpajMzanE5cnVnZTMzNDlkM0A0Ll5hMTUtXi8xLmBhLl8zYSNrLmplMmRjbm1hLS1kYTBzcw%3D%3D&btag=c0000e00028000&dy_q=1798006617&l=202612231416568D57EC86FE506512310A",
+      "coverUrl": "https://p3-luna.douyinpic.com/img/tos-cn-v-2774c002/oIfZEtrFBACEAuAwmxDiGUIeBIAfh7zROFIaAr~c5_375x375.jpg",
+      "duration": 218,
+      "audioUrl": "https://v26-luna.douyinvod.com/e31751fdef4f606ff2501b2d02d6b3c1/6b2cccca/video/tos/cn/tos-cn-ve-2774/ocEEedLzIp5tDEABmCvDfAZZc2CFQXngDMYqMV/?a=8478&ch=0&cr=5&dr=0&cd=0%7C0%7C0%7C5&br=126&bt=126&ft=H6XWy-DnFuuD.WEONn26vjp~fytLjrKNX566RkaEDIupejVhWL6&mime_type=audio_mp4&qs=6&rc=NGVmaWQ1NTs4PDs6aTs3O0BpajlyZHY5cmc6OzMzNDlkM0AtMl42YmM2NV4xYjQuY2EvYSNga2tuMmRrYi5hLS1kYTBzcw%3D%3D&btag=80000e00028000&dy_q=1798007905&l=2026122314382533864A550FBD3A2C2F57",
       "qualityTag": "高音质",
-      "expireAt": 1798024617,
+      "expireAt": 1798025905,
       "meta": {
-        "trackId": "7706462111270160447"
+        "trackId": "7638797293894142015"
+      }
+    },
+    {
+      "source": "qishui",
+      "sourceId": "7718402004531284002",
+      "title": "Men Seni Suip Halgam",
+      "artist": "小芒果",
+      "album": "Ayala",
+      "tag": "汽水精选",
+      "coverUrl": "https://p3-luna.douyinpic.com/img/tos-cn-v-2774c002/o0y6rkgHfCIYTXAiADZrG9B8iEANFtA95UAIfy~c5_375x375.jpg",
+      "duration": 227,
+      "audioUrl": "https://v26-luna.douyinvod.com/16608471578baee790ba54659aa67270/6b2cccd4/video/tos/cn/tos-cn-ve-2774/oAYgaf2sILFawOAAxzcGGnQ5obiNvuW6LBieCf/?a=8478&ch=0&cr=5&dr=0&cd=0%7C0%7C0%7C5&br=126&bt=126&ft=H6XWy-DnFuuD.WEONn26vjp~fytLjrK3X566RkazVIupejVhWL6&mime_type=audio_mp4&qs=6&rc=NTczaWg8OGg2NGVkNWU7Z0BpanBqZHU5cnZuZjMzNDlkM0AtLTUtNS8uXzQxMGIuLzU0YSNxcDFnMmRzX2JhLS1kYTBzcw%3D%3D&btag=c0000e00028000&dy_q=1798007906&l=20261223143825C0B9DD8639335C83B767",
+      "qualityTag": "高音质",
+      "expireAt": 1798025906,
+      "meta": {
+        "trackId": "7718402004531284002"
       }
     }
   ]

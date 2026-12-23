@@ -1,6 +1,6 @@
 {
-  "version": "2026.12.23.9",
-  "build": 2026122309,
+  "version": "2026.12.23.10",
+  "build": 2026122310,
   "nativeBuild": 6,
   "apkUrl": "https://api.noirluxe.dpdns.org/apk/latest.apk",
   "apkFallbackUrls": [
@@ -8,6 +8,6 @@
     "https://wget.la/https://github.com/DoDoXo/NOIR-LUXE/releases/download/latest/NOIR-LUXE-android.apk",
     "https://github.com/DoDoXo/NOIR-LUXE/releases/download/latest/NOIR-LUXE-android.apk"
   ],
-  "notes": "全新高定品牌「声匣 · SONORA」与黑金声环图标；根治歌单 30 秒试听（双层检测自动切完整版）；接入每日预解析秒切歌单快照、汽水免 Cookie 开放平台与酷狗 7 大音源",
-  "apkRequired": true
+  "notes": "彻底解决搜索可识别但放不出声问题：剔除失效的酷我(410)/酷狗源，升级 QQ 国内直连 320k MP3 为第一主源，JOOX 走云端加速代理+禁用 iOS 不支持的原始 FLAC，修复手机音频手势解锁中断并新增 6.5 秒卡死自动切源",
+  "apkRequired": false
 }

@@ -2,20 +2,21 @@
   'use strict';
 
   const STORE_KEY = 'noir-luxe-ios27-v5';
-  const CLIENT_VERSION = '2026.12.23.9';
-  const CLIENT_BUILD = 2026122309;
+  const CACHE_SCHEMA = 10;
+  const CLIENT_VERSION = '2026.12.23.10';
+  const CLIENT_BUILD = 2026122310;
   const PROMPTED_UPDATE_KEY = 'noir-last-prompted-update';
   const VERSION_CHECK_URL = 'https://noirluxe.dpdns.org/version.json';
   const FEED_CATALOG_URL = './feed_catalog.json';
   const DEFAULT_APK_URL = 'https://api.noirluxe.dpdns.org/apk/latest.apk';
-  const SOURCE_ORDER = ['qishui', 'netease', 'joox', 'kuwo', 'qq', 'kugou', 'apple'];
+  // Streamlined 5 reliable sources (removed dead Kuwo 410 & dead Kugou empty URL)
+  // Order optimized for Mainland China iOS + Android instant playback without VPN:
+  const SOURCE_ORDER = ['qq', 'joox', 'qishui', 'netease', 'apple'];
   const SOURCE_LABELS = {
+    qq: 'QQ 音乐',
+    joox: 'JOOX',
     qishui: '汽水音乐',
     netease: '网易云',
-    qq: 'QQ 音乐',
-    kuwo: '酷我',
-    joox: 'JOOX',
-    kugou: '酷狗',
     apple: 'Apple 试听',
     noir: '声匣原声',
     local: '本地无损'
@@ -28,12 +29,32 @@
   // =========================================================================
   const DEFAULT_WORKER_URL = 'https://api.noirluxe.dpdns.org';
   const DEFAULT_SOURCES = {
+    qq: {
+      id: 'qq',
+      name: 'QQ 音乐',
+      badge: 'Q',
+      badgeClass: 'src-qq',
+      desc: '国内直连 HTTPS 320k/128k 完整版 + 800px 封面 + 同步歌词',
+      endpoint: 'https://api.vkeys.cn/v2/music/tencent',
+      enabled: true
+    },
+    joox: {
+      id: 'joox',
+      name: 'JOOX',
+      badge: 'J',
+      badgeClass: 'src-joox',
+      desc: 'apicx 320k MP3 完整版（经云端加速代理，国内免梯直播）',
+      endpoint: 'https://apicx.asia/api/joox_music',
+      token: 'f84ao9lMF_q7husBWRfgUw',
+      fallbackEndpoint: 'https://music-api.gdstudio.xyz/api.php',
+      enabled: true
+    },
     qishui: {
       id: 'qishui',
       name: '汽水音乐',
       badge: '汽',
       badgeClass: 'src-qishui',
-      desc: '电台推荐流 + 汽水歌单直导 + 同步歌词与音频解析',
+      desc: '免 Cookie 开放平台搜歌 + 汽水歌单直导 + 同步歌词',
       endpoint: DEFAULT_WORKER_URL,
       enabled: true
     },
@@ -42,46 +63,8 @@
       name: '网易云音乐',
       badge: '云',
       badgeClass: 'src-netease',
-      desc: 'GD Studio 无损 FLAC / Hi-Res 直链 + 同步歌词',
+      desc: 'vkeys / 官方直连 / 同步歌词（自动过滤 30s VIP 试听）',
       endpoint: 'https://music-api.gdstudio.xyz/api.php',
-      enabled: true
-    },
-    qq: {
-      id: 'qq',
-      name: 'QQ 音乐',
-      badge: 'Q',
-      badgeClass: 'src-qq',
-      desc: 'vkeys 实时检索（含无损/试听）+ 800px 封面 + 同步歌词',
-      endpoint: 'https://api.vkeys.cn/v2/music/tencent',
-      enabled: true
-    },
-    kuwo: {
-      id: 'kuwo',
-      name: '酷我音乐',
-      badge: '酷',
-      badgeClass: 'src-kuwo',
-      desc: 'oiapi 无损 FLAC / 320k 解析',
-      endpoint: 'https://oiapi.net/api/Kuwo',
-      enabled: true
-    },
-    joox: {
-      id: 'joox',
-      name: 'JOOX',
-      badge: 'J',
-      badgeClass: 'src-joox',
-      desc: 'apicx 无损 FLAC + GD Studio 自动容灾',
-      endpoint: 'https://apicx.asia/api/joox_music',
-      token: 'f84ao9lMF_q7husBWRfgUw',
-      fallbackEndpoint: 'https://music-api.gdstudio.xyz/api.php',
-      enabled: true
-    },
-    kugou: {
-      id: 'kugou',
-      name: '酷狗音乐',
-      badge: '狗',
-      badgeClass: 'src-kugou',
-      desc: '酷狗全库检索 + 匿名完整版音频解析',
-      endpoint: DEFAULT_WORKER_URL,
       enabled: true
     },
     apple: {
@@ -101,12 +84,14 @@
     '320': '极高 320k',
     '128': '标准 128k'
   };
+  // Prioritize universally playable MP3 320 / AAC on mobile & iOS (raw .flac fails in iOS Safari <audio>!)
   const JOOX_PRIORITY_BY_QUALITY = {
-    hires: ['无损FLAC', '母带无损', 'MP3 320', 'OGG 320', 'OGG 192', 'AAC 192', 'MP3 128', 'AAC 96', 'AAC 48'],
-    flac: ['无损FLAC', '母带无损', 'MP3 320', 'OGG 320', 'OGG 192', 'AAC 192', 'MP3 128', 'AAC 96', 'AAC 48'],
-    '320': ['MP3 320', 'OGG 320', 'OGG 192', 'AAC 192', 'MP3 128', 'AAC 96', 'AAC 48'],
+    hires: ['MP3 320', '无损FLAC', 'AAC 192', 'MP3 128', 'AAC 96'],
+    flac: ['MP3 320', 'AAC 192', 'MP3 128', '无损FLAC', 'AAC 96'],
+    '320': ['MP3 320', 'AAC 192', 'MP3 128', 'AAC 96'],
     '128': ['MP3 128', 'AAC 192', 'AAC 96', 'AAC 48']
   };
+  const JOOX_IOS_PRIORITY = ['MP3 320', 'AAC 192', 'MP3 128', 'AAC 96', 'AAC 48'];
 
   // =========================================================================
   // 2. DAILY RECOMMENDATIONS POOL (Date-seeded + Refreshable)
@@ -148,7 +133,7 @@
     libTab: 'favorites',
     theme: 'apple',
     appearance: 'dark',
-    quality: 'flac',
+    quality: '320',
     eqPreset: 'flat',
     playMode: 'list',
     volume: 0.8,
@@ -222,15 +207,33 @@
       if (Array.isArray(raw.history)) state.history = raw.history.filter(h => h && !REMOVED_ORIGINAL_IDS.has(h.id));
       if (raw.remote && typeof raw.remote === 'object') {
         REMOVED_ORIGINAL_IDS.forEach(id => delete raw.remote[id]);
+        const needAudioReset = Number(raw.cacheSchema || 0) < CACHE_SCHEMA;
+        if (needAudioReset) {
+          // One-time cleanup of stale/unplayable cached audio URLs (e.g., direct HK JOOX FLAC, Kuwo 410)
+          // while preserving 100% of user favorites, playlists, and track titles!
+          Object.values(raw.remote).forEach(t => {
+            if (!t || !t.isRemote) return;
+            t.audioUrl = '';
+            delete t.feedExpireAt;
+            delete t._fullUpgradeExhausted;
+            delete t._expanded;
+            t.activeCandidateIndex = 0;
+            if (Array.isArray(t.candidates)) {
+              t.candidates = t.candidates
+                .filter(c => c && SOURCE_ORDER.includes(c.source))
+                .map(c => Object.assign({}, c, { audioUrl: c.source === 'apple' ? c.audioUrl : '' }));
+              t.candidates.sort((a, b) => SOURCE_ORDER.indexOf(a.source) - SOURCE_ORDER.indexOf(b.source));
+            }
+          });
+        }
         state.remote = raw.remote;
       }
       if (raw.sources && typeof raw.sources === 'object') {
         Object.keys(DEFAULT_SOURCES).forEach(k => {
-          if (raw.sources[k]) state.sources[k] = Object.assign({}, DEFAULT_SOURCES[k], raw.sources[k]);
+          if (raw.sources[k]) {
+            state.sources[k] = Object.assign({}, DEFAULT_SOURCES[k], { enabled: raw.sources[k].enabled !== false });
+          }
         });
-        if (state.sources.qishui?.endpoint === 'http://127.0.0.1:3300' || /noir-luxe-api\.lidodoxoxo\.workers\.dev/i.test(state.sources.qishui?.endpoint || '')) {
-          state.sources.qishui.endpoint = DEFAULT_WORKER_URL;
-        }
       }
     } catch (_) {}
   }
@@ -258,6 +261,7 @@
       keep.forEach(id => { if (state.remote[id]) compact[id] = stripHeavy(state.remote[id]); });
 
       localStorage.setItem(STORE_KEY, JSON.stringify({
+        cacheSchema: CACHE_SCHEMA,
         theme: state.theme,
         appearance: state.appearance,
         quality: state.quality,
@@ -811,30 +815,40 @@
   async function resolveQQ(cand) {
     const base = state.sources.qq.endpoint;
     const mid = cand.meta?.mid || cand.sourceId;
-    const qMap = { hires: '10', flac: '8', '320': '6', '128': '4' };
-    const qVal = qMap[state.quality] || '8';
+    const isIOS = document.documentElement.classList.contains('platform-ios');
+    // Cascade quality on song/link (8=320k MP3, 6=128k MP3, 4=standard); avoid raw .flac on iOS Safari!
+    const qChain = isIOS
+      ? (state.quality === '128' ? ['4', '6', '8'] : ['8', '6', '4'])
+      : (state.quality === 'hires' ? ['10', '8', '6', '4'] : (state.quality === 'flac' ? ['8', '6', '4'] : (state.quality === '320' ? ['8', '6', '4'] : ['4', '6', '8'])));
 
     const trySongLink = async () => {
-      try {
-        const d = await fetchJSON(`https://api.vkeys.cn/music/tencent/song/link?${new URLSearchParams({ mid, quality: qVal })}`, 5500);
-        const info = (d && (d.code === 0 || d.code === 200)) ? d.data : null;
-        if (info && info.url) {
-          const url = toHttps(info.url);
-          const tag = String(info.kbps || (/\.flac/i.test(url) ? '无损 FLAC' : '高音质')).replace(/kbps/i, 'k').trim();
-          const isPrev = /试听/.test(String(info.message || tag)) || /\/RS02/i.test(url);
-          return { url, qualityTag: isPrev ? '试听 30s' : tag, preview: isPrev, coverUrl: '', duration: 0 };
-        }
-      } catch (_) {}
-      return null;
+      let prevBackup = null;
+      for (const qv of qChain) {
+        try {
+          const d = await fetchJSON(`https://api.vkeys.cn/music/tencent/song/link?${new URLSearchParams({ mid, quality: qv })}`, 5000);
+          const info = (d && (d.code === 0 || d.code === 200)) ? d.data : null;
+          if (info && info.url) {
+            const url = toHttps(info.url);
+            if (isIOS && /\.flac(\?|$)/i.test(url)) continue;
+            const tag = String(info.kbps || (/\.flac/i.test(url) ? '无损 FLAC' : '320k MP3')).replace(/kbps/i, 'k').trim();
+            const isPrev = /试听/.test(String(info.message || tag)) || /\/RS02/i.test(url);
+            const item = { url, qualityTag: isPrev ? '试听 30s' : tag, preview: isPrev, coverUrl: '', duration: 0 };
+            if (!isPrev) return item;
+            if (!prevBackup) prevBackup = item;
+          }
+        } catch (_) {}
+      }
+      return prevBackup;
     };
 
     const tryV2 = async () => {
       try {
-        const d = await fetchJSON(`${base}?${new URLSearchParams({ mid, quality: qVal })}`, 5500);
+        const d = await fetchJSON(`${base}?${new URLSearchParams({ mid, quality: qChain[0] || '8' })}`, 5000);
         let info = d?.data;
         if (Array.isArray(info)) info = info[0];
         if (info && info.url) {
           const url = toHttps(info.url);
+          if (isIOS && /\.flac(\?|$)/i.test(url)) return null;
           const tag = info.quality || (/\.flac/i.test(url) ? '无损 FLAC' : '高音质');
           const isPrev = /试听/.test(String(tag)) || /\/RS02/i.test(url);
           return {
@@ -849,11 +863,10 @@
       return null;
     };
 
-    // Fast path: try song/link first on web (higher VIP full-track success), v2 first on native; if preview, always try the other!
-    const [firstFn, secondFn] = isNativeApp() ? [tryV2, trySongLink] : [trySongLink, tryV2];
-    let picked = await firstFn();
+    // Always try song/link FIRST (much faster, direct Mainland China ws.stream.qqmusic.qq.com HTTPS 320k MP3!)
+    let picked = await trySongLink();
     if (!picked || picked.preview) {
-      const alt = await secondFn();
+      const alt = await tryV2();
       if (alt && (!alt.preview || !picked)) picked = alt;
     }
     if (picked) {
@@ -1037,26 +1050,39 @@
 
   async function resolveJoox(cand) {
     const cfg = state.sources.joox;
+    const isIOS = document.documentElement.classList.contains('platform-ios');
+    const wrapJooxProxy = rawUrl => {
+      const u = toHttps(rawUrl);
+      if (!u) return '';
+      // Route HK JOOX streams through our Cloudflare Worker /proxy so Mainland China phones play without VPN!
+      if (state.workerUrl && /joox\.com/i.test(u) && !u.includes('/proxy?')) {
+        return `${state.workerUrl.replace(/\/+$/, '')}/proxy?url=${encodeURIComponent(u)}`;
+      }
+      return u;
+    };
     if (cand.meta?.provider === 'apicx') {
       const p = new URLSearchParams({ msg: cand.meta.query || cand.title, n: String(cand.meta.rank || 1), token: cfg.token || DEFAULT_SOURCES.joox.token, br: '4' });
-      const d0 = await fetchJSON(`${cfg.endpoint}?${p}`, 8000);
+      const d0 = await fetchJSON(`${cfg.endpoint}?${p}`, 7500);
       const d = d0?.data || {};
       const links = d['播放链接'] || {};
-      const priority = JOOX_PRIORITY_BY_QUALITY[state.quality] || JOOX_PRIORITY_BY_QUALITY.flac;
-      const picked = priority.find(k => links[k]);
+      const priority = isIOS ? JOOX_IOS_PRIORITY : (JOOX_PRIORITY_BY_QUALITY[state.quality] || JOOX_PRIORITY_BY_QUALITY['320']);
+      const picked = priority.find(k => links[k] && !(isIOS && /\.flac(\?|$)/i.test(links[k])));
       const url = picked ? links[picked] : (d.url || d.play_url || '');
-      if (url) {
-        cand.audioUrl = toHttps(url);
-        cand.qualityTag = picked || (/\.flac/i.test(url) ? '无损 FLAC' : '高音质');
+      if (url && !(isIOS && /\.flac(\?|$)/i.test(url))) {
+        cand.audioUrl = wrapJooxProxy(url);
+        cand.preview = false;
+        cand.qualityTag = picked || (/\.flac/i.test(url) ? '无损 FLAC' : '320k MP3');
         if (d['歌词内容']) cand.rawLrc = d['歌词内容'];
       }
-    } else {
+    } else if (Date.now() > gdBlockedUntil) {
       const fb = cfg.fallbackEndpoint || DEFAULT_SOURCES.joox.fallbackEndpoint;
-      for (const br of getGdBitrateChain(state.quality)) {
+      for (const br of getGdBitrateChain(isIOS ? '320' : state.quality)) {
         try {
-          const d = await fetchJSON(`${fb}?${new URLSearchParams({ types: 'url', source: 'joox', id: String(cand.meta?.urlId || ''), br })}`, 8000);
+          const d = await fetchJSON(`${fb}?${new URLSearchParams({ types: 'url', source: 'joox', id: String(cand.meta?.urlId || ''), br })}`, 5000);
           if (d && d.url) {
-            cand.audioUrl = toHttps(d.url);
+            if (isIOS && /\.flac(\?|$)/i.test(d.url)) continue;
+            cand.audioUrl = wrapJooxProxy(d.url);
+            cand.preview = false;
             cand.qualityTag = formatGdQualityTag(d.url, d.br, br);
             break;
           }
@@ -1152,8 +1178,8 @@
     return [];
   }
 
-  const SEARCHERS = { qishui: searchQishui, netease: searchNetease, qq: searchQQ, kuwo: searchKuwo, joox: searchJoox, kugou: searchKugou, apple: searchApple };
-  const RESOLVERS = { qishui: resolveQishui, netease: resolveNetease, qq: resolveQQ, kuwo: resolveKuwo, joox: resolveJoox, kugou: resolveKugou };
+  const SEARCHERS = { qq: searchQQ, joox: searchJoox, qishui: searchQishui, netease: searchNetease, apple: searchApple };
+  const RESOLVERS = { qq: resolveQQ, joox: resolveJoox, qishui: resolveQishui, netease: resolveNetease };
 
   // =========================================================================
   // 6. SMART DEDUPLICATION ENGINE (1 Song = 1 Row, Multi-Source Failover Bag)
@@ -1449,25 +1475,82 @@
   }
 
   const SILENT_WAV = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+  let audioUnlocked = false;
+  let playStallTimer = null;
 
-  function unlockMobileAudio() {
+  function clearPlayStallTimer() {
+    if (playStallTimer) { clearTimeout(playStallTimer); playStallTimer = null; }
+  }
+
+  function unlockMobileAudio(willPlaySync = false) {
     try {
       ensureAudioCtx();
       if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+      if (audioUnlocked || willPlaySync) return;
       const el = ensurePlainAudio();
-      if (!activeAudio && (!el.src || el.src === SILENT_WAV)) {
+      if (!activeSrc) {
+        switchingSrc = true;
         el.src = SILENT_WAV;
         const p = el.play();
-        if (p && p.catch) p.catch(() => {});
+        if (p && p.then) p.then(() => { audioUnlocked = true; }).catch(() => {});
+        else audioUnlocked = true;
+        setTimeout(() => { switchingSrc = false; }, 0);
       }
     } catch (_) {}
+  }
+
+  function triggerSourceFailover(cur, reason = '') {
+    clearPlayStallTimer();
+    const brokenUrl = activeSrc || cur?.audioUrl || '';
+    if (brokenUrl && brokenUrl !== SILENT_WAV) markDeadUrl(brokenUrl);
+    if (cur && cur.isRemote && Array.isArray(cur.candidates)) {
+      const failedCand = cur.candidates[cur.activeCandidateIndex || 0];
+      if (failedCand) {
+        failedCand.audioUrl = '';
+        failedCand._bad = true;
+      }
+      cur.audioUrl = '';
+      delete cur.feedExpireAt;
+      if ((cur._failoverCount || 0) < 5) {
+        cur._failoverCount = (cur._failoverCount || 0) + 1;
+        if (cur.activeCandidateIndex + 1 < cur.candidates.length) {
+          cur.activeCandidateIndex++;
+          const nextSrc = SOURCE_LABELS[cur.candidates[cur.activeCandidateIndex].source] || '备用音源';
+          showToast(`${reason || '当前音源不可用'}，已自动切换至 ${nextSrc}…`);
+          startAudioForTrack(cur, true, null, true);
+          return true;
+        }
+        if (!cur._expanded) {
+          cur.activeCandidateIndex = cur.candidates.length;
+          showToast(`${reason || '当前音源不可用'}，正在跨平台匹配可播源…`);
+          startAudioForTrack(cur, true, null, true);
+          return true;
+        }
+      }
+    }
+    state.isPlaying = false;
+    renderTransportUI();
+    showToast('当前歌曲暂无可播音源，请换一首或手动换源');
+    return false;
   }
 
   function bindAudioEvents(el) {
     const isActiveReal = () => !switchingSrc && el === activeAudio && activeSrc && activeSrc !== SILENT_WAV;
     el.addEventListener('ended', () => { if (isActiveReal()) handleTrackEnd(); });
+    el.addEventListener('playing', () => {
+      if (!isActiveReal()) return;
+      audioUnlocked = true;
+      clearPlayStallTimer();
+      const cur = getTrackById(state.currentTrackId);
+      if (cur) cur._failoverCount = 0;
+    });
+    el.addEventListener('canplay', () => {
+      if (!isActiveReal()) return;
+      clearPlayStallTimer();
+    });
     el.addEventListener('timeupdate', () => {
       if (!isActiveReal()) return;
+      if (el.currentTime > 0.2) clearPlayStallTimer();
       state.currentTime = el.currentTime || 0;
       if (el.duration && isFinite(el.duration)) {
         state.duration = el.duration;
@@ -1482,7 +1565,7 @@
         state.duration = el.duration;
         const cur = getTrackById(state.currentTrackId);
         // LAYER 2 RUNTIME 30s-PREVIEW GUARD:
-        // If a remote non-Apple track actually loaded a 20~62s VIP preview clip, transparently upgrade to a full-length source!
+        // If a remote non-Apple track actually loaded a 18~62s VIP preview clip, transparently upgrade to a full-length source!
         if (cur && cur.isRemote && cur.source !== 'apple' && !cur._fullUpgradeExhausted && !cur._upgradingShortPreview) {
           const expected = Number(cur._expectedDuration || cur.duration || 0);
           const isShortClip = el.duration >= 18 && el.duration <= 62 && (!expected || expected >= 75 || (el.duration >= 25 && el.duration <= 48));
@@ -1499,11 +1582,11 @@
       if (!isActiveReal()) return;
       const cur = getTrackById(state.currentTrackId);
       const brokenUrl = activeSrc;
-      // If direct CDN URL failed (e.g. strict WebView sending Referer -> 403), retry once through Worker proxy
+      // Only proxy hosts confirmed working through Worker /proxy (joox, qqmusic, 126.net) — NOT douyinvod (returns 530)!
       if (cur && cur.isRemote && state.workerUrl && brokenUrl && !brokenUrl.includes('/proxy?') && /^https?:/i.test(brokenUrl)) {
         try {
           const host = new URL(brokenUrl).hostname.toLowerCase();
-          if (/douyinvod|byteimg|snssdk|kuwo|126\.net|qqmusic|joox|kugou/.test(host)) {
+          if (/joox\.com|126\.net|qqmusic\.qq\.com/.test(host)) {
             const proxied = `${state.workerUrl.replace(/\/+$/, '')}/proxy?url=${encodeURIComponent(brokenUrl)}`;
             if (!isDeadUrl(proxied)) {
               cur.audioUrl = proxied;
@@ -1516,31 +1599,7 @@
           }
         } catch (_) {}
       }
-      markDeadUrl(brokenUrl);
-      // AUTOMATIC FAILOVER: seamlessly jump to the next backup source or expand candidates!
-      if (cur && cur.isRemote && Array.isArray(cur.candidates)) {
-        const failedCand = cur.candidates[cur.activeCandidateIndex || 0];
-        if (failedCand) {
-          failedCand.audioUrl = '';
-          if (failedCand.source) setTimeout(() => testSource(failedCand.source), 400);
-        }
-        if (cur.activeCandidateIndex + 1 < cur.candidates.length) {
-          cur.activeCandidateIndex++;
-          const nextSrc = SOURCE_LABELS[cur.candidates[cur.activeCandidateIndex].source] || '备用音源';
-          showToast(`当前音源不可用，已自动切换至 ${nextSrc}…`);
-          startAudioForTrack(cur, true, null, true);
-          return;
-        }
-        if (!cur._expanded) {
-          cur.activeCandidateIndex = cur.candidates.length;
-          showToast('当前音源不可用，正在跨平台自动匹配完整版备用源…');
-          startAudioForTrack(cur, true, null, true);
-          return;
-        }
-      }
-      state.isPlaying = false;
-      renderTransportUI();
-      showToast('全部可用音源均加载失败，请稍后重试');
+      triggerSourceFailover(cur, '音源加载失败');
     });
   }
 
@@ -1704,7 +1763,7 @@
       const tryResolveFrom = async (startIdx) => {
         for (let i = startIdx; i < track.candidates.length; i++) {
           const cand = track.candidates[i];
-          if (!cand || cand._isShortPreview) continue;
+          if (!cand || cand._isShortPreview || cand._bad) continue;
           let url = '';
           const feedExp = Number(cand.meta?.feedExpireAt || 0);
           if (cand.audioUrl && !isDeadUrl(cand.audioUrl) && (!RESOLVERS[cand.source] || (feedExp && feedExp > nowSec + 20))) {
@@ -1783,10 +1842,8 @@
 
   async function startAudioForTrack(track, resetTime = true, seekTarget = null, forceResolve = false) {
     const token = ++state.playToken;
+    clearPlayStallTimer();
     ensureAudioCtx();
-    switchingSrc = true;
-    stopAllAudio();
-    switchingSrc = false;
 
     if (resetTime) {
       state.currentTime = 0;
@@ -1797,7 +1854,16 @@
 
     const nowSec = Math.floor(Date.now() / 1000);
     const feedExpired = Number(track.feedExpireAt || 0) > 0 && Number(track.feedExpireAt) <= nowSec + 20;
-    if (track.isRemote && (forceResolve || !track.audioUrl || feedExpired || isDeadUrl(track.audioUrl))) {
+    const needsResolve = track.isRemote && (forceResolve || !track.audioUrl || feedExpired || isDeadUrl(track.audioUrl));
+
+    // Only pause the OTHER audio element — never abort an in-flight SILENT_WAV gesture unlock on plainAudio!
+    if (waAudio && waAudio !== activeAudio) { try { waAudio.pause(); } catch (_) {} }
+    if (needsResolve) {
+      if (activeAudio && activeSrc && activeSrc !== SILENT_WAV) {
+        switchingSrc = true;
+        try { activeAudio.pause(); } catch (_) {}
+        switchingSrc = false;
+      }
       // Delayed toast (350ms): instant/cached tracks never flash distracting "matching" messages!
       const toastTimer = setTimeout(() => {
         if (token === state.playToken) showToast(`正在为「${track.title}」优选完整版音源…`);
@@ -1810,13 +1876,17 @@
     if (!track.audioUrl) {
       state.isPlaying = false;
       renderTransportUI();
-      showToast('未获取到可播放音源，已尝试自动换源');
+      showToast('未获取到可播放音源，请换一首或手动换源');
       return;
     }
 
     const sameOrigin = track.isLocal || !/^https?:/i.test(track.audioUrl);
     state.useWebAudio = sameOrigin;
     const el = sameOrigin ? ensureWaAudio() : ensurePlainAudio();
+    // Pause whichever element is NOT the chosen one
+    const other = sameOrigin ? plainAudio : waAudio;
+    if (other) { try { other.pause(); } catch (_) {} }
+
     switchingSrc = true;
     activeAudio = el;
     activeSrc = track.audioUrl;
@@ -1833,11 +1903,35 @@
       el.addEventListener('loadedmetadata', restorePos, { once: true });
     }
     applyVolume();
+
+    // 6.5-second playback stall watchdog: if a CDN hangs silently without firing error, auto-failover!
+    if (track.isRemote) {
+      playStallTimer = setTimeout(() => {
+        if (token !== state.playToken || !state.isPlaying) return;
+        if (el.readyState < 3 && (el.currentTime || 0) < 0.2) {
+          triggerSourceFailover(track, '当前线路连接超时');
+        }
+      }, 6500);
+    }
+
     el.play().then(() => {
+      if (token !== state.playToken) return;
+      audioUnlocked = true;
       updateMediaSession(track);
       scheduleNextPreload();
-    }).catch(() => {
-      showToast('请再次点击播放按钮以开始播放');
+    }).catch(err => {
+      if (token !== state.playToken) return;
+      clearPlayStallTimer();
+      const errName = err?.name || '';
+      if (errName === 'AbortError') return;
+      if (errName === 'NotAllowedError') {
+        state.isPlaying = false;
+        renderTransportUI();
+        showToast('轻点播放按钮开始出声');
+        return;
+      }
+      // NotSupportedError (e.g. unsupported codec) or decode error -> immediately switch source!
+      triggerSourceFailover(track, '当前格式不支持');
     });
 
     fetchLyricsForTrack(track);
@@ -1995,7 +2089,7 @@
       badge: '↻',
       badgeClass: 'src-apple',
       label: '全网重新搜索更多备用音源',
-      desc: '从 7 大平台中重新匹配无损和完整版链路',
+      desc: '从 5 大精选平台中重新匹配完整版链路',
       active: false
     });
     openGlassPicker({
@@ -2303,7 +2397,10 @@
   function playTrack(trackId, opts = {}) {
     const track = getTrackById(trackId);
     if (!track) return;
-    unlockMobileAudio();
+    const nowSec = Math.floor(Date.now() / 1000);
+    const hasReadyUrl = !opts.forceResolve && !!track.audioUrl && !isDeadUrl(track.audioUrl) && (!track.feedExpireAt || Number(track.feedExpireAt) > nowSec + 20);
+    unlockMobileAudio(hasReadyUrl);
+    track._failoverCount = 0;
     if (track.isRemote && !opts.keepCandidate && opts.forceResolve) track.activeCandidateIndex = 0;
     const queueAdded = !state.queue.includes(trackId);
     if (queueAdded) state.queue.push(trackId);
@@ -4007,7 +4104,7 @@
       });
     }
     $('test-all-sources-btn').addEventListener('click', async () => {
-      showToast('正在并发自检 7 个音乐源…');
+      showToast('正在并发自检 5 个精选音乐源…');
       await autoCheckAllSources(true);
     });
     $('reset-sources-btn').addEventListener('click', () => {
