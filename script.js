@@ -3,8 +3,8 @@
 
   const STORE_KEY = 'noir-luxe-ios27-v5';
   const CACHE_SCHEMA = 10;
-  const CLIENT_VERSION = '2026.12.23.11';
-  const CLIENT_BUILD = 2026122311;
+  const CLIENT_VERSION = '2026.12.23.12';
+  const CLIENT_BUILD = 2026122312;
   const PROMPTED_UPDATE_KEY = 'noir-last-prompted-update';
   const VERSION_CHECK_URL = 'https://noirluxe.dpdns.org/version.json';
   const FEED_CATALOG_URL = './feed_catalog.json';
@@ -129,8 +129,9 @@
   const REMOVED_ORIGINAL_IDS = new Set(['noir-1', 'noir-2', 'noir-3', 'noir-4']);
   const state = {
     view: 'home',
-    homeTab: 'daily',
-    libTab: 'favorites',
+    feedMode: 'default',
+    feedIndex: 0,
+    libTab: 'playlists',
     theme: 'apple',
     appearance: 'dark',
     quality: '320',
@@ -367,18 +368,42 @@
     return `${brNum || fallbackBr || '320'}k`;
   }
 
-  // Normalize Traditional/Simplified & strip brackets so identical songs ALWAYS merge into 1
+  // Normalize Traditional/Simplified & strip brackets so identical songs ALWAYS merge across QQ/JOOX/Qishui/NetEase
   const TRAD_MAP = {
     '週': '周', '傑': '杰', '倫': '伦', '説': '说', '說': '说', '祕': '秘', '愛': '爱',
     '夢': '梦', '聽': '听', '風': '风', '雲': '云', '電': '电', '華': '华', '語': '语',
-    '歌': '歌', '樂': '乐', '國': '国', '時': '时', '間': '间', '開': '开', '關': '关',
-    '飛': '飞', '點': '点', '線': '线', '紅': '红', '藍': '蓝', '黑': '黑', '萬': '万',
-    '與': '与', '無': '无', '來': '来', '還': '还', '這': '这', '為': '为', '對': '对',
-    '過': '过', '會': '会', '裡': '里', '樣': '样', '氣': '气', '實': '实', '現': '现',
+    '樂': '乐', '國': '国', '時': '时', '間': '间', '開': '开', '關': '关', '飛': '飞',
+    '點': '点', '線': '线', '紅': '红', '藍': '蓝', '萬': '万', '與': '与', '無': '无',
+    '來': '来', '還': '还', '這': '这', '為': '为', '對': '对', '過': '过', '會': '会',
+    '裡': '里', '裏': '里', '樣': '样', '氣': '气', '實': '实', '現': '现',
     '陳': '陈', '鄧': '邓', '張': '张', '劉': '刘', '黃': '黄', '許': '许', '楊': '杨',
-    '蔡': '蔡', '孫': '孙', '韋': '韦', '蘇': '苏', '盧': '卢', '蕭': '萧', '謝': '谢',
-    '陶': '陶', '喆': '喆', '齊': '齐', '葉': '叶', '溫': '温', '嵐': '岚', '吳': '吴',
-    '憲': '宪', '榮': '荣', '銘': '铭', '軒': '轩', '潔': '洁', '儀': '仪', '靜': '静'
+    '孫': '孙', '韋': '韦', '蘇': '苏', '盧': '卢', '蕭': '萧', '謝': '谢', '齊': '齐',
+    '葉': '叶', '溫': '温', '嵐': '岚', '吳': '吴', '憲': '宪', '榮': '荣', '銘': '铭',
+    '軒': '轩', '潔': '洁', '儀': '仪', '靜': '静',
+    '龍': '龙', '學': '学', '譚': '谭', '詠': '咏', '鋒': '锋', '鄭': '郑', '羅': '罗',
+    '趙': '赵', '傳': '传', '強': '强', '艷': '艳', '廣': '广', '興': '兴', '禮': '礼',
+    '駒': '驹', '樹': '树', '韓': '韩', '偉': '伟', '兒': '儿', '衛': '卫', '蘭': '兰',
+    '麥': '麦', '鐘': '钟', '鎮': '镇', '濤': '涛', '騰': '腾', '爾': '尔', '鳳': '凤',
+    '瑋': '玮', '側': '侧', '舊': '旧', '淚': '泪', '獨': '独', '傷': '伤', '歲': '岁',
+    '戀': '恋', '歡': '欢', '寶': '宝', '藝': '艺', '凱': '凯', '駿': '骏', '鴻': '鸿',
+    '鳴': '鸣', '麗': '丽', '澤': '泽', '賢': '贤', '輝': '辉', '達': '达', '聲': '声',
+    '寫': '写', '總': '总', '終': '终', '誰': '谁', '問': '问', '遠': '远', '親': '亲',
+    '錯': '错', '難': '难', '離': '离', '給': '给', '願': '愿', '擁': '拥', '讓': '让',
+    '帶': '带', '動': '动', '經': '经', '歷': '历', '記': '记', '憶': '忆', '體': '体',
+    '裝': '装', '邊': '边', '單': '单', '雙': '双', '頭': '头', '臉': '脸', '腳': '脚',
+    '鳥': '鸟', '魚': '鱼', '馬': '马', '車': '车', '門': '门', '陽': '阳', '陰': '阴',
+    '際': '际', '發': '发', '顏': '颜', '類': '类', '餘': '余', '長': '长', '麼': '么',
+    '嗎': '吗', '個': '个', '們': '们', '當': '当', '從': '从', '後': '后', '見': '见',
+    '進': '进', '講': '讲', '讀': '读', '話': '话', '詩': '诗', '詞': '词', '畫': '画',
+    '書': '书', '紙': '纸', '筆': '笔', '燈': '灯', '橋': '桥', '樓': '楼', '鄉': '乡',
+    '島': '岛', '灣': '湾', '峽': '峡', '嶺': '岭', '霧': '雾', '閃': '闪', '綠': '绿',
+    '銀': '银', '鐵': '铁', '銅': '铜', '鑽': '钻', '環': '环', '鏈': '链', '鏡': '镜',
+    '劍': '剑', '槍': '枪', '戰': '战', '勝': '胜', '敗': '败', '軍': '军', '將': '将',
+    '帥': '帅', '東': '东', '億': '亿', '號': '号', '節': '节', '慶': '庆', '劇': '剧',
+    '戲': '戏', '場': '场', '館': '馆', '園': '园', '廳': '厅', '層': '层', '網': '网',
+    '絡': '络', '機': '机', '盤': '盘', '錄': '录', '轉': '转', '換': '换', '選': '选',
+    '擇': '择', '決': '决', '義': '义', '懷': '怀', '驚': '惊', '飄': '飘', '閉': '闭',
+    '鎖': '锁', '鑰': '钥', '夢': '梦', '無': '无', '盡': '尽', '歸': '归', '塵': '尘'
   };
   function foldText(str) {
     let s = String(str || '').toLowerCase();
@@ -843,9 +868,11 @@
 
     const trySongLink = async (mid) => {
       let prevBackup = null;
-      for (const qv of qChain) {
+      for (const qv of qChain.slice(0, 2)) {
         try {
-          const d = await fetchJSON(`https://api.vkeys.cn/music/tencent/song/link?${new URLSearchParams({ mid, quality: qv })}`, 4500);
+          const d = await fetchJSON(`https://api.vkeys.cn/music/tencent/song/link?${new URLSearchParams({ mid, quality: qv })}`, 3200);
+          // QQ API explicitly says VIP-locked / unavailable (110000/110001): break immediately instead of wasting round-trips!
+          if (d && (d.code === 110001 || d.code === 110000)) break;
           const info = (d && (d.code === 0 || d.code === 200)) ? d.data : null;
           if (info && info.url) {
             const url = toHttps(info.url);
@@ -863,7 +890,7 @@
 
     const tryV2 = async (mid) => {
       try {
-        const d = await fetchJSON(`${base}?${new URLSearchParams({ mid, quality: qChain[0] || '8' })}`, 4500);
+        const d = await fetchJSON(`${base}?${new URLSearchParams({ mid, quality: qChain[0] || '8' })}`, 3200);
         let info = d?.data;
         if (Array.isArray(info)) info = info[0];
         if (info && info.url) {
@@ -884,13 +911,16 @@
     };
 
     let picked = null;
-    for (const mid of midsToTry) {
+    for (let mi = 0; mi < midsToTry.length; mi++) {
+      const mid = midsToTry[mi];
       const r1 = await trySongLink(mid);
       if (r1 && !r1.preview) { picked = r1; break; }
       if (r1 && !picked) picked = r1;
-      const r2 = await tryV2(mid);
-      if (r2 && !r2.preview) { picked = r2; break; }
-      if (r2 && !picked) picked = r2;
+      if (mi === 0) {
+        const r2 = await tryV2(mid);
+        if (r2 && !r2.preview) { picked = r2; break; }
+        if (r2 && !picked) picked = r2;
+      }
     }
 
     if (picked) {
@@ -1137,7 +1167,10 @@
         group = mergedList.find(g => {
           if (g._tKey !== tKey) return false;
           if (!aKey || !g._aKey) return true;
-          return g._aKey.includes(aKey) || aKey.includes(g._aKey);
+          if (g._aKey.includes(aKey) || aKey.includes(g._aKey)) return true;
+          // Catch residual Traditional/Simplified single-char surname overlap (e.g. 成龙 vs 成龍)
+          if (aKey.length >= 2 && g._aKey.length >= 2 && aKey[0] === g._aKey[0]) return true;
+          return false;
         });
       }
 
@@ -1176,8 +1209,8 @@
     return mergedList.sort((a, b) => b.candidates.length - a.candidates.length);
   }
 
-  async function searchAllMerged(q, perSourceLimit = 8, onPartial = null) {
-    const enabled = SOURCE_ORDER.filter(id => state.sources[id]?.enabled);
+  async function searchAllMerged(q, perSourceLimit = 8, onPartial = null, onlySources = null) {
+    const enabled = (Array.isArray(onlySources) && onlySources.length ? onlySources : SOURCE_ORDER).filter(id => state.sources[id]?.enabled);
     const collected = [];
     await Promise.all(enabled.map(async src => {
       try {
@@ -1207,7 +1240,10 @@
       const data = await fetchJSON(`${FEED_CATALOG_URL}?v=${v}`, 4500);
       const now = Math.floor(Date.now() / 1000);
       const raw = Array.isArray(data?.tracks) ? data.tracks : [];
-      const valid = raw.filter(t => t && t.title && t.audioUrl && (!t.expireAt || Number(t.expireAt) > now + 30) && (!t.duration || Number(t.duration) >= 75));
+      const valid = raw.filter(t => t && t.title && (!t.duration || Number(t.duration) >= 75)).map(t => {
+        const expired = t.expireAt && Number(t.expireAt) <= now + 30;
+        return expired ? Object.assign({}, t, { audioUrl: '', expireAt: 0 }) : t;
+      });
       if (valid.length >= 4) {
         feedCatalogCache = { at: Date.now(), tracks: valid };
         return valid;
@@ -1218,26 +1254,32 @@
 
   function getTodaySeed() {
     const d = new Date();
-    const months = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
-    $('cal-month').textContent = months[d.getMonth()];
-    $('cal-day').textContent = String(d.getDate());
-    $('today-date-label').textContent = `${d.getMonth() + 1} 月 ${d.getDate()} 日 · 每日推荐`;
     return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
   }
 
   function applyFeedSnapshotToDaily(snapTracks) {
     if (!Array.isArray(snapTracks) || snapTracks.length < 4) return false;
-    const seed = getTodaySeed() + state.dailyOffset * 7;
-    const pool = snapTracks.slice();
+    const modeBias = state.feedMode === 'classic' ? 11 : (state.feedMode === 'fresh' ? 29 : 0);
+    const seed = getTodaySeed() + state.dailyOffset * 7 + modeBias;
+    let pool = snapTracks.slice();
+    if (state.feedMode === 'classic') {
+      const classics = pool.filter(t => t.source === 'qq' || t.source === 'joox');
+      if (classics.length >= 6) pool = classics;
+    } else if (state.feedMode === 'fresh') {
+      const freshFirst = pool.filter(t => t.source === 'qishui');
+      const rest = pool.filter(t => t.source !== 'qishui');
+      pool = [...freshFirst, ...rest];
+    }
     let s = seed;
-    for (let i = pool.length - 1; i > 0; i--) {
+    const startShuffle = state.feedMode === 'fresh' ? Math.min(4, pool.length - 1) : 0;
+    for (let i = pool.length - 1; i > startShuffle; i--) {
       s = (s * 1664525 + 1013904223) % 4294967296;
-      const j = s % (i + 1);
+      const j = startShuffle + (s % (i - startShuffle + 1));
       [pool[i], pool[j]] = [pool[j], pool[i]];
     }
-    state.dailyTracks = pool.slice(0, 8).map(item => {
+    state.dailyTracks = pool.map(item => {
       const id = `daily:${foldText(item.title)}:${foldText(item.artist)}`;
-      const src = item.source || 'qishui';
+      const src = item.source || 'qq';
       const cand = {
         source: src,
         sourceId: String(item.sourceId || item.id || id),
@@ -1247,7 +1289,7 @@
         coverUrl: toHttps(item.coverUrl || ''),
         duration: Number(item.duration || 0),
         audioUrl: toPageProto(item.audioUrl || ''),
-        qualityTag: item.qualityTag || '无损直链',
+        qualityTag: item.qualityTag || '320k',
         preview: false,
         meta: Object.assign({}, item.meta || {}, { feedExpireAt: Number(item.expireAt || 0) })
       };
@@ -1256,7 +1298,7 @@
         title: item.title,
         artist: item.artist,
         subtitle: item.tag || item.album || '每日精选',
-        tag: item.tag || '秒切直链',
+        tag: item.tag || '完整版',
         isDaily: true,
         isRemote: true,
         source: src,
@@ -1269,13 +1311,24 @@
         feedExpireAt: Number(item.expireAt || 0),
         candidates: [cand],
         activeCandidateIndex: 0,
-        note: `今日预解析直链 · ${item.tag || '完整版'} · 0ms 秒播`
+        note: `声匣随听 · ${item.tag || '完整版'} · 0ms 秒切`
       };
       registerRemote(track);
       return track;
     });
-    if ($('daily-subtitle')) $('daily-subtitle').textContent = '已就绪预解析完整版直链 · 点按 0ms 秒切';
-    renderDailyGrid();
+    if (state.feedIndex >= state.dailyTracks.length) state.feedIndex = 0;
+    if (!state.queue.length || state.queue.every(id => id.startsWith('daily:'))) {
+      state.queue = state.dailyTracks.map(t => t.id);
+    }
+    renderFeedCard();
+    // Pre-buffer the next feed card in standbyAudio for 18ms instant first vertical swipe!
+    if (state.dailyTracks[1]?.audioUrl && !state.isPlaying) {
+      const sb = ensureStandbyAudio();
+      if (sb.src !== state.dailyTracks[1].audioUrl) {
+        sb.src = state.dailyTracks[1].audioUrl;
+        try { sb.load(); } catch (_) {}
+      }
+    }
     return true;
   }
 
@@ -1285,14 +1338,13 @@
     }
     const seed = getTodaySeed() + state.dailyOffset * 7;
     const pool = DAILY_POOL.slice();
-    // Deterministic Fisher-Yates shuffle by seed
     let s = seed;
     for (let i = pool.length - 1; i > 0; i--) {
       s = (s * 1664525 + 1013904223) % 4294967296;
       const j = s % (i + 1);
       [pool[i], pool[j]] = [pool[j], pool[i]];
     }
-    state.dailyTracks = pool.slice(0, 8).map(item => {
+    state.dailyTracks = pool.map(item => {
       const id = `daily:${foldText(item.title)}:${foldText(item.artist)}`;
       const cached = state.remote[id];
       return Object.assign({
@@ -1309,31 +1361,28 @@
         duration: cached?.duration || 0,
         candidates: cached?.candidates || [],
         activeCandidateIndex: 0,
-        note: `今日推荐 · ${item.tag} · 点击即自动匹配完整版音源`
+        note: `随听推荐 · ${item.tag}`
       }, cached || {});
     });
-    renderDailyGrid();
+    state.feedIndex = 0;
+    renderFeedCard();
     hydrateDailyCovers();
   }
 
   async function hydrateDailyCovers() {
-    // 1. Try pre-resolved static feed_catalog.json first for 0ms instant switching!
     const snap = await loadFeedCatalog(false);
     if (snap.length >= 4) {
       applyFeedSnapshotToDaily(snap);
       return;
     }
-
-    // 2. Fallback: Hydrate crisp album covers for Daily cards via iTunes
-    state.dailyTracks.forEach(async track => {
+    state.dailyTracks.slice(0, 6).forEach(async track => {
       if (track.coverUrl) return;
       try {
         const res = await searchApple(`${track.title} ${track.artist}`, 1);
         if (res[0]?.coverUrl) {
           track.coverUrl = res[0].coverUrl;
           registerRemote(track);
-          const img = document.querySelector(`[data-play-daily="${CSS.escape(track.id)}"] img`);
-          if (img) img.src = track.coverUrl;
+          renderFeedCard();
         }
       } catch (_) {}
     });
@@ -1629,12 +1678,14 @@
     if (!on) {
       $('dock-play')?.classList.remove('is-loading');
       $('main-play')?.classList.remove('is-loading');
+      $('feed-play-btn')?.classList.remove('is-loading');
       return;
     }
     loadingUiTimer = setTimeout(() => {
       if (state.isPlaying) {
         $('dock-play')?.classList.add('is-loading');
         $('main-play')?.classList.add('is-loading');
+        $('feed-play-btn')?.classList.add('is-loading');
       }
     }, 160);
   }
@@ -1676,22 +1727,30 @@
     const expandCandidates = async () => {
       if (track._expanded) return false;
       track._expanded = true;
-      const merged = await searchAllMerged(searchQuery, 4);
+      const existingSrcs = new Set((track.candidates || []).map(c => c.source));
+      const missingSrcs = SOURCE_ORDER.filter(s => state.sources[s]?.enabled && s !== 'apple' && !existingSrcs.has(s));
+      const merged = await searchAllMerged(searchQuery, 4, null, missingSrcs.length ? missingSrcs : null);
       if (checkToken && checkToken() === false) return false;
       const tKey = foldText(track.title);
-      const best = merged.find(m => m._tKey === tKey) || merged[0];
-      if (best && best.candidates.length) {
+      const aKey = primaryArtistKey(track.artist);
+      // Merge candidates from ALL same-title groups (preferring artist match first, then any same-title group!)
+      const titleMatches = merged.filter(m => m._tKey === tKey);
+      const exactArtistMatches = aKey ? titleMatches.filter(m => !m._aKey || m._aKey.includes(aKey) || aKey.includes(m._aKey) || (aKey.length >= 2 && m._aKey.length >= 2 && aKey[0] === m._aKey[0])) : titleMatches;
+      const pickedGroups = exactArtistMatches.length ? exactArtistMatches : (titleMatches.length ? titleMatches : merged.slice(0, 1));
+      const newCands = pickedGroups.flatMap(g => g.candidates || []);
+      if (newCands.length) {
         const existing = Array.isArray(track.candidates) ? track.candidates : [];
-        const sortedNew = best.candidates.slice().sort((a, b) => SOURCE_ORDER.indexOf(a.source) - SOURCE_ORDER.indexOf(b.source));
+        const sortedNew = newCands.slice().sort((a, b) => SOURCE_ORDER.indexOf(a.source) - SOURCE_ORDER.indexOf(b.source));
         sortedNew.forEach(c => {
           if (!existing.some(x => x.source === c.source && x.sourceId === c.sourceId)) existing.push(c);
         });
         existing.sort((a, b) => SOURCE_ORDER.indexOf(a.source) - SOURCE_ORDER.indexOf(b.source));
         track.candidates = existing;
         track.activeCandidateIndex = 0;
-        if (!track.coverUrl && best.coverUrl) track.coverUrl = best.coverUrl;
-        if (!track.duration && best.duration) track.duration = best.duration;
-        if (!track._expectedDuration && best.duration >= 75) track._expectedDuration = best.duration;
+        const lead = pickedGroups[0];
+        if (!track.coverUrl && lead?.coverUrl) track.coverUrl = lead.coverUrl;
+        if (!track.duration && lead?.duration) track.duration = lead.duration;
+        if (!track._expectedDuration && lead?.duration >= 75) track._expectedDuration = lead.duration;
         registerRemote(track);
         return true;
       }
@@ -1755,14 +1814,23 @@
           }
           if (!previewFallback) previewFallback = firstRes;
         }
-        // If #1 missed or returned preview -> RACE all remaining full-track candidates IN PARALLEL!
+        // If #1 missed or returned preview -> proactively expand missing sources (e.g. JOOX with "title artist") IN PARALLEL with remaining full-track candidates!
+        const missingFullPromise = (!track._expanded && !track.candidates.some(c => c.source === 'joox') && state.sources.joox?.enabled)
+          ? expandCandidates().then(added => {
+              if (!added) return null;
+              const jIdx = track.candidates.findIndex(c => c.source === 'joox' && !c._bad && !c._isShortPreview);
+              return jIdx >= 0 ? resolveOne(jIdx) : null;
+            }).catch(() => null)
+          : null;
         const rest = indices.slice(1).filter(i => track.candidates[i]?.source !== 'apple');
-        if (rest.length) {
+        const raceTasks = rest.map(idx => resolveOne(idx));
+        if (missingFullPromise) raceTasks.push(missingFullPromise);
+        if (raceTasks.length) {
           const winner = await new Promise(resolve => {
-            let remaining = rest.length;
+            let remaining = raceTasks.length;
             let settled = false;
-            rest.forEach(idx => {
-              resolveOne(idx).then(res => {
+            raceTasks.forEach(p => {
+              p.then(res => {
                 if (settled) return;
                 if (res) {
                   if (!res.isPrev) {
@@ -2696,28 +2764,86 @@
       </div>`;
   }
 
-  function renderDailyGrid() {
-    $('daily-grid').innerHTML = state.dailyTracks.map(t => `
-      <button type="button" class="daily-card lg-card" data-play-daily="${escapeHtml(t.id)}">
-        <div class="daily-card__art">
-          ${coverImgHtml(t)}
-          <span class="daily-card__tag">${escapeHtml(t.tag || '今日推荐')}</span>
-          <span class="daily-card__play">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" style="margin-left:2px"><path d="M8 5.14v14l11-7-11-7Z"/></svg>
-          </span>
-        </div>
-        <div class="daily-card__title">${escapeHtml(t.title)}</div>
-        <div class="daily-card__artist">${escapeHtml(t.artist)}</div>
-      </button>
-    `).join('');
+  function getActiveFeedTrack() {
+    const cur = getTrackById(state.currentTrackId);
+    if (cur) return cur;
+    return state.dailyTracks[state.feedIndex] || state.dailyTracks[0] || null;
   }
 
-  function renderHomeHistory() {
-    const list = state.history.map(h => getTrackById(h.id)).filter(Boolean).slice(0, 5);
-    $('home-history-list').innerHTML = list.length
-      ? list.map(t => trackRowHTML(t)).join('')
-      : '<div class="empty-box">暂无播放记录，点一首每日推荐开始聆听吧。</div>';
+  function getAdjacentFeedTrack(delta) {
+    if (state.queue.length > 1 && state.currentTrackId) {
+      const qIdx = state.queue.indexOf(state.currentTrackId);
+      if (qIdx >= 0) {
+        const nextId = state.queue[(qIdx + delta + state.queue.length) % state.queue.length];
+        const t = getTrackById(nextId);
+        if (t) return t;
+      }
+    }
+    if (!state.dailyTracks.length) return null;
+    const nextIdx = (state.feedIndex + delta + state.dailyTracks.length) % state.dailyTracks.length;
+    return state.dailyTracks[nextIdx] || null;
   }
+
+  function stepFeed(delta, autoplay = true) {
+    if (state.queue.length > 1 && state.currentTrackId) {
+      if (delta > 0) playNext();
+      else playPrev();
+      return;
+    }
+    if (!state.dailyTracks.length) return;
+    state.feedIndex = (state.feedIndex + delta + state.dailyTracks.length) % state.dailyTracks.length;
+    const nextTrack = state.dailyTracks[state.feedIndex];
+    if (!nextTrack) return;
+    if (!state.queue.length || state.queue.every(id => id.startsWith('daily:'))) {
+      state.queue = state.dailyTracks.map(t => t.id);
+    }
+    if (autoplay) {
+      playTrack(nextTrack.id, { refreshQueue: true });
+    } else {
+      renderFeedCard();
+    }
+  }
+
+  function renderFeedCard() {
+    const track = getActiveFeedTrack();
+    if (!track) return;
+    const feedIdx = state.dailyTracks.findIndex(t => t.id === track.id);
+    if (feedIdx >= 0) state.feedIndex = feedIdx;
+
+    const srcName = SOURCE_LABELS[track.source] || track.sourceName || '自动音源';
+    const qTag = track.qualityTag || QUALITY_LABELS[state.quality] || '320k';
+    const isCurrentPlaying = state.isPlaying && state.currentTrackId === track.id;
+    const isFav = state.favorites.includes(track.id);
+
+    if ($('feed-cover')) {
+      const key = `${track.id}|${track.coverUrl || ''}`;
+      if ($('feed-cover').dataset.key !== key) {
+        $('feed-cover').dataset.key = key;
+        $('feed-cover').innerHTML = coverImgHtml(track);
+      }
+    }
+    if ($('feed-art-frame')) $('feed-art-frame').classList.toggle('paused', !isCurrentPlaying);
+    if ($('feed-title')) $('feed-title').textContent = track.title || '声匣 · SONORA';
+    if ($('feed-artist')) $('feed-artist').textContent = track.artist || '未知歌手';
+    if ($('feed-source-pill')) $('feed-source-pill').textContent = srcName;
+    if ($('feed-quality-pill')) $('feed-quality-pill').textContent = qTag;
+    if ($('feed-tag-pill')) $('feed-tag-pill').textContent = track.tag || track.subtitle || '每日精选';
+
+    if ($('feed-fav-btn')) {
+      $('feed-fav-btn').classList.toggle('active-heart', isFav);
+      const svg = $('feed-fav-btn').querySelector('svg');
+      if (svg) svg.setAttribute('fill', isFav ? 'currentColor' : 'none');
+    }
+    if (state.view === 'home' && track.coverUrl) {
+      document.documentElement.style.setProperty('--art-bg', `url("${track.coverUrl}")`);
+    }
+    if ($('feed-time-tot') && !state.duration && track.duration) {
+      $('feed-time-tot').textContent = fmtTime(track.duration);
+    }
+  }
+
+  function renderDailyGrid() { renderFeedCard(); }
+  function renderHomeHistory() {}
 
   function renderSearch() {
     const status = $('search-status');
@@ -2745,7 +2871,7 @@
     if ($('badge-local')) $('badge-local').textContent = state.localTracks.length;
 
     document.querySelectorAll('.seg-tab[data-lib-tab]').forEach(b => b.classList.toggle('active', b.dataset.libTab === state.libTab));
-    ['favorites', 'history', 'local'].forEach(k => $(`lib-panel-${k}`)?.classList.toggle('hidden', state.libTab !== k));
+    ['playlists', 'favorites', 'history', 'local'].forEach(k => $(`lib-panel-${k}`)?.classList.toggle('hidden', state.libTab !== k));
 
     const favs = state.favorites.map(getTrackById).filter(Boolean);
     $('lib-panel-favorites').innerHTML = favs.length ? favs.map(t => trackRowHTML(t)).join('') : '<div class="empty-box">暂无喜爱歌曲。</div>';
@@ -2767,7 +2893,7 @@
               <button type="button" class="lg-btn lg-btn--sm" data-view-pl="${escapeHtml(pl.id)}">${state.activePlaylistId === pl.id ? '收起' : '曲目'}</button>
             </div>
           </div>`).join('')
-      : '<div class="empty-box" style="grid-column:1/-1">还没有自建歌单，可新建或点击上方「导入外部歌单」。</div>';
+      : '<div class="empty-box" style="grid-column:1/-1">还没有歌单，可新建或点击上方「＋ 导入歌单」。</div>';
 
     const detailBox = $('playlist-detail-box');
     if (detailBox) {
@@ -3260,6 +3386,10 @@
 
     $('dock-play-icon').innerHTML = playSvg;
     $('main-play-icon').innerHTML = playSvg;
+    if ($('feed-play-icon')) {
+      $('feed-play-icon').innerHTML = playSvg;
+      $('feed-play-icon').style.marginLeft = state.isPlaying ? '0' : '3px';
+    }
     $('dock-play-icon').style.marginLeft = state.isPlaying ? '0' : '2px';
     $('main-play-icon').style.marginLeft = state.isPlaying ? '0' : '3px';
     $('player-art-frame').classList.toggle('paused', !state.isPlaying);
@@ -3270,12 +3400,15 @@
       shuffle: '<path d="M16 3h5v5"/><path d="M4 20 21 3"/><path d="M21 16v5h-5"/><path d="M15 15l6 6"/><path d="M4 4l5 5"/>'
     };
     $('mode-icon').innerHTML = modeIcons[state.playMode] || modeIcons.list;
+    if ($('feed-mode-icon')) $('feed-mode-icon').innerHTML = modeIcons[state.playMode] || modeIcons.list;
     const modeLabels = { list: '列表循环', single: '单曲循环', shuffle: '随机播放' };
     const modeLabel = modeLabels[state.playMode] || '列表循环';
     if ($('mode-button')) $('mode-button').title = modeLabel;
+    if ($('feed-mode-btn')) $('feed-mode-btn').title = modeLabel;
     if ($('drawer-mode-btn')) $('drawer-mode-btn').textContent = modeLabel;
     if ($('pl-detail-mode-btn')) $('pl-detail-mode-btn').textContent = modeLabel;
 
+    renderFeedCard();
     if (!track) return;
 
     const srcName = SOURCE_LABELS[track.source] || track.sourceName || '自动音源';
@@ -3306,9 +3439,15 @@
     const dur = state.duration || 1;
     const pct = Math.min(100, Math.max(0, (state.currentTime / dur) * 100));
     $('dock-progress-bar').style.width = `${pct}%`;
-    if (document.activeElement !== $('player-seek')) $('player-seek').value = Math.round(pct * 10);
-    $('time-current').textContent = fmtTime(state.currentTime);
-    $('time-total').textContent = fmtTime(state.duration);
+    const seekVal = Math.round(pct * 10);
+    if (document.activeElement !== $('player-seek')) $('player-seek').value = seekVal;
+    if ($('feed-seek') && document.activeElement !== $('feed-seek')) $('feed-seek').value = seekVal;
+    const curStr = fmtTime(state.currentTime);
+    const totStr = fmtTime(state.duration);
+    $('time-current').textContent = curStr;
+    $('time-total').textContent = totStr;
+    if ($('feed-time-cur')) $('feed-time-cur').textContent = curStr;
+    if ($('feed-time-tot')) $('feed-time-tot').textContent = totStr;
     const t = getTrackById(state.currentTrackId);
     if (t && state.playerOverlayOpen && state.playerSubView === 'lyrics') renderLyricsBox(t, false);
   }
@@ -3346,19 +3485,18 @@
     persistState();
   }
 
-  function setHomeTab(tab) {
-    if (!['daily', 'recent'].includes(tab)) tab = 'daily';
-    state.homeTab = tab;
-    document.querySelectorAll('.seg-tab[data-home-tab]').forEach(b => b.classList.toggle('active', b.dataset.homeTab === tab));
-    ['daily', 'recent'].forEach(k => $(`home-panel-${k}`)?.classList.toggle('active', k === tab));
-  }
-
-  const VIEW_ORDER = ['home', 'search', 'playlists', 'library'];
+  const VIEW_ORDER = ['home', 'search', 'library'];
 
   function switchView(view, libTab) {
+    if (view === 'playlists') {
+      view = 'library';
+      libTab = 'playlists';
+    }
     if (!VIEW_ORDER.includes(view)) view = 'home';
     state.view = view;
-    if (libTab && ['favorites', 'history', 'local'].includes(libTab)) state.libTab = libTab;
+    if (libTab && ['playlists', 'favorites', 'history', 'local'].includes(libTab)) state.libTab = libTab;
+
+    document.body.classList.toggle('on-home-feed', view === 'home');
 
     const targetIdx = VIEW_ORDER.indexOf(view);
     VIEW_ORDER.forEach((v, idx) => {
@@ -3369,10 +3507,9 @@
     });
 
     const titles = {
-      home: ['每日推荐', '声匣 · SONORA · 零等待秒切'],
+      home: ['随听推荐', '上下滑切歌 · 点按即播'],
       search: ['智能搜索', '同名自动去重 · 完整版优选'],
-      playlists: ['歌单广场', '自建歌单 · 支持网易云/QQ/汽水导入'],
-      library: ['我的音乐', { favorites: '喜爱歌曲', history: '最近播放', local: '本地无损' }[state.libTab] || '喜爱歌曲']
+      library: ['我的音乐', { playlists: '我的歌单与导入', favorites: '喜爱歌曲', history: '最近播放', local: '本地无损' }[state.libTab] || '我的歌单']
     };
     const [h, s] = titles[view] || titles.home;
     $('topbar-heading').innerHTML = `${h}<span class="topbar-sub">${s}</span>`;
@@ -3706,6 +3843,132 @@
         if (sub && sub !== state.playerSubView) setPlayerSubView(sub);
       }
     });
+
+    // 4. Vertical 120fps swipe on Home Immersive Feed (Swipe UP = Next Song, Swipe DOWN = Prev Song)
+    initFeedVerticalSwipe();
+  }
+
+  function initFeedVerticalSwipe() {
+    const stage = $('feed-stage');
+    const card = $('feed-active-card');
+    const ghost = $('feed-ghost-card');
+    if (!stage || !card || !ghost) return;
+
+    let active = false, axis = null, x0 = 0, y0 = 0, t0 = 0, dy = 0, stageH = 560, rafId = 0, ghostDir = 0;
+
+    const resetCards = () => {
+      card.classList.remove('dragging');
+      card.style.transform = '';
+      card.style.opacity = '';
+      ghost.classList.remove('dragging');
+      ghost.style.visibility = '';
+      ghost.style.opacity = '';
+      ghost.style.transform = '';
+      ghostDir = 0;
+    };
+
+    const populateGhost = (dir) => {
+      if (ghostDir === dir) return;
+      ghostDir = dir;
+      const nextT = getAdjacentFeedTrack(dir);
+      if (!nextT) return;
+      if ($('feed-ghost-cover')) $('feed-ghost-cover').innerHTML = coverImgHtml(nextT);
+      if ($('feed-ghost-title')) $('feed-ghost-title').textContent = nextT.title || '';
+      if ($('feed-ghost-artist')) $('feed-ghost-artist').textContent = nextT.artist || '';
+    };
+
+    const paint = () => {
+      rafId = 0;
+      const dir = dy < 0 ? 1 : -1;
+      populateGhost(dir);
+      const prog = Math.min(1, Math.abs(dy) / Math.max(1, stageH));
+      const scale = 1 - prog * 0.045;
+      card.classList.add('dragging');
+      card.style.transform = `translate3d(0, ${dy}px, 0) scale(${scale.toFixed(4)})`;
+      card.style.opacity = String(Math.max(0.25, 1 - prog * 0.72));
+
+      const ghostStart = dir > 0 ? stageH * 0.88 : -stageH * 0.88;
+      ghost.classList.add('dragging');
+      ghost.style.visibility = 'visible';
+      ghost.style.transform = `translate3d(0, ${ghostStart + dy}px, 0) scale(${(0.94 + prog * 0.06).toFixed(4)})`;
+      ghost.style.opacity = String(Math.min(1, 0.15 + prog * 0.85));
+    };
+
+    const start = (cx, cy, target) => {
+      if (target && target.closest('input, button.feed-badge, .feed-controls-row, .feed-rail')) return false;
+      active = true;
+      axis = null;
+      dy = 0;
+      stageH = stage.clientHeight || window.innerHeight * 0.68 || 520;
+      x0 = cx;
+      y0 = cy;
+      t0 = Date.now();
+      return true;
+    };
+
+    const move = (cx, cy) => {
+      if (!active) return;
+      const mx = cx - x0;
+      const my = cy - y0;
+      if (!axis) {
+        if (Math.abs(mx) < 10 && Math.abs(my) < 10) return;
+        if (Math.abs(my) > Math.abs(mx) * 1.1) axis = 'y';
+        else { axis = 'x'; active = false; return; }
+      }
+      if (axis === 'y') {
+        dy = my;
+        if (!rafId) rafId = requestAnimationFrame(paint);
+      }
+    };
+
+    const end = () => {
+      if (!active) return;
+      active = false;
+      if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+      if (axis !== 'y') return;
+
+      dockSuppressClickUntil = Date.now() + 220;
+      const dt = Math.max(1, Date.now() - t0);
+      const velocity = Math.abs(dy) / dt;
+      const commit = Math.abs(dy) > stageH * 0.15 || (Math.abs(dy) > 26 && velocity > 0.28);
+
+      if (!commit) {
+        resetCards();
+        return;
+      }
+
+      const dir = dy < 0 ? 1 : -1;
+      const exitY = dir > 0 ? -stageH * 0.92 : stageH * 0.92;
+      card.classList.remove('dragging');
+      ghost.classList.remove('dragging');
+      card.style.transform = `translate3d(0, ${exitY}px, 0) scale(0.93)`;
+      card.style.opacity = '0';
+      ghost.style.transform = 'translate3d(0, 0, 0) scale(1)';
+      ghost.style.opacity = '1';
+
+      setTimeout(() => {
+        resetCards();
+        stepFeed(dir, true);
+      }, 210);
+    };
+
+    stage.addEventListener('touchstart', e => {
+      if (e.touches.length === 1) start(e.touches[0].clientX, e.touches[0].clientY, e.target);
+    }, { passive: true });
+    stage.addEventListener('touchmove', e => {
+      if (e.touches.length === 1) move(e.touches[0].clientX, e.touches[0].clientY);
+    }, { passive: true });
+    stage.addEventListener('touchend', end, { passive: true });
+    stage.addEventListener('touchcancel', end, { passive: true });
+
+    let wheelLock = 0;
+    stage.addEventListener('wheel', e => {
+      if (state.view !== 'home' || state.playerOverlayOpen) return;
+      if (Math.abs(e.deltaY) < 24 || Date.now() < wheelLock) return;
+      e.preventDefault();
+      wheelLock = Date.now() + 420;
+      stepFeed(e.deltaY > 0 ? 1 : -1, true);
+    }, { passive: false });
   }
 
   function initPlatformRuntime() {
@@ -3978,7 +4241,6 @@
       if (Date.now() < dockSuppressClickUntil) return;
       switchView(b.dataset.dockNav);
     }));
-    document.querySelectorAll('.seg-tab[data-home-tab]').forEach(b => b.addEventListener('click', () => setHomeTab(b.dataset.homeTab)));
     document.querySelectorAll('.seg-tab[data-lib-tab]').forEach(b => b.addEventListener('click', () => switchView('library', b.dataset.libTab)));
 
     document.querySelectorAll('.swatch').forEach(b => b.addEventListener('click', () => applyTheme(b.dataset.setTheme)));
@@ -3989,20 +4251,84 @@
     $('appearance-toggle-btn')?.addEventListener('click', toggleAppearance);
     $('modal-appearance-btn')?.addEventListener('click', toggleAppearance);
 
-    // Daily Recommendations controls
-    $('play-all-daily').addEventListener('click', () => {
-      if (!state.dailyTracks.length) return;
-      state.queue = state.dailyTracks.map(t => t.id);
-      playTrack(state.dailyTracks[0].id, { openPlayer: true });
-    });
+    // Immersive Home Feed controls
+    document.querySelectorAll('.feed-pill[data-feed-mode]').forEach(b => b.addEventListener('click', () => {
+      state.feedMode = b.dataset.feedMode || 'default';
+      document.querySelectorAll('.feed-pill[data-feed-mode]').forEach(x => x.classList.toggle('active', x.dataset.feedMode === state.feedMode));
+      state.feedIndex = 0;
+      buildDailyList();
+      const first = state.dailyTracks[0];
+      if (first) {
+        state.queue = state.dailyTracks.map(t => t.id);
+        playTrack(first.id, { refreshQueue: true });
+      }
+    }));
     const refreshDaily = () => {
       state.dailyOffset++;
+      state.feedIndex = 0;
       buildDailyList();
-      showToast('已为你刷新今日推荐歌单');
+      const first = state.dailyTracks[0];
+      if (first && state.isPlaying) {
+        state.queue = state.dailyTracks.map(t => t.id);
+        playTrack(first.id, { refreshQueue: true });
+      }
+      showToast('已为你换一批随听推荐');
     };
     $('refresh-daily-btn')?.addEventListener('click', refreshDaily);
-    $('refresh-daily-btn-2')?.addEventListener('click', refreshDaily);
     $('drawer-mode-btn')?.addEventListener('click', cyclePlayMode);
+
+    $('feed-cover-btn')?.addEventListener('click', () => {
+      if (Date.now() < dockSuppressClickUntil) return;
+      const t = getActiveFeedTrack();
+      if (!t) return;
+      if (state.currentTrackId === t.id) togglePlayPause();
+      else {
+        if (!state.queue.length || state.queue.every(id => id.startsWith('daily:'))) state.queue = state.dailyTracks.map(x => x.id);
+        playTrack(t.id, { refreshQueue: true });
+      }
+    });
+    $('feed-play-btn')?.addEventListener('click', () => {
+      const t = getActiveFeedTrack();
+      if (!t) { togglePlayPause(); return; }
+      if (state.currentTrackId === t.id) togglePlayPause();
+      else {
+        if (!state.queue.length || state.queue.every(id => id.startsWith('daily:'))) state.queue = state.dailyTracks.map(x => x.id);
+        playTrack(t.id, { refreshQueue: true });
+      }
+    });
+    $('feed-prev-btn')?.addEventListener('click', () => stepFeed(-1, true));
+    $('feed-next-btn')?.addEventListener('click', () => stepFeed(1, true));
+    $('feed-mode-btn')?.addEventListener('click', cyclePlayMode);
+    $('feed-expand-btn')?.addEventListener('click', () => {
+      const t = getActiveFeedTrack();
+      if (!state.currentTrackId && t) playTrack(t.id, { openPlayer: true });
+      else openPlayerOverlay('cover');
+    });
+    $('feed-fav-btn')?.addEventListener('click', () => {
+      const t = getActiveFeedTrack();
+      if (t) toggleFavorite(t.id);
+    });
+    $('feed-add-pl-btn')?.addEventListener('click', () => {
+      const t = getActiveFeedTrack();
+      if (t) openPlaylistModal(t.id);
+    });
+    $('feed-lyrics-btn')?.addEventListener('click', () => {
+      const t = getActiveFeedTrack();
+      if (!state.currentTrackId && t) playTrack(t.id, { openPlayer: true });
+      openPlayerOverlay('lyrics');
+    });
+    $('feed-switch-src-btn')?.addEventListener('click', () => {
+      const t = getActiveFeedTrack();
+      if (!state.currentTrackId && t) { state.currentTrackId = t.id; }
+      switchToNextSource();
+    });
+    $('feed-source-pill')?.addEventListener('click', () => {
+      const t = getActiveFeedTrack();
+      if (!state.currentTrackId && t) { state.currentTrackId = t.id; }
+      switchToNextSource();
+    });
+    $('feed-quality-pill')?.addEventListener('click', openQualityPicker);
+    $('feed-seek')?.addEventListener('input', e => seekTo((Number(e.target.value) / 1000) * (state.duration || 0)));
 
     if (typeof window.__updateViewportMetrics === 'function') {
       window.addEventListener('resize', window.__updateViewportMetrics, { passive: true });
@@ -4013,13 +4339,6 @@
     }
 
     // Search
-    $('home-search-form').addEventListener('submit', e => {
-      e.preventDefault();
-      state.searchQuery = $('home-query').value.trim();
-      $('search-input').value = state.searchQuery;
-      switchView('search');
-      runSearch();
-    });
     $('search-form').addEventListener('submit', e => {
       e.preventDefault();
       state.searchQuery = $('search-input').value.trim();
@@ -4272,7 +4591,7 @@
     $('close-picker-modal')?.addEventListener('click', closeGlassPicker);
     $('picker-modal')?.addEventListener('click', e => { if (e.target.id === 'picker-modal') closeGlassPicker(); });
     $('dock-open').addEventListener('click', () => openPlayerOverlay('cover'));
-    $('open-player-top').addEventListener('click', () => openPlayerOverlay('cover'));
+    $('open-player-top')?.addEventListener('click', () => openPlayerOverlay('cover'));
     $('close-player').addEventListener('click', closePlayerOverlay);
     $('dock-play').addEventListener('click', togglePlayPause);
     $('main-play').addEventListener('click', togglePlayPause);
@@ -4414,8 +4733,8 @@
       else if (e.key === 'ArrowLeft' && e.shiftKey) { e.preventDefault(); playPrev(); }
       else if (e.key === 'ArrowRight') { e.preventDefault(); seekTo(state.currentTime + 5); }
       else if (e.key === 'ArrowLeft') { e.preventDefault(); seekTo(state.currentTime - 5); }
-      else if (e.key === 'ArrowUp') { e.preventDefault(); setVolume(state.volume + 0.05); }
-      else if (e.key === 'ArrowDown') { e.preventDefault(); setVolume(state.volume - 0.05); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); if (state.view === 'home' && !state.playerOverlayOpen) stepFeed(-1, true); else setVolume(state.volume + 0.05); }
+      else if (e.key === 'ArrowDown') { e.preventDefault(); if (state.view === 'home' && !state.playerOverlayOpen) stepFeed(1, true); else setVolume(state.volume - 0.05); }
       else if (e.key.toLowerCase() === 'm') toggleMute();
       else if (e.key.toLowerCase() === 'q') toggleQueueDrawer();
       else if (e.key.toLowerCase() === 'l' && state.currentTrackId) openPlayerOverlay('lyrics');
