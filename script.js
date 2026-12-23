@@ -2,8 +2,8 @@
   'use strict';
 
   const STORE_KEY = 'noir-luxe-ios27-v5';
-  const CLIENT_VERSION = '2026.12.23.6';
-  const CLIENT_BUILD = 2026122306;
+  const CLIENT_VERSION = '2026.12.23.7';
+  const CLIENT_BUILD = 2026122307;
   const PROMPTED_UPDATE_KEY = 'noir-last-prompted-update';
   const VERSION_CHECK_URL = 'https://dodoxo.github.io/NOIR-LUXE/version.json';
   const DEFAULT_APK_URL = 'https://gh-proxy.com/https://github.com/DoDoXo/NOIR-LUXE/releases/download/latest/NOIR-LUXE-android.apk';
@@ -22,7 +22,7 @@
   // =========================================================================
   // 1. SIX INTEGRATED SOURCES (Including GitHub guowenye/qishui-api)
   // =========================================================================
-  const DEFAULT_WORKER_URL = 'https://noir-luxe-api.lidodoxoxo.workers.dev';
+  const DEFAULT_WORKER_URL = 'https://api.noirluxe.dpdns.org';
   const DEFAULT_SOURCES = {
     qishui: {
       id: 'qishui',
@@ -194,7 +194,8 @@
       if (raw.playMode) state.playMode = raw.playMode;
       if (typeof raw.volume === 'number') state.volume = Math.max(0, Math.min(1, raw.volume));
       if (typeof raw.workerUrl === 'string' && raw.workerUrl.trim()) {
-        state.workerUrl = raw.workerUrl.trim().replace(/\/+$/, '');
+        const w = raw.workerUrl.trim().replace(/\/+$/, '');
+        state.workerUrl = /noir-luxe-api\.lidodoxoxo\.workers\.dev/i.test(w) ? DEFAULT_WORKER_URL : w;
       }
       if (typeof raw.qishuiCookie === 'string') state.qishuiCookie = raw.qishuiCookie.trim();
       if (Array.isArray(raw.favorites)) state.favorites = raw.favorites.filter(id => !REMOVED_ORIGINAL_IDS.has(id));
@@ -214,7 +215,7 @@
         Object.keys(DEFAULT_SOURCES).forEach(k => {
           if (raw.sources[k]) state.sources[k] = Object.assign({}, DEFAULT_SOURCES[k], raw.sources[k]);
         });
-        if (state.sources.qishui?.endpoint === 'http://127.0.0.1:3300') {
+        if (state.sources.qishui?.endpoint === 'http://127.0.0.1:3300' || /noir-luxe-api\.lidodoxoxo\.workers\.dev/i.test(state.sources.qishui?.endpoint || '')) {
           state.sources.qishui.endpoint = DEFAULT_WORKER_URL;
         }
       }

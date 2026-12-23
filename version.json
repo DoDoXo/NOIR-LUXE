@@ -1,12 +1,12 @@
 {
-  "version": "2026.12.23.6",
-  "build": 2026122306,
+  "version": "2026.12.23.7",
+  "build": 2026122307,
   "nativeBuild": 4,
   "apkUrl": "https://gh-proxy.com/https://github.com/DoDoXo/NOIR-LUXE/releases/download/latest/NOIR-LUXE-android.apk",
   "apkFallbackUrls": [
     "https://wget.la/https://github.com/DoDoXo/NOIR-LUXE/releases/download/latest/NOIR-LUXE-android.apk",
     "https://github.com/DoDoXo/NOIR-LUXE/releases/download/latest/NOIR-LUXE-android.apk"
   ],
-  "notes": "精简 APK 体积至约 5MB 并默认优先国内高速下载节点；下载速度明显提升",
-  "apkRequired": true
+  "notes": "已启用专属自定义域名 https://api.noirluxe.dpdns.org 加速汽水与跨源解析，iOS 端可免代理直连",
+  "apkRequired": false
 }
