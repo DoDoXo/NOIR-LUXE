@@ -1,6 +1,6 @@
 {
-  "version": "2026.12.23.16",
-  "build": 2026122316,
+  "version": "2026.12.24.17",
+  "build": 2026122417,
   "nativeBuild": 6,
   "apkUrl": "https://api.noirluxe.dpdns.org/apk/latest.apk",
   "apkFallbackUrls": [
@@ -8,6 +8,6 @@
     "https://wget.la/https://github.com/DoDoXo/NOIR-LUXE/releases/download/latest/NOIR-LUXE-android.apk",
     "https://github.com/DoDoXo/NOIR-LUXE/releases/download/latest/NOIR-LUXE-android.apk"
   ],
-  "notes": "「随听」升级汽水音乐同款：默认=汽水实时推荐流（滑到底自动拉新、去重不重复）+ 动态画面 MV 视频卡片，熟悉/新鲜三 tab；卡片右侧 喜欢/不想听/⋯更多，底部操作面板含 全屏歌词/加歌单/列表循环/倍速/下载/分享/音质；全屏播放页重做为居中方形封面 + 大字逐字高亮歌词 + 精简底部控制；歌单改为全屏展开详情页，歌单名点击即可修改；补全手机横屏/小屏与桌面适配。",
+  "notes": "无缝切歌加速：音源解析单飞去重不再重复请求；随听流后台预热后面 3 首并在 standby 槽位预缓冲，切歌/上下滑直接换槽 0 等待；解析新歌期间旧歌继续播放，新歌就绪后 150ms 微淡出衔接（不再掐断再等加载）；滑动手势提交延迟 200ms→110ms；提前 6 首预取下一批推荐；修复预缓冲曲目归零进度触发 seek 重载的卡顿；自检暂停/恢复、失效音源自动换源等链路。",
   "apkRequired": false
 }
