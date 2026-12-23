@@ -14,6 +14,7 @@ const items = [
   'ui.js',
   'manifest.webmanifest',
   'version.json',
+  'feed_catalog.json',
   'sw.js'
 ];
 

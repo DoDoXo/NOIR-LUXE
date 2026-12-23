@@ -7,11 +7,14 @@
   <meta name="theme-color" content="#07080f" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="NOIR LUXE" />
-  <link rel="manifest" href="manifest.webmanifest" />
-  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
-  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
-  <title>NOIR LUXE · Apple Liquid Glass 音乐空间</title>
+  <meta name="apple-mobile-web-app-title" content="声匣" />
+  <link rel="preconnect" href="https://api.noirluxe.dpdns.org" crossorigin />
+  <link rel="preconnect" href="https://api.vkeys.cn" crossorigin />
+  <link rel="preconnect" href="https://oiapi.net" crossorigin />
+  <link rel="manifest" href="manifest.webmanifest?v=2" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=2" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=2" />
+  <title>声匣 · SONORA — 高定液态玻璃音乐空间</title>
   <script>
     (function () {
       var d = document.documentElement;
@@ -91,7 +94,7 @@
       }, { passive: true });
     })();
   </script>
-  <link rel="stylesheet" href="style.css?v=20261223h" />
+  <link rel="stylesheet" href="style.css?v=20261223i" />
 </head>
 <body>
   <!-- Lightweight Static Spatial Fluid Backdrop (60fps GPU friendly) -->
@@ -104,10 +107,10 @@
     <aside class="sidebar lg-surface" aria-label="主导航">
       <div>
         <button id="brand-home-btn" class="brand" aria-label="返回首页">
-          <div class="brand__icon">♫</div>
+          <div class="brand__icon"><img src="icons/icon-192.png?v=2" alt="声匣" /></div>
           <div>
-            <div class="brand__title">NOIR LUXE</div>
-            <div class="brand__sub">Liquid Glass</div>
+            <div class="brand__title">声匣</div>
+            <div class="brand__sub">SONORA</div>
           </div>
         </button>
 
@@ -189,8 +192,8 @@
       <header class="topbar lg-surface">
         <div class="topbar-left">
           <button id="mobile-brand-btn" class="mobile-brand" aria-label="首页">
-            <div class="brand__icon">♫</div>
-            <span style="font-weight:800;font-size:15px;letter-spacing:-0.02em">NOIR LUXE</span>
+            <div class="brand__icon"><img src="icons/icon-192.png?v=2" alt="声匣" /></div>
+            <span class="mobile-brand__name">声匣<small>SONORA</small></span>
           </button>
           <div id="topbar-heading" class="topbar-title">
             今日推荐<span class="topbar-sub">自动优选无损音源</span>
@@ -380,7 +383,7 @@
       <button id="dock-open" class="mini-track" aria-label="展开全屏播放器">
         <div id="dock-cover" class="mini-cover"></div>
         <div class="mini-meta">
-          <div id="dock-title" class="mini-title">NOIR LUXE</div>
+          <div id="dock-title" class="mini-title">声匣 · SONORA</div>
           <div id="dock-artist" class="mini-sub">轻点任意歌曲开始聆听</div>
         </div>
       </button>
@@ -470,7 +473,7 @@
       <div class="player-info-col">
         <div id="player-substage" class="player-substage">
           <div id="pv-cover" class="player-subpane active">
-            <h2 id="player-title" class="player-title">NOIR LUXE</h2>
+            <h2 id="player-title" class="player-title">声匣 · SONORA</h2>
             <div id="player-artist" class="player-artist">选择歌曲开始聆听</div>
             <div id="player-note" class="player-note"></div>
           </div>
@@ -594,7 +597,7 @@
         <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-radius:14px;background:rgba(255,255,255,0.06);border:1px solid var(--stroke);font-size:13px;font-weight:650">
           <div style="display:flex;align-items:center;gap:8px">
             <span>版本与在线更新</span>
-            <span id="settings-version-label" class="track-pill">v2026.12.23.8</span>
+            <span id="settings-version-label" class="track-pill">v2026.12.23.9</span>
           </div>
           <button type="button" id="settings-update-btn" class="lg-btn lg-btn--sm" style="position:relative">
             <span id="settings-update-dot" class="inline-dot ok"></span>
@@ -603,7 +606,7 @@
         </div>
 
         <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px">
-          <span style="font-size:13px;font-weight:700">内置 6 大音源（自动自检护航）</span>
+          <span style="font-size:13px;font-weight:700">内置 7 大音源（自动自检护航）</span>
           <button type="button" id="test-all-sources-btn" class="lg-btn lg-btn--primary lg-btn--sm">立即自检</button>
         </div>
         <div id="sources-auto-banner" class="sources-auto-banner">
@@ -690,7 +693,7 @@
       <div style="display:flex;flex-direction:column;gap:10px;font-size:13px">
         <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-radius:14px;background:rgba(255,255,255,0.06);border:1px solid var(--stroke)">
           <span>当前界面版本</span>
-          <b id="update-current-ver" style="font-family:var(--font-mono)">v2026.12.23.8</b>
+          <b id="update-current-ver" style="font-family:var(--font-mono)">v2026.12.23.9</b>
         </div>
         <div id="update-android-apk-row" class="hidden" style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-radius:14px;background:rgba(255,255,255,0.06);border:1px solid var(--stroke)">
           <span>安卓原生内核</span>
@@ -757,6 +760,6 @@
 
   <div id="toast" class="toast lg-surface" role="status" aria-live="polite"></div>
 
-  <script src="script.js?v=20261223h"></script>
+  <script src="script.js?v=20261223i"></script>
 </body>
 </html>

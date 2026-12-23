@@ -1,5 +1,5 @@
-/* NOIR LUXE PWA Service Worker：HTML/CSS/JS 网络优先自动热更，图标/曲库静态资源缓存优先 */
-const CACHE = 'noir-luxe-shell-v11';
+/* 声匣 · SONORA PWA Service Worker：HTML/CSS/JS 网络优先自动热更，图标/曲库静态资源缓存优先 */
+const CACHE = 'sonora-shell-v12';
 const SHELL = [
   './',
   './index.html',
@@ -39,7 +39,7 @@ self.addEventListener('fetch', event => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  if (/\/version\.json$/i.test(url.pathname)) {
+  if (/\/(?:version|feed_catalog)\.json$/i.test(url.pathname)) {
     event.respondWith(fetch(req, { cache: 'no-store' }));
     return;
   }

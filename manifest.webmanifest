@@ -1,7 +1,7 @@
 {
-  "name": "NOIR LUXE",
-  "short_name": "NOIR LUXE",
-  "description": "Apple Liquid Glass 音乐空间 · 多平台无损聚合播放器",
+  "name": "声匣 · SONORA",
+  "short_name": "声匣",
+  "description": "声匣 · SONORA — 高定液态玻璃无损音乐空间 · 多平台聚合秒切",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

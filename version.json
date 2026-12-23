@@ -1,13 +1,13 @@
 {
-  "version": "2026.12.23.8",
-  "build": 2026122308,
-  "nativeBuild": 5,
+  "version": "2026.12.23.9",
+  "build": 2026122309,
+  "nativeBuild": 6,
   "apkUrl": "https://api.noirluxe.dpdns.org/apk/latest.apk",
   "apkFallbackUrls": [
     "https://gh-proxy.com/https://github.com/DoDoXo/NOIR-LUXE/releases/download/latest/NOIR-LUXE-android.apk",
     "https://wget.la/https://github.com/DoDoXo/NOIR-LUXE/releases/download/latest/NOIR-LUXE-android.apk",
     "https://github.com/DoDoXo/NOIR-LUXE/releases/download/latest/NOIR-LUXE-android.apk"
   ],
-  "notes": "音乐播放器正式绑定短主域名 https://noirluxe.dpdns.org；优化安卓应用内自建加速下载、实时网速显示、自动清理旧包与 WebView 彻底清缓存热更",
+  "notes": "全新高定品牌「声匣 · SONORA」与黑金声环图标；根治歌单 30 秒试听（双层检测自动切完整版）；接入每日预解析秒切歌单快照、汽水免 Cookie 开放平台与酷狗 7 大音源",
   "apkRequired": true
 }

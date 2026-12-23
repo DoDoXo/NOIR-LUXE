@@ -313,6 +313,31 @@ html[data-appearance="light"] .lg-chip { background: rgba(255, 255, 255, 0.72); 
   height: 36px;
   border-radius: 12px;
   display: grid;
+  overflow: hidden;
+  border: 1px solid rgba(229, 190, 120, 0.35);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+}
+.brand__icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.mobile-brand__name {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  font-weight: 800;
+  font-size: 15.5px;
+  letter-spacing: 0.02em;
+}
+.mobile-brand__name small {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: #e5be78;
+  opacity: 0.88;
+}
   place-items: center;
   color: #fff;
   font-size: 16px;
@@ -823,6 +848,7 @@ html[data-appearance="light"] .seg-tabs { background: rgba(255, 255, 255, 0.56);
 .src-qq { background: linear-gradient(145deg, #34d399, #059669); }
 .src-kuwo { background: linear-gradient(145deg, #fbbf24, #d97706); }
 .src-joox { background: linear-gradient(145deg, #2dd4bf, #0f766e); }
+.src-kugou { background: linear-gradient(145deg, #38bdf8, #0284c7); }
 .src-apple { background: linear-gradient(145deg, #ff3b6b, #ff6b8b); }
 
 .input-glass {
