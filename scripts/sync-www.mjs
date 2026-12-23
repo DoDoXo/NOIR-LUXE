@@ -11,7 +11,6 @@ const items = [
   'offline.html',
   'style.css',
   'script.js',
-  'ui.js',
   'manifest.webmanifest',
   'version.json',
   'feed_catalog.json',

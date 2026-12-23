@@ -3,8 +3,8 @@
 
   const STORE_KEY = 'noir-luxe-ios27-v5';
   const CACHE_SCHEMA = 11;
-  const CLIENT_VERSION = '2026.12.23.13';
-  const CLIENT_BUILD = 2026122313;
+  const CLIENT_VERSION = '2026.12.23.14';
+  const CLIENT_BUILD = 2026122314;
   const PROMPTED_UPDATE_KEY = 'noir-last-prompted-update';
   const VERSION_CHECK_URL = 'https://noirluxe.dpdns.org/version.json';
   const FEED_CATALOG_URL = './feed_catalog.json';
@@ -46,7 +46,6 @@
       desc: 'apicx 320k MP3 完整版（经云端加速代理，国内免梯直播）',
       endpoint: 'https://apicx.asia/api/joox_music',
       token: 'f84ao9lMF_q7husBWRfgUw',
-      fallbackEndpoint: 'https://music-api.gdstudio.xyz/api.php',
       enabled: true
     },
     qishui: {
@@ -64,7 +63,7 @@
       badge: '云',
       badgeClass: 'src-netease',
       desc: 'vkeys / 官方直连 / 同步歌词（自动过滤 30s VIP 试听）',
-      endpoint: 'https://music-api.gdstudio.xyz/api.php',
+      endpoint: 'https://api.vkeys.cn/v2/music/netease',
       enabled: true
     },
     apple: {
@@ -165,7 +164,6 @@
     apiCache: {},
     sources: JSON.parse(JSON.stringify(DEFAULT_SOURCES)),
     sourceHealth: {},
-    lyricsToken: 0,
     playToken: 0,
     db: null,
     updateInfo: {
@@ -191,6 +189,10 @@
       if (QUALITY_LABELS[raw.quality]) state.quality = raw.quality;
       if (raw.eqPreset) state.eqPreset = raw.eqPreset;
       if (raw.playMode) state.playMode = raw.playMode;
+      if (raw.feedMode === 'default' || raw.feedMode === 'classic' || raw.feedMode === 'fresh') {
+        state.feedMode = raw.feedMode;
+        document.querySelectorAll('.feed-pill[data-feed-mode]').forEach(x => x.classList.toggle('active', x.dataset.feedMode === state.feedMode));
+      }
       if (typeof raw.volume === 'number') state.volume = Math.max(0, Math.min(1, raw.volume));
       if (typeof raw.workerUrl === 'string' && raw.workerUrl.trim()) {
         const w = raw.workerUrl.trim().replace(/\/+$/, '');
@@ -264,6 +266,7 @@
         delete copy._failoverCount;
         delete copy._reexpandedMissing;
         delete copy._upgradingShortPreview;
+        delete copy._lyricsReqId;
         if (copy.lyricsState === 'loading') copy.lyricsState = '';
         if (Array.isArray(copy.candidates)) {
           copy.candidates = copy.candidates.map(c => {
@@ -285,6 +288,7 @@
         quality: state.quality,
         eqPreset: state.eqPreset,
         playMode: state.playMode,
+        feedMode: state.feedMode,
         volume: state.volume,
         workerUrl: state.workerUrl,
         qishuiCookie: state.qishuiCookie,
@@ -379,24 +383,6 @@
   function isUnsupportedAudioUrl(u, qualityTag = '') {
     if (!isIOSClient()) return false;
     return isFlacUrl(u) || /\bflac\b/i.test(String(qualityTag || ''));
-  }
-
-  function getGdBitrateChain(q) {
-    if (isIOSClient()) return ['320', '192', '128'];
-    if (q === 'hires') return ['999', '740', '320', '192', '128'];
-    if (q === 'flac') return ['740', '999', '320', '192', '128'];
-    if (q === '320') return ['320', '192', '128'];
-    return ['128', '192'];
-  }
-
-  function formatGdQualityTag(url, brNum, fallbackBr) {
-    const isFlac = /\.flac(\?|$)/i.test(String(url || '')) || Number(brNum) >= 740 || Number(fallbackBr) >= 740;
-    if (isFlac) {
-      const k = Number(brNum);
-      if (k > 1000) return `Hi-Res FLAC ${k}k`;
-      return k >= 740 ? `无损 FLAC ${k}k` : '无损 FLAC';
-    }
-    return `${brNum || fallbackBr || '320'}k`;
   }
 
   // Normalize Traditional/Simplified & strip brackets so identical songs ALWAYS merge across QQ/JOOX/Qishui/NetEase
@@ -736,33 +722,8 @@
     return '';
   }
 
-  let gdBlockedUntil = 0;
-
   async function searchNetease(q, limit = 10) {
-    const base = state.sources.netease.endpoint;
-    if (Date.now() > gdBlockedUntil) {
-      try {
-        const p = new URLSearchParams({ types: 'search', source: 'netease', name: q, count: String(limit), pages: '1' });
-        const rows = await fetchJSON(`${base}?${p}`, 3800);
-        if (Array.isArray(rows) && rows.length) {
-          return rows.slice(0, limit).map(x => ({
-            source: 'netease',
-            sourceId: String(x.id),
-            title: x.name || '未知曲目',
-            artist: Array.isArray(x.artist) ? x.artist.join(' / ') : (x.artist || '未知歌手'),
-            album: x.album || '',
-            coverUrl: '',
-            duration: 0,
-            audioUrl: '',
-            meta: { urlId: x.url_id || x.id, picId: x.pic_id || '', lyricId: x.lyric_id || x.id }
-          }));
-        }
-      } catch (_) {
-        gdBlockedUntil = Date.now() + 90000;
-      }
-    }
-
-    // Fallback 1: vkeys NetEase API (CORS-enabled & fast in Mainland China)
+    // Primary: vkeys NetEase API (CORS-enabled & fast in Mainland China)
     try {
       const payload = await fetchJSON(`https://api.vkeys.cn/v2/music/netease?${new URLSearchParams({ word: q, num: String(limit) })}`, 5500);
       const rows = Array.isArray(payload?.data) ? payload.data : [];
@@ -829,33 +790,11 @@
   }
 
   async function resolveNetease(cand) {
-    const base = state.sources.netease.endpoint;
     const id = String(cand.meta?.urlId || cand.sourceId);
     const isIOS = isIOSClient();
-    const chain = getGdBitrateChain(isIOS ? '320' : state.quality);
     let previewBackup = null;
 
-    if (Date.now() > gdBlockedUntil) {
-      for (let i = 0; i < chain.length; i++) {
-        const br = chain[i];
-        try {
-          const d = await fetchJSON(`${base}?${new URLSearchParams({ types: 'url', source: 'netease', id, br })}`, 3800);
-          if (d && d.url) {
-            if (isIOS && isFlacUrl(d.url)) continue;
-            cand.audioUrl = toHttps(d.url);
-            cand.preview = false;
-            cand.qualityTag = formatGdQualityTag(d.url, d.br, br);
-            break;
-          }
-          if (d && !d.url && Number(d.size || 0) === 0 && Number(d.br || 0) === 0) break;
-        } catch (_) {
-          gdBlockedUntil = Date.now() + 90000;
-          break;
-        }
-      }
-    }
-
-    // Fallback 1: vkeys NetEase URL resolver
+    // Primary: vkeys NetEase URL resolver
     if (!cand.audioUrl) {
       const vkQuality = isIOS
         ? ['4', '3']
@@ -932,12 +871,6 @@
       cand.preview = true;
     }
 
-    if (!cand.coverUrl && cand.meta?.picId && Date.now() > gdBlockedUntil) {
-      try {
-        const pic = await fetchJSON(`${base}?${new URLSearchParams({ types: 'pic', source: 'netease', id: String(cand.meta.picId), size: '500' })}`, 3500);
-        if (pic && pic.url) cand.coverUrl = toHttps(pic.url);
-      } catch (_) {}
-    }
     return cand.audioUrl;
   }
 
@@ -1117,21 +1050,7 @@
         }));
       }
     } catch (_) {}
-
-    const fb = cfg.fallbackEndpoint || DEFAULT_SOURCES.joox.fallbackEndpoint;
-    const rows = await fetchJSON(`${fb}?${new URLSearchParams({ types: 'search', source: 'joox', name: q, count: String(limit), pages: '1' })}`, 7500);
-    if (!Array.isArray(rows)) return [];
-    return rows.slice(0, limit).map(x => ({
-      source: 'joox',
-      sourceId: String(x.id),
-      title: x.name || '未知曲目',
-      artist: Array.isArray(x.artist) ? x.artist.join(' / ') : (x.artist || '未知歌手'),
-      album: x.album || '',
-      coverUrl: '',
-      duration: 0,
-      audioUrl: '',
-      meta: { provider: 'gdstudio', urlId: x.url_id || x.id, picId: x.pic_id || '', lyricId: x.lyric_id || x.id }
-    }));
+    return [];
   }
 
   async function resolveJoox(cand) {
@@ -1159,20 +1078,6 @@
         cand.preview = false;
         cand.qualityTag = picked || (/\.flac/i.test(url) ? '无损 FLAC' : '320k MP3');
         if (d['歌词内容']) cand.rawLrc = d['歌词内容'];
-      }
-    } else if (Date.now() > gdBlockedUntil) {
-      const fb = cfg.fallbackEndpoint || DEFAULT_SOURCES.joox.fallbackEndpoint;
-      for (const br of getGdBitrateChain(isIOS ? '320' : state.quality)) {
-        try {
-          const d = await fetchJSON(`${fb}?${new URLSearchParams({ types: 'url', source: 'joox', id: String(cand.meta?.urlId || ''), br })}`, 5000);
-          if (d && d.url) {
-            if (isIOS && /\.flac(\?|$)/i.test(d.url)) continue;
-            cand.audioUrl = wrapJooxProxy(d.url);
-            cand.preview = false;
-            cand.qualityTag = formatGdQualityTag(d.url, d.br, br);
-            break;
-          }
-        } catch (_) {}
       }
     }
     return cand.audioUrl;
@@ -2461,6 +2366,23 @@
   // =========================================================================
   // 9. LYRICS WATERFALL (Qishui -> Netease -> QQ -> Dynamic Search -> JOOX -> Meting -> LRCLIB)
   // =========================================================================
+  async function fetchTextTimed(url, timeout = 4000) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), timeout);
+    try {
+      const r = await fetch(url, { signal: ctrl.signal, cache: 'no-store' });
+      if (!r.ok) return '';
+      const text = await r.text();
+      // Meting mirrors occasionally answer with an HTML error/challenge page — reject it.
+      if (/^\s*<(?:!doctype|html|head|body)/i.test(text)) return '';
+      return text;
+    } catch (_) {
+      return '';
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   async function fetchLyricsForTrack(track, forceRetry = false) {
     if (!track) return;
     if (!forceRetry && track.lyrics && track.lyrics.length) {
@@ -2473,117 +2395,101 @@
       return;
     }
 
-    const token = ++state.lyricsToken;
+    // Per-track request id: a preloaded NEXT track's lyric fetch must never invalidate the CURRENT track's fetch.
+    const reqId = (track._lyricsReqId || 0) + 1;
+    track._lyricsReqId = reqId;
     track.lyricsState = 'loading';
     if (state.currentTrackId === track.id) renderLyricsBox(track, true);
 
+    const deadline = Date.now() + 14000;
+    const timeLeft = () => Date.now() < deadline;
     let rawLrc = '';
     const cands = Array.isArray(track.candidates) ? track.candidates : [];
     const mainArtist = String(track.artist || '').split(/[\/,&、，]|feat\.?/i)[0].trim();
     const lyrQuery = mainArtist && mainArtist !== '未知歌手' && mainArtist !== '自动匹配歌手' ? `${track.title} ${mainArtist}` : track.title;
 
-    // 1. Qishui lyrics (/lyric?track_id=)
-    const qs = cands.find(c => c.source === 'qishui');
-    if (!rawLrc && qs && state.sources.qishui?.enabled) {
-      try {
-        const base = getQishuiBase();
-        const d = await fetchJSON(`${base}/lyric?${new URLSearchParams({ track_id: qs.meta?.trackId || qs.sourceId })}`, 4500);
-        rawLrc = d?.data?.lrc || d?.data?.lyric || d?.lrc || d?.lyric || '';
-      } catch (_) {}
-    }
-    // 2. Cached Netease candidate lyrics
-    const ne = cands.find(c => c.source === 'netease');
-    if (!rawLrc && ne) {
-      const lid = String(ne.meta?.lyricId || ne.sourceId);
-      if (Date.now() > gdBlockedUntil) {
+    try {
+      // 1. Qishui lyrics (/lyric?track_id=)
+      const qs = cands.find(c => c.source === 'qishui');
+      if (!rawLrc && timeLeft() && qs && state.sources.qishui?.enabled) {
         try {
-          const d = await fetchJSON(`${state.sources.netease.endpoint}?${new URLSearchParams({ types: 'lyric', source: 'netease', id: lid })}`, 4000);
-          rawLrc = d?.lyric || '';
+          const base = getQishuiBase();
+          const d = await fetchJSON(`${base}/lyric?${new URLSearchParams({ track_id: qs.meta?.trackId || qs.sourceId })}`, 4500);
+          rawLrc = d?.data?.lrc || d?.data?.lyric || d?.lrc || d?.lyric || '';
         } catch (_) {}
       }
-      if (!rawLrc) {
-        try {
-          const r = await fetch(`https://api.injahow.cn/meting/?${new URLSearchParams({ server: 'netease', type: 'lrc', id: lid })}`);
-          if (r.ok) rawLrc = await r.text();
-        } catch (_) {}
+      // 2. Cached Netease candidate lyrics (Meting -> Worker)
+      const ne = cands.find(c => c.source === 'netease');
+      if (!rawLrc && timeLeft() && ne) {
+        const lid = String(ne.meta?.lyricId || ne.sourceId);
+        rawLrc = await fetchTextTimed(`https://api.injahow.cn/meting/?${new URLSearchParams({ server: 'netease', type: 'lrc', id: lid })}`, 4000);
+        if (!rawLrc && state.workerUrl && timeLeft()) {
+          try {
+            const d = await fetchJSON(`${state.workerUrl}/netease-lyric?${new URLSearchParams({ id: lid })}`, 4000);
+            rawLrc = d?.lrc || '';
+          } catch (_) {}
+        }
       }
-      if (!rawLrc && state.workerUrl) {
+      // 3. Cached QQ candidate lyrics
+      const qq = cands.find(c => c.source === 'qq');
+      if (!rawLrc && timeLeft() && qq) {
         try {
-          const d = await fetchJSON(`${state.workerUrl}/netease-lyric?${new URLSearchParams({ id: lid })}`, 4000);
-          rawLrc = d?.lrc || '';
-        } catch (_) {}
-      }
-    }
-    // 3. Cached QQ candidate lyrics
-    const qq = cands.find(c => c.source === 'qq');
-    if (!rawLrc && qq) {
-      try {
-        const d = await fetchJSON(`${state.sources.qq.endpoint}/lyric?${new URLSearchParams({ mid: qq.meta?.mid || qq.sourceId })}`, 5500);
-        rawLrc = d?.data?.lrc || '';
-      } catch (_) {}
-    }
-    // 4. Dynamic QQ lyric lookup (fixes tracks matched only on Kuwo/Apple/Daily Mix/Imported)
-    if (!rawLrc) {
-      try {
-        const hits = await searchQQ(lyrQuery, 3);
-        const tKey = foldText(track.title);
-        const match = hits.find(h => foldText(h.title) === tKey) || hits[0];
-        if (match?.meta?.mid || match?.sourceId) {
-          const d = await fetchJSON(`${state.sources.qq.endpoint}/lyric?${new URLSearchParams({ mid: match.meta?.mid || match.sourceId })}`, 5500);
+          const d = await fetchJSON(`${state.sources.qq.endpoint}/lyric?${new URLSearchParams({ mid: qq.meta?.mid || qq.sourceId })}`, 5500);
           rawLrc = d?.data?.lrc || '';
-        }
-      } catch (_) {}
-    }
-    // 5. Dynamic NetEase lyric lookup + Meting / Worker fallback
-    if (!rawLrc) {
-      try {
-        const hits = await searchNetease(lyrQuery, 3);
-        const tKey = foldText(track.title);
-        const match = hits.find(h => foldText(h.title) === tKey) || hits[0];
-        if (match) {
-          const lid = String(match.meta?.lyricId || match.sourceId);
-          if (Date.now() > gdBlockedUntil) {
-            try {
-              const d = await fetchJSON(`${state.sources.netease.endpoint}?${new URLSearchParams({ types: 'lyric', source: 'netease', id: lid })}`, 4000);
-              rawLrc = d?.lyric || '';
-            } catch (_) {}
-          }
-          if (!rawLrc) {
-            try {
-              const r = await fetch(`https://api.injahow.cn/meting/?${new URLSearchParams({ server: 'netease', type: 'lrc', id: lid })}`);
-              if (r.ok) rawLrc = await r.text();
-            } catch (_) {}
-          }
-          if (!rawLrc && state.workerUrl) {
-            try {
-              const d = await fetchJSON(`${state.workerUrl}/netease-lyric?${new URLSearchParams({ id: lid })}`, 4000);
-              rawLrc = d?.lrc || '';
-            } catch (_) {}
-          }
-        }
-      } catch (_) {}
-    }
-    // 6. JOOX lyric candidate fallback
-    const jx = cands.find(c => c.source === 'joox');
-    if (!rawLrc && jx) {
-      if (jx.rawLrc) rawLrc = jx.rawLrc;
-      else if (jx.meta?.provider === 'apicx') {
-        try {
-          await resolveJoox(jx);
-          if (jx.rawLrc) rawLrc = jx.rawLrc;
         } catch (_) {}
       }
-    }
-    // 7. LRCLIB fallback
-    if (!rawLrc) {
-      try {
-        const list = await fetchJSON(`https://lrclib.net/api/search?${new URLSearchParams({ track_name: track.title, artist_name: mainArtist || track.artist || '' })}`, 6000);
-        const hit = Array.isArray(list) ? (list.find(x => x?.syncedLyrics) || list[0]) : null;
-        rawLrc = hit?.syncedLyrics || hit?.plainLyrics || '';
-      } catch (_) {}
-    }
+      // 4. Dynamic QQ lyric lookup (fixes tracks matched only on Apple/Daily Mix/Imported)
+      if (!rawLrc && timeLeft()) {
+        try {
+          const hits = await searchQQ(lyrQuery, 3);
+          const tKey = foldText(track.title);
+          const match = hits.find(h => foldText(h.title) === tKey) || hits[0];
+          if (match?.meta?.mid || match?.sourceId) {
+            const d = await fetchJSON(`${state.sources.qq.endpoint}/lyric?${new URLSearchParams({ mid: match.meta?.mid || match.sourceId })}`, 5500);
+            rawLrc = d?.data?.lrc || '';
+          }
+        } catch (_) {}
+      }
+      // 5. Dynamic NetEase lyric lookup + Meting / Worker fallback
+      if (!rawLrc && timeLeft()) {
+        try {
+          const hits = await searchNetease(lyrQuery, 3);
+          const tKey = foldText(track.title);
+          const match = hits.find(h => foldText(h.title) === tKey) || hits[0];
+          if (match) {
+            const lid = String(match.meta?.lyricId || match.sourceId);
+            rawLrc = await fetchTextTimed(`https://api.injahow.cn/meting/?${new URLSearchParams({ server: 'netease', type: 'lrc', id: lid })}`, 4000);
+            if (!rawLrc && state.workerUrl && timeLeft()) {
+              try {
+                const d = await fetchJSON(`${state.workerUrl}/netease-lyric?${new URLSearchParams({ id: lid })}`, 4000);
+                rawLrc = d?.lrc || '';
+              } catch (_) {}
+            }
+          }
+        } catch (_) {}
+      }
+      // 6. JOOX lyric candidate fallback
+      const jx = cands.find(c => c.source === 'joox');
+      if (!rawLrc && timeLeft() && jx) {
+        if (jx.rawLrc) rawLrc = jx.rawLrc;
+        else if (jx.meta?.provider === 'apicx') {
+          try {
+            await resolveJoox(jx);
+            if (jx.rawLrc) rawLrc = jx.rawLrc;
+          } catch (_) {}
+        }
+      }
+      // 7. LRCLIB fallback
+      if (!rawLrc && timeLeft()) {
+        try {
+          const list = await fetchJSON(`https://lrclib.net/api/search?${new URLSearchParams({ track_name: track.title, artist_name: mainArtist || track.artist || '' })}`, 6000);
+          const hit = Array.isArray(list) ? (list.find(x => x?.syncedLyrics) || list[0]) : null;
+          rawLrc = hit?.syncedLyrics || hit?.plainLyrics || '';
+        } catch (_) {}
+      }
+    } catch (_) {}
 
-    if (token !== state.lyricsToken) return;
+    if (track._lyricsReqId !== reqId) return; // superseded by a newer request for this same track
     const parsedObj = parseLrc(rawLrc);
     if (parsedObj.lines.length) {
       track.lyrics = parsedObj.lines;
@@ -2827,21 +2733,6 @@
     renderSearch();
     // Silently pre-resolve top 2 search results so tapping them plays in 0ms!
     prewarmTracks(merged, 2);
-
-    // Hydrate missing covers for top search results
-    merged.filter(t => !t.coverUrl).slice(0, 8).forEach(async t => {
-      const ne = t.candidates?.find(c => c.source === 'netease' && c.meta?.picId);
-      if (!ne) return;
-      try {
-        const d = await fetchJSON(`${state.sources.netease.endpoint}?${new URLSearchParams({ types: 'pic', source: 'netease', id: String(ne.meta.picId), size: '300' })}`, 5000);
-        if (d && d.url) {
-          t.coverUrl = toHttps(d.url);
-          registerRemote(t);
-          const img = document.querySelector(`[data-play-track="${CSS.escape(t.id)}"] .track-cover img`);
-          if (img) img.src = t.coverUrl;
-        }
-      } catch (_) {}
-    });
   }
 
   // =========================================================================
@@ -2968,7 +2859,7 @@
         $('feed-cover').innerHTML = coverImgHtml(track, true);
       }
     }
-    if ($('feed-art-frame')) $('feed-art-frame').classList.toggle('paused', !isCurrentPlaying);
+    if ($('feed-cover-btn')) $('feed-cover-btn').classList.toggle('paused', !isCurrentPlaying);
     if ($('feed-title')) $('feed-title').textContent = track.title || '声匣 · SONORA';
     if ($('feed-artist')) $('feed-artist').textContent = track.artist || '未知歌手';
     if ($('feed-source-pill')) $('feed-source-pill').textContent = srcName;
@@ -3113,34 +3004,6 @@
   }
 
   async function fetchNeteasePlaylist(id) {
-    try {
-      const d = await fetchJSON(`${state.sources.netease.endpoint}?${new URLSearchParams({ types: 'playlist', id: String(id) })}`, 10000);
-      const pl = d?.playlist;
-      if (pl && Array.isArray(pl.tracks) && pl.tracks.length) {
-        return {
-          name: pl.name || `网易云歌单 ${id}`,
-          tracks: pl.tracks.map(t => ({
-            title: t.name || '未知曲目',
-            artist: Array.isArray(t.ar) ? t.ar.map(a => a.name).filter(Boolean).join(' / ') : (Array.isArray(t.artists) ? t.artists.map(a => a.name).filter(Boolean).join(' / ') : '未知歌手'),
-            album: t.al?.name || t.album?.name || '',
-            coverUrl: toHttps(t.al?.picUrl || t.album?.picUrl || ''),
-            duration: parseDuration(t.dt || t.duration || 0),
-            cand: t.id ? {
-              source: 'netease',
-              sourceId: String(t.id),
-              title: t.name || '未知曲目',
-              artist: Array.isArray(t.ar) ? t.ar.map(a => a.name).filter(Boolean).join(' / ') : '未知歌手',
-              album: t.al?.name || '',
-              coverUrl: toHttps(t.al?.picUrl || ''),
-              duration: parseDuration(t.dt || 0),
-              audioUrl: '',
-              meta: { urlId: String(t.id), picId: t.al?.pic_str || String(t.al?.pic || ''), lyricId: String(t.id) }
-            } : null
-          }))
-        };
-      }
-    } catch (_) {}
-
     const list = await fetchJSON(`https://api.injahow.cn/meting/?${new URLSearchParams({ type: 'playlist', id: String(id), server: 'netease' })}`, 10000);
     if (!Array.isArray(list) || !list.length) throw new Error('未能解析该网易云歌单（可能为私密歌单）');
     return {
@@ -4430,6 +4293,7 @@
     document.querySelectorAll('.feed-pill[data-feed-mode]').forEach(b => b.addEventListener('click', () => {
       state.feedMode = b.dataset.feedMode || 'default';
       document.querySelectorAll('.feed-pill[data-feed-mode]').forEach(x => x.classList.toggle('active', x.dataset.feedMode === state.feedMode));
+      persistState();
       state.feedIndex = 0;
       buildDailyList();
       const first = state.dailyTracks[0];
@@ -4766,7 +4630,6 @@
     $('close-picker-modal')?.addEventListener('click', closeGlassPicker);
     $('picker-modal')?.addEventListener('click', e => { if (e.target.id === 'picker-modal') closeGlassPicker(); });
     $('dock-open').addEventListener('click', () => openPlayerOverlay('cover'));
-    $('open-player-top')?.addEventListener('click', () => openPlayerOverlay('cover'));
     $('close-player').addEventListener('click', closePlayerOverlay);
     $('dock-play').addEventListener('click', togglePlayPause);
     $('main-play').addEventListener('click', togglePlayPause);

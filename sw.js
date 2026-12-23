@@ -1,8 +1,9 @@
 /* 声匣 · SONORA PWA Service Worker：HTML/CSS/JS 网络优先自动热更，图标/曲库静态资源缓存优先 */
-const CACHE = 'sonora-shell-v16';
+const CACHE = 'sonora-shell-v17';
 const SHELL = [
   './',
   './index.html',
+  './offline.html',
   './style.css',
   './script.js',
   './manifest.webmanifest',
@@ -56,7 +57,7 @@ self.addEventListener('fetch', event => {
           }
           return res;
         })
-        .catch(() => caches.match(req).then(hit => hit || (req.mode === 'navigate' ? caches.match('./index.html') : undefined)))
+        .catch(() => caches.match(req, { ignoreSearch: true }).then(hit => hit || (req.mode === 'navigate' ? caches.match('./index.html') : undefined)))
     );
     return;
   }
