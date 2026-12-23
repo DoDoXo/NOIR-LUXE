@@ -2,11 +2,11 @@
   'use strict';
 
   const STORE_KEY = 'noir-luxe-ios27-v5';
-  const CLIENT_VERSION = '2026.12.23.5';
-  const CLIENT_BUILD = 2026122305;
+  const CLIENT_VERSION = '2026.12.23.6';
+  const CLIENT_BUILD = 2026122306;
   const PROMPTED_UPDATE_KEY = 'noir-last-prompted-update';
   const VERSION_CHECK_URL = 'https://dodoxo.github.io/NOIR-LUXE/version.json';
-  const DEFAULT_APK_URL = 'https://github.com/DoDoXo/NOIR-LUXE/releases/download/latest/NOIR-LUXE-android.apk';
+  const DEFAULT_APK_URL = 'https://gh-proxy.com/https://github.com/DoDoXo/NOIR-LUXE/releases/download/latest/NOIR-LUXE-android.apk';
   const SOURCE_ORDER = ['qishui', 'netease', 'joox', 'kuwo', 'qq', 'apple'];
   const SOURCE_LABELS = {
     qishui: '汽水音乐',

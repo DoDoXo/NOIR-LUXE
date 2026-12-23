@@ -130,8 +130,8 @@ public class MainActivity extends BridgeActivity {
             URL url = new URL(currentUrl);
             conn = (HttpURLConnection) url.openConnection();
             conn.setInstanceFollowRedirects(false);
-            conn.setConnectTimeout(15000);
-            conn.setReadTimeout(45000);
+            conn.setConnectTimeout(8000);
+            conn.setReadTimeout(20000);
             conn.setRequestProperty("User-Agent", "NOIR-LUXE-Updater/2.0 Android");
             int code = conn.getResponseCode();
             if (code == HttpURLConnection.HTTP_MOVED_PERM || code == HttpURLConnection.HTTP_MOVED_TEMP
@@ -155,9 +155,10 @@ public class MainActivity extends BridgeActivity {
         if (tmpFile.exists()) tmpFile.delete();
 
         try (InputStream in = conn.getInputStream(); FileOutputStream out = new FileOutputStream(tmpFile)) {
-            byte[] buf = new byte[16384];
+            byte[] buf = new byte[32768];
             int n;
             long read = 0;
+            long startMs = System.currentTimeMillis();
             int lastPct = -1;
             boolean headerChecked = false;
             while ((n = in.read(buf)) != -1) {
@@ -169,17 +170,21 @@ public class MainActivity extends BridgeActivity {
                 }
                 out.write(buf, 0, n);
                 read += n;
+                long elapsed = System.currentTimeMillis() - startMs;
+                if (elapsed > 4000 && read < 120 * 1024) {
+                    throw new Exception("Mirror too slow (<30KB/s), switching");
+                }
                 if (total > 0) {
                     int pct = (int) Math.min(99, (read * 100L) / total);
                     if (pct != lastPct) {
                         lastPct = pct;
-                        long mbRead = Math.max(1, read / (1024 * 1024));
-                        long mbTotal = Math.max(mbRead, total / (1024 * 1024));
-                        emitProgress(pct, "正在下载更新包 " + mbRead + "MB / " + mbTotal + "MB");
+                        double mbRead = read / (1024.0 * 1024.0);
+                        double mbTotal = Math.max(mbRead, total / (1024.0 * 1024.0));
+                        emitProgress(pct, String.format("正在高速下载 %.1fMB / %.1fMB", mbRead, mbTotal));
                     }
-                } else if (lastPct < 0 || read % (512 * 1024) < 16384) {
+                } else if (lastPct < 0 || read % (256 * 1024) < 32768) {
                     lastPct = 50;
-                    emitProgress(50, "正在下载更新包 " + (read / (1024 * 1024)) + "MB…");
+                    emitProgress(50, String.format("正在高速下载 %.1fMB…", read / (1024.0 * 1024.0)));
                 }
             }
             out.flush();
@@ -257,7 +262,7 @@ public class MainActivity extends BridgeActivity {
                         String u = arr.optString(i, "").trim();
                         if (u.isEmpty()) continue;
                         try {
-                            emitProgress(3, i == 0 ? "正在连接官方源下载…" : "主节点较慢，正在切换高速镜像源…");
+                            emitProgress(3, i == 0 ? "正在连接高速节点下载…" : "当前节点较慢，已自动切换备用线路…");
                             File downloaded = downloadFromUrl(u, target);
                             emitProgress(100, "下载完成，正在拉起系统安装器…");
                             runOnUiThread(() -> launchApkInstaller(downloaded));

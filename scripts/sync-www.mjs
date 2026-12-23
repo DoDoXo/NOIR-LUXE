@@ -14,9 +14,7 @@ const items = [
   'ui.js',
   'manifest.webmanifest',
   'version.json',
-  'sw.js',
-  'assets',
-  'icons'
+  'sw.js'
 ];
 
 for (const item of items) {
@@ -24,4 +22,11 @@ for (const item of items) {
   if (!fs.existsSync(src)) continue;
   fs.cpSync(src, path.join(out, item), { recursive: true });
 }
-console.log('Synced static web assets into www/');
+
+const iconOut = path.join(out, 'icons');
+fs.mkdirSync(iconOut, { recursive: true });
+for (const icon of ['icon-192.png', 'icon-512.png', 'apple-touch-icon.png']) {
+  const src = path.join(root, 'icons', icon);
+  if (fs.existsSync(src)) fs.cpSync(src, path.join(iconOut, icon));
+}
+console.log('Synced slim static web assets into www/');

@@ -1,12 +1,12 @@
 {
-  "version": "2026.12.23.5",
-  "build": 2026122305,
-  "nativeBuild": 3,
-  "apkUrl": "https://github.com/DoDoXo/NOIR-LUXE/releases/download/latest/NOIR-LUXE-android.apk",
+  "version": "2026.12.23.6",
+  "build": 2026122306,
+  "nativeBuild": 4,
+  "apkUrl": "https://gh-proxy.com/https://github.com/DoDoXo/NOIR-LUXE/releases/download/latest/NOIR-LUXE-android.apk",
   "apkFallbackUrls": [
-    "https://ghfast.top/https://github.com/DoDoXo/NOIR-LUXE/releases/download/latest/NOIR-LUXE-android.apk",
-    "https://gh-proxy.com/https://github.com/DoDoXo/NOIR-LUXE/releases/download/latest/NOIR-LUXE-android.apk"
+    "https://wget.la/https://github.com/DoDoXo/NOIR-LUXE/releases/download/latest/NOIR-LUXE-android.apk",
+    "https://github.com/DoDoXo/NOIR-LUXE/releases/download/latest/NOIR-LUXE-android.apk"
   ],
-  "notes": "最新版本隐藏状态红/绿点；修复安卓切换音源黑屏、网易云备用链路秒切与双端音源自检自愈",
+  "notes": "精简 APK 体积至约 5MB 并默认优先国内高速下载节点；下载速度明显提升",
   "apkRequired": true
 }
