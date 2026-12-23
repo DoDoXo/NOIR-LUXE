@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="referrer" content="no-referrer" />
   <meta name="theme-color" content="#07080f" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -34,38 +35,55 @@
         d.classList.add('platform-desktop');
       }
 
-      var baseH = window.innerHeight || 844;
+      var baseH = 0;
       window.__updateViewportMetrics = function () {
-        var vw = window.innerWidth || 390;
-        var vvh = (window.visualViewport && window.visualViewport.height) || window.innerHeight || 844;
+        var vw = window.innerWidth || document.documentElement.clientWidth || 390;
+        var winH = window.innerHeight || document.documentElement.clientHeight || 844;
+        var vvh = (window.visualViewport && window.visualViewport.height) || winH;
         var activeTag = (document.activeElement && document.activeElement.tagName) || '';
         var inputFocused = activeTag === 'INPUT' || activeTag === 'TEXTAREA';
-        if (!inputFocused) baseH = Math.max(baseH, window.innerHeight || vvh);
+        if (!inputFocused || winH > baseH) baseH = Math.max(baseH, winH);
         var kbOpen = vw <= 1024 && inputFocused && (baseH - vvh > 140);
         d.classList.toggle('kb-open', kbOpen);
 
-        var vh = kbOpen ? baseH : Math.min(window.innerHeight || vvh, vvh || window.innerHeight);
+        var vh = kbOpen ? baseH : Math.min(winH, vvh || winH);
         var ratio = vh / Math.max(1, vw);
-        d.classList.toggle('screen-compact', vw <= 1024 && (vh < 700 || ratio < 1.85));
-        d.classList.toggle('screen-tall', vw <= 1024 && ratio >= 2.18);
-        d.classList.toggle('screen-wide-mobile', vw >= 520 && vw <= 1024);
+        var isLandscapeMob = vh <= 520 && vw > vh * 1.15;
+        d.classList.toggle('screen-landscape-mobile', isLandscapeMob);
+        d.classList.toggle('screen-compact', !isLandscapeMob && vw <= 1024 && (vh < 700 || ratio < 1.85));
+        d.classList.toggle('screen-tall', !isLandscapeMob && vw <= 1024 && ratio >= 2.15);
+        d.classList.toggle('screen-wide-mobile', !isLandscapeMob && vw >= 520 && vw <= 1024);
 
         var isCompact = vh < 700 || ratio < 1.85;
-        var chromeReserve = isCompact ? 344 : 362;
-        var stageH = Math.max(210, vh - chromeReserve);
-        var cols = vw >= 520 ? 3 : 2;
-        var maxByWidth = Math.floor((vw - 44) / cols) - 16;
-        var maxByHeight = Math.floor((stageH - 104) / 2);
-        var cardArtMax = Math.max(88, Math.min(maxByWidth, maxByHeight));
-        var playerArt = Math.round(Math.max(116, Math.min(vw * (isCompact ? 0.36 : 0.43), vh * (isCompact ? 0.175 : 0.21), 205)));
+        var stageEl = document.querySelector('.home-stage');
+        var measuredStage = stageEl ? stageEl.clientHeight : 0;
+        var stageH = measuredStage > 120 ? measuredStage : Math.max(210, vh - (isCompact ? 290 : 316));
+        var cols = (vw >= 520 && !isLandscapeMob) ? 3 : 2;
+        var maxByWidth = Math.floor((vw - (cols === 3 ? 48 : 38)) / cols) - 16;
+        var maxByHeight = Math.floor((stageH - 10) / 2) - 56;
+        var cardArtMax = Math.max(82, Math.min(maxByWidth, maxByHeight));
+        var playerArt = isLandscapeMob
+          ? Math.round(Math.max(100, Math.min(vh * 0.48, 175)))
+          : Math.round(Math.max(112, Math.min(vw * (isCompact ? 0.35 : 0.43), vh * (isCompact ? 0.175 : 0.21), 205)));
         d.style.setProperty('--app-vh', Math.round(vh) + 'px');
         d.style.setProperty('--card-art-max', cardArtMax + 'px');
         d.style.setProperty('--player-art-size', playerArt + 'px');
       };
       window.__updateViewportMetrics();
+      document.addEventListener('DOMContentLoaded', function () {
+        requestAnimationFrame(window.__updateViewportMetrics);
+        setTimeout(window.__updateViewportMetrics, 160);
+        setTimeout(window.__updateViewportMetrics, 480);
+      });
+      window.addEventListener('load', function () {
+        requestAnimationFrame(window.__updateViewportMetrics);
+      });
+      window.addEventListener('pageshow', function () {
+        requestAnimationFrame(window.__updateViewportMetrics);
+      });
     })();
   </script>
-  <link rel="stylesheet" href="style.css?v=20261223a" />
+  <link rel="stylesheet" href="style.css?v=20261223b" />
 </head>
 <body>
   <!-- Lightweight Static Spatial Fluid Backdrop (60fps GPU friendly) -->
@@ -651,6 +669,6 @@
 
   <div id="toast" class="toast lg-surface" role="status" aria-live="polite"></div>
 
-  <script src="script.js?v=20261223a"></script>
+  <script src="script.js?v=20261223b"></script>
 </body>
 </html>

@@ -571,14 +571,18 @@
   async function resolveNetease(cand) {
     const base = state.sources.netease.endpoint;
     const id = cand.meta?.urlId || cand.sourceId;
-    for (const br of getGdBitrateChain(state.quality)) {
+    const chain = getGdBitrateChain(state.quality);
+    for (let i = 0; i < chain.length; i++) {
+      const br = chain[i];
       try {
-        const d = await fetchJSON(`${base}?${new URLSearchParams({ types: 'url', source: 'netease', id: String(id), br })}`, 7000);
+        const d = await fetchJSON(`${base}?${new URLSearchParams({ types: 'url', source: 'netease', id: String(id), br })}`, 5500);
         if (d && d.url) {
           cand.audioUrl = toHttps(d.url);
           cand.qualityTag = formatGdQualityTag(d.url, d.br, br);
           break;
         }
+        // If NetEase explicitly returns empty url & size 0, lower bitrates are also unavailable -> skip immediately
+        if (d && !d.url && Number(d.size || 0) === 0 && Number(d.br || 0) === 0) break;
       } catch (_) {}
     }
     if (!cand.coverUrl && cand.meta?.picId) {
@@ -611,14 +615,16 @@
     const base = state.sources.qq.endpoint;
     const mid = cand.meta?.mid || cand.sourceId;
     const qMap = { hires: '10', flac: '8', '320': '6', '128': '4' };
-    const d = await fetchJSON(`${base}?${new URLSearchParams({ mid, quality: qMap[state.quality] || '8' })}`, 8000);
-    const info = d?.data;
-    if (info && info.url) {
-      cand.audioUrl = toHttps(info.url);
-      cand.qualityTag = info.quality || (/\.flac/i.test(info.url) ? '无损 FLAC' : '高音质');
-      if (info.cover) cand.coverUrl = toHttps(info.cover);
-      if (info.interval) cand.duration = parseDuration(info.interval);
-    }
+    try {
+      const d = await fetchJSON(`${base}?${new URLSearchParams({ mid, quality: qMap[state.quality] || '8' })}`, 5000);
+      const info = d?.data;
+      if (info && info.url) {
+        cand.audioUrl = toHttps(info.url);
+        cand.qualityTag = info.quality || (/\.flac/i.test(info.url) ? '无损 FLAC' : '高音质');
+        if (info.cover) cand.coverUrl = toHttps(info.cover);
+        if (info.interval) cand.duration = parseDuration(info.interval);
+      }
+    } catch (_) {}
     return cand.audioUrl;
   }
 
@@ -642,18 +648,19 @@
 
   async function resolveKuwo(cand) {
     const base = state.sources.kuwo.endpoint;
-    const brChain = (state.quality === 'hires' || state.quality === 'flac')
-      ? ['1', '3', '5']
-      : (state.quality === '320' ? ['3', '5', '1'] : ['5', '4', '3']);
+    // oiapi br=1 -> FLAC, br=5 -> 320k MP3 (avoid br=2/3/4 which return .ogg unplayable on iOS)
+    const brChain = (state.quality === 'hires' || state.quality === 'flac') ? ['1', '5'] : ['5', '1'];
+    const isIOS = document.documentElement.classList.contains('platform-ios');
     for (const br of brChain) {
       try {
-        const d0 = await fetchJSON(`${base}?${new URLSearchParams({ msg: cand.meta?.query || cand.title, n: String(cand.meta?.rank || 1), br })}`, 8000);
+        const d0 = await fetchJSON(`${base}?${new URLSearchParams({ msg: cand.meta?.query || cand.title, n: String(cand.meta?.rank || 1), br })}`, 6500);
         const d = (d0 && d0.data && !Array.isArray(d0.data)) ? d0.data : d0;
         const url = d?.url || d?.play_url || '';
         if (url) {
+          if (isIOS && /\.ogg(\?|$)|format\$ogg/i.test(url)) continue;
           cand.audioUrl = toPageProto(url);
           cand.qualityTag = /\.flac|format\$flac/i.test(url) ? '无损 FLAC'
-            : (/M800|320/i.test(url) ? '320k' : (/C200|m4a/i.test(url) ? 'AAC' : '128k'));
+            : (/M800|320/i.test(url) || br === '5' ? '320k MP3' : '高音质');
           break;
         }
       } catch (_) {}
@@ -941,10 +948,26 @@
     persistState();
   }
 
+  const SILENT_WAV = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+
+  function unlockMobileAudio() {
+    try {
+      ensureAudioCtx();
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+      const el = ensurePlainAudio();
+      if (!activeAudio && (!el.src || el.src === SILENT_WAV)) {
+        el.src = SILENT_WAV;
+        const p = el.play();
+        if (p && p.catch) p.catch(() => {});
+      }
+    } catch (_) {}
+  }
+
   function bindAudioEvents(el) {
-    el.addEventListener('ended', () => { if (el === activeAudio) handleTrackEnd(); });
+    const isActiveReal = () => el === activeAudio && activeSrc && activeSrc !== SILENT_WAV;
+    el.addEventListener('ended', () => { if (isActiveReal()) handleTrackEnd(); });
     el.addEventListener('timeupdate', () => {
-      if (el !== activeAudio) return;
+      if (!isActiveReal()) return;
       state.currentTime = el.currentTime || 0;
       if (el.duration && isFinite(el.duration)) {
         state.duration = el.duration;
@@ -954,7 +977,7 @@
       updateProgressUI();
     });
     el.addEventListener('loadedmetadata', () => {
-      if (el !== activeAudio) return;
+      if (!isActiveReal()) return;
       if (el.duration && isFinite(el.duration)) {
         state.duration = el.duration;
         const cur = getTrackById(state.currentTrackId);
@@ -963,8 +986,23 @@
       }
     });
     el.addEventListener('error', () => {
-      if (el !== activeAudio) return;
+      if (!isActiveReal()) return;
       const cur = getTrackById(state.currentTrackId);
+      // If direct CDN URL failed (e.g. strict WebView sending Referer -> 403), retry once through Worker proxy
+      if (cur && cur.isRemote && state.workerUrl && activeSrc && !activeSrc.includes('/proxy?') && /^https?:/i.test(activeSrc)) {
+        try {
+          const host = new URL(activeSrc).hostname.toLowerCase();
+          if (/douyinvod|byteimg|snssdk|kuwo|126\.net|qqmusic|joox/.test(host)) {
+            const proxied = `${state.workerUrl.replace(/\/+$/, '')}/proxy?url=${encodeURIComponent(activeSrc)}`;
+            cur.audioUrl = proxied;
+            activeSrc = proxied;
+            el.src = proxied;
+            el.load();
+            el.play().catch(() => {});
+            return;
+          }
+        } catch (_) {}
+      }
       // AUTOMATIC FAILOVER: seamlessly jump to the next backup source or expand candidates!
       if (cur && cur.isRemote && Array.isArray(cur.candidates)) {
         if (cur.activeCandidateIndex + 1 < cur.candidates.length) {
@@ -991,6 +1029,7 @@
     if (!waAudio) {
       waAudio = new Audio();
       waAudio.crossOrigin = 'anonymous';
+      waAudio.referrerPolicy = 'no-referrer';
       waAudio.preload = 'auto';
       bindAudioEvents(waAudio);
       try { waSource = audioCtx.createMediaElementSource(waAudio); waSource.connect(bassFilter); } catch (_) {}
@@ -1001,6 +1040,7 @@
   function ensurePlainAudio() {
     if (!plainAudio) {
       plainAudio = new Audio();
+      plainAudio.referrerPolicy = 'no-referrer';
       plainAudio.preload = 'auto';
       bindAudioEvents(plainAudio);
     }
@@ -1508,6 +1548,7 @@
   function playTrack(trackId, opts = {}) {
     const track = getTrackById(trackId);
     if (!track) return;
+    unlockMobileAudio();
     if (track.isRemote && !opts.keepCandidate && opts.forceResolve) track.activeCandidateIndex = 0;
     const queueAdded = !state.queue.includes(trackId);
     if (queueAdded) state.queue.push(trackId);
@@ -1529,6 +1570,7 @@
   }
 
   function togglePlayPause() {
+    unlockMobileAudio();
     if (!state.currentTrackId) {
       const firstId = state.queue[0] || state.dailyTracks[0]?.id;
       if (firstId) playTrack(firstId);
@@ -2435,6 +2477,9 @@
     renderQueueLists();
     renderTransportUI();
     updateVolumeUI();
+    if (typeof window.__updateViewportMetrics === 'function') {
+      requestAnimationFrame(window.__updateViewportMetrics);
+    }
   }
 
   // =========================================================================
