@@ -3,8 +3,8 @@
 
   const STORE_KEY = 'noir-luxe-ios27-v5';
   const CACHE_SCHEMA = 11;
-  const CLIENT_VERSION = '2026.12.23.14';
-  const CLIENT_BUILD = 2026122314;
+  const CLIENT_VERSION = '2026.12.23.15';
+  const CLIENT_BUILD = 2026122315;
   const PROMPTED_UPDATE_KEY = 'noir-last-prompted-update';
   const VERSION_CHECK_URL = 'https://noirluxe.dpdns.org/version.json';
   const FEED_CATALOG_URL = './feed_catalog.json';
@@ -2139,6 +2139,21 @@
     }
   }
 
+  // =========================================================================
+  // 12b. SEGMENTED CONTROL LENS (Apple-style sliding pill indicator)
+  // =========================================================================
+  function syncSegLenses() {
+    document.querySelectorAll('.seg-tabs, .feed-mode-pills').forEach(box => {
+      const active = box.querySelector('.active');
+      if (!active || !active.offsetWidth) return;
+      box.style.setProperty('--lens-x', active.offsetLeft + 'px');
+      box.style.setProperty('--lens-y', active.offsetTop + 'px');
+      box.style.setProperty('--lens-w', active.offsetWidth + 'px');
+      box.style.setProperty('--lens-h', active.offsetHeight + 'px');
+    });
+  }
+  window.addEventListener('resize', () => requestAnimationFrame(syncSegLenses), { passive: true });
+
   function closeGlassPicker() {
     $('picker-modal')?.classList.add('hidden');
   }
@@ -2542,9 +2557,13 @@
     }
     if (box.dataset.active === String(activeIdx)) return;
     box.dataset.active = String(activeIdx);
-    box.querySelectorAll('.lyric-line').forEach((el, i) => el.classList.toggle('active', i === activeIdx));
+    box.querySelectorAll('.lyric-line').forEach((el, i) => {
+      el.classList.toggle('active', i === activeIdx);
+      if (i !== activeIdx) el.style.removeProperty('--lyric-p');
+    });
     const activeEl = box.querySelector(`[data-lyric-idx="${activeIdx}"]`);
     if (activeEl) {
+      updateLyricKaraoke(track);
       box.scrollTo({ top: Math.max(0, activeEl.offsetTop - box.clientHeight / 2 + activeEl.clientHeight / 2), behavior: 'smooth' });
     }
   }
@@ -2554,7 +2573,20 @@
   // =========================================================================
   function syncPlayingRowClasses() {
     document.querySelectorAll('.track-row[data-play-track]').forEach(row => {
-      row.classList.toggle('playing', row.dataset.playTrack === state.currentTrackId);
+      const on = row.dataset.playTrack === state.currentTrackId;
+      row.classList.toggle('playing', on);
+      const cover = row.querySelector('.track-cover');
+      if (!cover) return;
+      let eq = cover.querySelector('.eq-bars');
+      if (on && !eq) {
+        eq = document.createElement('span');
+        eq.className = 'eq-bars';
+        eq.setAttribute('aria-hidden', 'true');
+        eq.innerHTML = '<i></i><i></i><i></i>';
+        cover.appendChild(eq);
+      } else if (!on && eq) {
+        eq.remove();
+      }
     });
   }
 
@@ -2782,7 +2814,7 @@
     const pillText = backupCnt > 1 ? `${backupCnt} 源自动切换` : (track.sourceName || '自动音源');
     return `
       <div class="track-row${isCurrent ? ' playing' : ''}" data-play-track="${escapeHtml(track.id)}">
-        <div class="track-cover">${coverImgHtml(track)}</div>
+        <div class="track-cover">${coverImgHtml(track)}${isCurrent ? '<span class="eq-bars" aria-hidden="true"><i></i><i></i><i></i></span>' : ''}</div>
         <div class="track-meta">
           <b>${escapeHtml(track.title)}</b>
           <small>${escapeHtml(track.artist)}${track.subtitle ? ' · ' + escapeHtml(track.subtitle) : ''}</small>
@@ -3439,6 +3471,18 @@
     $('switch-source-btn').classList.toggle('hidden', candCount < 2);
     $('player-cover').innerHTML = coverImgHtml(track, true);
     document.documentElement.style.setProperty('--art-bg', track.coverUrl ? `url("${track.coverUrl}")` : 'none');
+    // Retrigger the platter cross-fade only when the track actually changes
+    const artKey = `${track.id}|${track.coverUrl || ''}`;
+    const playerEl = $('player-screen');
+    if (playerEl && playerEl.dataset.artKey !== artKey) {
+      playerEl.dataset.artKey = artKey;
+      const artBg = playerEl.querySelector('.player-art-bg');
+      if (artBg) {
+        artBg.classList.remove('art-swap');
+        void artBg.offsetWidth;
+        artBg.classList.add('art-swap');
+      }
+    }
 
     const isFav = state.favorites.includes(track.id);
     const favBtn = $('player-favorite');
@@ -3453,7 +3497,9 @@
     $('dock-progress-bar').style.width = `${pct}%`;
     const seekVal = Math.round(pct * 10);
     if (document.activeElement !== $('player-seek')) $('player-seek').value = seekVal;
+    if ($('player-seek')) $('player-seek').style.setProperty('--p', pct.toFixed(2) + '%');
     if ($('feed-seek') && document.activeElement !== $('feed-seek')) $('feed-seek').value = seekVal;
+    if ($('feed-seek')) $('feed-seek').style.setProperty('--p', pct.toFixed(2) + '%');
     const curStr = fmtTime(state.currentTime);
     const totStr = fmtTime(state.duration);
     $('time-current').textContent = curStr;
@@ -3461,12 +3507,31 @@
     if ($('feed-time-cur')) $('feed-time-cur').textContent = curStr;
     if ($('feed-time-tot')) $('feed-time-tot').textContent = totStr;
     const t = getTrackById(state.currentTrackId);
-    if (t && state.playerOverlayOpen && state.playerSubView === 'lyrics') renderLyricsBox(t, false);
+    if (t && state.playerOverlayOpen && state.playerSubView === 'lyrics') {
+      renderLyricsBox(t, false);
+      updateLyricKaraoke(t);
+    }
+  }
+
+  function updateLyricKaraoke(track) {
+    if (!track || !track.lyrics || !track.lyrics.length) return;
+    const box = $('lyrics-scroll-box');
+    if (!box) return;
+    const el = box.querySelector('.lyric-line.active');
+    if (!el) return;
+    const idx = Number(el.dataset.lyricIdx);
+    const t0 = Number(el.dataset.lyricT) || 0;
+    const next = track.lyrics[idx + 1];
+    const t1 = next ? Number(next.t) : Math.max(t0 + 6, state.duration || t0 + 8);
+    const span = Math.max(0.4, t1 - t0);
+    const p = Math.max(0, Math.min(1, (state.currentTime - t0) / span));
+    el.style.setProperty('--lyric-p', (p * 100).toFixed(1) + '%');
   }
 
   function updateVolumeUI() {
     const v = state.muted ? 0 : Math.round(state.volume * 100);
     $('volume-slider').value = v;
+    $('volume-slider').style.setProperty('--p', v + '%');
     $('volume-value').textContent = `${v}%`;
     $('volume-icon').innerHTML = v === 0
       ? '<path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="m22 9-6 6M16 9l6 6"/>'
@@ -3475,7 +3540,7 @@
 
   function applyTheme(theme) {
     state.theme = theme || 'apple';
-    cachedAccentRgb = { apple: '250, 45, 85', aurora: '59, 130, 255', champagne: '229, 190, 120' }[state.theme] || '250, 45, 85';
+    cachedAccentRgb = { apple: '250, 45, 72', aurora: '10, 132, 255', champagne: '229, 190, 120' }[state.theme] || '250, 45, 72';
     document.documentElement.setAttribute('data-theme', state.theme);
     document.querySelectorAll('.swatch').forEach(b => b.classList.toggle('active', b.dataset.setTheme === state.theme));
     persistState();
@@ -3537,6 +3602,7 @@
     if (lens) lens.style.transform = `translate3d(${targetIdx * 100}%, 0, 0)`;
     document.querySelectorAll('.dock-item').forEach(b => b.classList.toggle('active', b.dataset.dockNav === view));
 
+    requestAnimationFrame(syncSegLenses);
     renderAll();
   }
 
@@ -3561,6 +3627,8 @@
   function setPlayerSubView(sub) {
     if (!PLAYER_SUB_ORDER.includes(sub)) sub = 'cover';
     state.playerSubView = sub;
+    const screen = $('player-screen');
+    if (screen) screen.dataset.sub = sub;
     const targetIdx = PLAYER_SUB_ORDER.indexOf(sub);
     PLAYER_SUB_ORDER.forEach((k, idx) => {
       const el = $(`pv-${k}`);
@@ -3569,6 +3637,7 @@
       el.classList.toggle('active', k === sub);
     });
     document.querySelectorAll('.player-mode-tab').forEach(b => b.classList.toggle('active', b.dataset.playerView === sub));
+    requestAnimationFrame(syncSegLenses);
     if (sub === 'lyrics') {
       const t = getTrackById(state.currentTrackId);
       if (t) renderLyricsBox(t, true);
@@ -3600,6 +3669,7 @@
     renderQueueLists();
     renderTransportUI();
     updateVolumeUI();
+    requestAnimationFrame(syncSegLenses);
     if (typeof window.__updateViewportMetrics === 'function') {
       requestAnimationFrame(window.__updateViewportMetrics);
     }
@@ -3916,7 +3986,8 @@
       const ghostStart = dir > 0 ? stageH : -stageH;
       ghost.classList.add('dragging');
       ghost.style.visibility = 'visible';
-      ghost.style.transform = `translate3d(0, ${ghostStart + dy}px, 0)`;
+      // Depth parallax: incoming card starts slightly shrunken and settles to 1:1
+      ghost.style.transform = `translate3d(0, ${ghostStart + dy}px, 0) scale(${(0.92 + prog * 0.08).toFixed(3)})`;
       ghost.style.opacity = String(Math.min(1, 0.25 + prog * 0.85));
     };
 
@@ -3977,7 +4048,7 @@
       card.style.transform = `translate3d(0, ${exitY}px, 0) scale(0.95)`;
       card.style.opacity = '0';
       ghost.style.visibility = 'visible';
-      ghost.style.transform = 'translate3d(0, 0, 0)';
+      ghost.style.transform = 'translate3d(0, 0, 0) scale(1)';
       ghost.style.opacity = '1';
 
       pendingDir = dir;
@@ -4293,6 +4364,7 @@
     document.querySelectorAll('.feed-pill[data-feed-mode]').forEach(b => b.addEventListener('click', () => {
       state.feedMode = b.dataset.feedMode || 'default';
       document.querySelectorAll('.feed-pill[data-feed-mode]').forEach(x => x.classList.toggle('active', x.dataset.feedMode === state.feedMode));
+      requestAnimationFrame(syncSegLenses);
       persistState();
       state.feedIndex = 0;
       buildDailyList();
@@ -4354,6 +4426,10 @@
     $('feed-lyrics-btn')?.addEventListener('click', () => {
       const t = getActiveFeedTrack();
       if (!state.currentTrackId && t) playTrack(t.id, { openPlayer: true });
+      openPlayerOverlay('lyrics');
+    });
+    $('dock-lyrics')?.addEventListener('click', () => {
+      if (!state.currentTrackId) { showToast('先选择一首歌曲开始聆听'); return; }
       openPlayerOverlay('lyrics');
     });
     $('feed-switch-src-btn')?.addEventListener('click', () => {

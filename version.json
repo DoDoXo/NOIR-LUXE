@@ -1,6 +1,6 @@
 {
-  "version": "2026.12.23.14",
-  "build": 2026122314,
+  "version": "2026.12.23.15",
+  "build": 2026122315,
   "nativeBuild": 6,
   "apkUrl": "https://api.noirluxe.dpdns.org/apk/latest.apk",
   "apkFallbackUrls": [
@@ -8,6 +8,6 @@
     "https://wget.la/https://github.com/DoDoXo/NOIR-LUXE/releases/download/latest/NOIR-LUXE-android.apk",
     "https://github.com/DoDoXo/NOIR-LUXE/releases/download/latest/NOIR-LUXE-android.apk"
   ],
-  "notes": "修复首页播放时随听推荐封面不随播放态缩放、歌词在预加载下一首时可能卡在“正在匹配歌词”的竞态问题；移除已失效的 gdstudio 兜底源（消除每次打开页面的 CORS 报错并加快网易源自检）；记住随听推荐偏好，完善离线缓存兜底",
+  "notes": "全新 Apple Music 风格 UI 与动效：纯黑贴边侧栏 + 大标题头部；全屏播放器改为居中唱片 Platter（封面光晕 + 双层缓慢漂移的专辑封面模糊背景）；歌词卡拉OK 渐变大字、封套呼吸/暂停缩放、播放键弹跳、分段控件滑动透镜、列表播放中均衡器跳动、封套展开逐层入场与迷你播放条展开动效；新增迷你播放条歌词入口",
   "apkRequired": false
 }
