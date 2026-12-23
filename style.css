@@ -677,8 +677,9 @@ html[data-appearance="light"] .feed-mode-pills {
   flex-direction: column;
   justify-content: space-between;
   padding: 6px 12px 6px;
+  overflow: hidden;
   will-change: transform, opacity;
-  transition: transform 0.34s var(--ease-apple), opacity 0.28s ease;
+  transition: transform 0.28s var(--ease-apple), opacity 0.2s ease;
 }
 .feed-card.dragging {
   transition: none !important;
@@ -688,6 +689,10 @@ html[data-appearance="light"] .feed-mode-pills {
   pointer-events: none;
   visibility: hidden;
   z-index: 1;
+}
+.feed-ghost-spacer {
+  height: 118px;
+  flex-shrink: 0;
 }
 #feed-active-card {
   z-index: 2;

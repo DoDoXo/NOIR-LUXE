@@ -35,7 +35,13 @@ const CURATED = [
   { title: '泡沫', artist: '邓紫棋', tag: '高音震撼' },
   { title: '夜曲', artist: '周杰伦', tag: '深夜氛围' },
   { title: '唯一', artist: '告五人', tag: '浪漫巡航' },
-  { title: '春秋', artist: '张敬轩', tag: '粤语质感' }
+  { title: '春秋', artist: '张敬轩', tag: '粤语质感' },
+  { title: '以后别做朋友', artist: '周兴哲', tag: '深情流行' },
+  { title: '说谎', artist: '林宥嘉', tag: '都市伤感' },
+  { title: '普通朋友', artist: '陶喆', tag: 'R&B 经典' },
+  { title: '勇气', artist: '梁静茹', tag: '温暖治愈' },
+  { title: '李白', artist: '李荣浩', tag: '轻快自在' },
+  { title: '给我一个理由忘记', artist: 'A-Lin', tag: '实力唱将' }
 ];
 
 function toHttps(u) {
@@ -277,7 +283,10 @@ async function run() {
       const feed = r?.data?.tracks || [];
       for (const tr of feed) {
         if (out.length >= 24) break;
-        const key = `${tr.name}|${tr.artist}`;
+        const name = String(tr.name || '').trim();
+        const artist = String(tr.artist || '').trim();
+        if (!name || /[\u0400-\u04FF\u0600-\u06FF]|骂我|玩不起|DJ版|喊麦|土嗨/i.test(`${name} ${artist}`)) continue;
+        const key = `${name}|${artist}`;
         if (seen.has(key) || (tr.duration && tr.duration < 115)) continue;
         try {
           const d = await fetchJson(`${WORKER}/download/url?track_id=${encodeURIComponent(tr.track_id)}&quality=320`, 7000);

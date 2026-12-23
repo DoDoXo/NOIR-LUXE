@@ -2,9 +2,9 @@
   'use strict';
 
   const STORE_KEY = 'noir-luxe-ios27-v5';
-  const CACHE_SCHEMA = 10;
-  const CLIENT_VERSION = '2026.12.23.12';
-  const CLIENT_BUILD = 2026122312;
+  const CACHE_SCHEMA = 11;
+  const CLIENT_VERSION = '2026.12.23.13';
+  const CLIENT_BUILD = 2026122313;
   const PROMPTED_UPDATE_KEY = 'noir-last-prompted-update';
   const VERSION_CHECK_URL = 'https://noirluxe.dpdns.org/version.json';
   const FEED_CATALOG_URL = './feed_catalog.json';
@@ -209,24 +209,37 @@
       if (raw.remote && typeof raw.remote === 'object') {
         REMOVED_ORIGINAL_IDS.forEach(id => delete raw.remote[id]);
         const needAudioReset = Number(raw.cacheSchema || 0) < CACHE_SCHEMA;
-        if (needAudioReset) {
-          // One-time cleanup of stale/unplayable cached audio URLs (e.g., direct HK JOOX FLAC, Kuwo 410)
-          // while preserving 100% of user favorites, playlists, and track titles!
-          Object.values(raw.remote).forEach(t => {
-            if (!t || !t.isRemote) return;
+        const iosNow = document.documentElement.classList.contains('platform-ios');
+        Object.values(raw.remote).forEach(t => {
+          if (!t || !t.isRemote) return;
+          delete t._failoverCount;
+          delete t._reexpandedMissing;
+          delete t._upgradingShortPreview;
+          const badIosFlac = iosNow && (/\.flac(\?|$)/i.test(String(t.audioUrl || '')) || /\bflac\b/i.test(String(t.qualityTag || '')));
+          if (needAudioReset || badIosFlac) {
             t.audioUrl = '';
+            delete t.qualityTag;
             delete t.feedExpireAt;
             delete t._fullUpgradeExhausted;
             delete t._expanded;
             t.activeCandidateIndex = 0;
-            if (Array.isArray(t.candidates)) {
-              t.candidates = t.candidates
-                .filter(c => c && SOURCE_ORDER.includes(c.source))
-                .map(c => Object.assign({}, c, { audioUrl: c.source === 'apple' ? c.audioUrl : '' }));
-              t.candidates.sort((a, b) => SOURCE_ORDER.indexOf(a.source) - SOURCE_ORDER.indexOf(b.source));
-            }
-          });
-        }
+          }
+          if (Array.isArray(t.candidates)) {
+            t.candidates = t.candidates
+              .filter(c => c && SOURCE_ORDER.includes(c.source))
+              .map(c => {
+                const cc = Object.assign({}, c);
+                delete cc._bad;
+                delete cc._isShortPreview;
+                if (needAudioReset || (iosNow && (/\.flac(\?|$)/i.test(String(cc.audioUrl || '')) || /\bflac\b/i.test(String(cc.qualityTag || ''))))) {
+                  if (cc.source !== 'apple') cc.audioUrl = '';
+                  delete cc.qualityTag;
+                }
+                return cc;
+              });
+            t.candidates.sort((a, b) => SOURCE_ORDER.indexOf(a.source) - SOURCE_ORDER.indexOf(b.source));
+          }
+        });
         state.remote = raw.remote;
       }
       if (raw.sources && typeof raw.sources === 'object') {
@@ -248,11 +261,15 @@
         if (!t) return t;
         const copy = Object.assign({}, t);
         delete copy.lyrics;
+        delete copy._failoverCount;
+        delete copy._reexpandedMissing;
+        delete copy._upgradingShortPreview;
         if (copy.lyricsState === 'loading') copy.lyricsState = '';
         if (Array.isArray(copy.candidates)) {
           copy.candidates = copy.candidates.map(c => {
             const cc = Object.assign({}, c);
             delete cc.rawLrc;
+            delete cc._bad;
             return cc;
           });
         }
@@ -351,7 +368,21 @@
     return str;
   }
 
+  function isIOSClient() {
+    return document.documentElement.classList.contains('platform-ios');
+  }
+
+  function isFlacUrl(u) {
+    return /\.flac(\?|$)/i.test(String(u || ''));
+  }
+
+  function isUnsupportedAudioUrl(u, qualityTag = '') {
+    if (!isIOSClient()) return false;
+    return isFlacUrl(u) || /\bflac\b/i.test(String(qualityTag || ''));
+  }
+
   function getGdBitrateChain(q) {
+    if (isIOSClient()) return ['320', '192', '128'];
     if (q === 'hires') return ['999', '740', '320', '192', '128'];
     if (q === 'flac') return ['740', '999', '320', '192', '128'];
     if (q === '320') return ['320', '192', '128'];
@@ -403,7 +434,61 @@
     '戲': '戏', '場': '场', '館': '馆', '園': '园', '廳': '厅', '層': '层', '網': '网',
     '絡': '络', '機': '机', '盤': '盘', '錄': '录', '轉': '转', '換': '换', '選': '选',
     '擇': '择', '決': '决', '義': '义', '懷': '怀', '驚': '惊', '飄': '飘', '閉': '闭',
-    '鎖': '锁', '鑰': '钥', '夢': '梦', '無': '无', '盡': '尽', '歸': '归', '塵': '尘'
+    '鎖': '锁', '鑰': '钥', '無': '无', '盡': '尽', '歸': '归', '塵': '尘',
+    '遊': '游', '運': '运', '連': '连', '遙': '遥', '遲': '迟', '遺': '遗', '邁': '迈',
+    '癡': '痴', '瘋': '疯', '療': '疗', '殘': '残', '滅': '灭', '燒': '烧', '熱': '热',
+    '濕': '湿', '灑': '洒', '濱': '滨', '淺': '浅', '滿': '满', '滾': '滚', '漸': '渐',
+    '煙': '烟', '燭': '烛', '燦': '灿', '爛': '烂', '燒': '烧', '爐': '炉', '牆': '墙',
+    '牽': '牵', '猶': '犹', '獄': '狱', '獅': '狮', '獵': '猎', '獸': '兽', '獻': '献',
+    '環': '环', '瓊': '琼', '產': '产', '異': '异', '監': '监', '眾': '众', '矚': '嘱',
+    '碼': '码', '確': '确', '礙': '碍', '禱': '祷', '種': '种', '稱': '称', '穩': '稳',
+    '窮': '穷', '競': '竞', '築': '筑', '箏': '筝', '簡': '简', '範': '范', '籠': '笼',
+    '簽': '签', '籟': '籁', '糧': '粮', '聯': '联', '聰': '聪', '職': '职', '膩': '腻',
+    '臨': '临', '臺': '台', '舉': '举', '艱': '艰', '蒼': '苍', '蘋': '苹', '處': '处',
+    '虛': '虚', '虧': '亏', '螢': '萤', '蟲': '虫', '蠻': '蛮', '衝': '冲', '補': '补',
+    '製': '制', '複': '复', '襲': '袭', '規': '规', '視': '视', '覺': '觉', '覽': '览',
+    '觀': '观', '觸': '触', '計': '计', '訊': '讯', '討': '讨', '託': '托', '設': '设',
+    '訪': '访', '證': '证', '評': '评', '訴': '诉', '試': '试', '該': '该', '詳': '详',
+    '誇': '夸', '誌': '志', '認': '认', '誕': '诞', '誘': '诱', '誠': '诚', '誤': '误',
+    '調': '调', '談': '谈', '請': '请', '論': '论', '諾': '诺', '謀': '谋', '謂': '谓',
+    '謎': '谜', '謹': '谨', '識': '识', '譜': '谱', '譯': '译', '議': '议', '護': '护',
+    '譽': '誉', '變': '变', '讚': '赞', '豐': '丰', '貓': '猫', '賓': '宾', '贈': '赠',
+    '趕': '赶', '跡': '迹', '踐': '践', '躍': '跃', '蹤': '踪', '軌': '轨', '軟': '软',
+    '較': '较', '載': '载', '輔': '辅', '輕': '轻', '輛': '辆', '輩': '辈', '輪': '轮',
+    '輯': '辑', '輸': '输', '轟': '轰', '辭': '辞', '辦': '办', '辯': '辩', '農': '农',
+    '鄰': '邻', '醜': '丑', '醫': '医', '釋': '释', '針': '针', '釣': '钓', '鈴': '铃',
+    '錦': '锦', '錫': '锡', '鋼': '钢', '錢': '钱', '鍵': '键', '鑑': '鉴', '問': '问',
+    '閒': '闲', '悶': '闷', '聞': '闻', '閣': '阁', '閱': '阅', '闊': '阔', '陣': '阵',
+    '陪': '陪', '陸': '陆', '隊': '队', '階': '阶', '隨': '随', '險': '险', '隱': '隐',
+    '隻': '只', '雜': '杂', '雞': '鸡', '靈': '灵', '韻': '韵', '響': '响', '頁': '页',
+    '頂': '顶', '項': '项', '順': '顺', '須': '须', '頌': '颂', '預': '预', '頓': '顿',
+    '領': '领', '頻': '频', '顆': '颗', '題': '题', '額': '额', '顧': '顾', '顫': '颤',
+    '顯': '显', '飲': '饮', '飯': '饭', '飾': '饰', '飽': '饱', '養': '养', '馳': '驰',
+    '驅': '驱', '駕': '驾', '駛': '驶', '騎': '骑', '騙': '骗', '騷': '骚', '驗': '验',
+    '驕': '骄', '髮': '发', '鬆': '松', '鬥': '斗', '鬧': '闹', '鬱': '郁', '鮮': '鲜',
+    '鯨': '鲸', '鴉': '鸦', '鴨': '鸭', '鵝': '鹅', '鵬': '鹏', '鶴': '鹤', '鷹': '鹰',
+    '鹹': '咸', '麵': '面', '黨': '党', '齒': '齿', '齡': '龄', '龜': '龟', '捨': '舍',
+    '緣': '缘', '絕': '绝', '結': '结', '絲': '丝', '緊': '紧', '緒': '绪', '練': '练',
+    '編': '编', '緩': '缓', '縮': '缩', '縱': '纵', '績': '绩', '織': '织', '繞': '绕',
+    '繪': '绘', '繼': '继', '續': '续', '纖': '纤', '纜': '缆', '負': '负', '財': '财',
+    '貧': '贫', '貨': '货', '貪': '贪', '責': '责', '貴': '贵', '買': '买', '費': '费',
+    '賀': '贺', '資': '资', '賞': '赏', '賣': '卖', '質': '质', '賭': '赌', '賴': '赖',
+    '賺': '赚', '賽': '赛', '贏': '赢', '贖': '赎', '寵': '宠', '審': '审', '寬': '宽',
+    '寧': '宁', '專': '专', '尋': '寻', '導': '导', '屬': '属', '崗': '岗', '嶽': '岳',
+    '嶼': '屿', '巔': '巅', '師': '师', '帳': '帐', '幫': '帮', '彈': '弹', '彎': '弯',
+    '徹': '彻', '徵': '征', '徑': '径', '復': '复', '懺': '忏', '懸': '悬', '懼': '惧',
+    '擔': '担', '據': '据', '擠': '挤', '擱': '搁', '擲': '掷', '擴': '扩', '擺': '摆',
+    '擾': '扰', '攜': '携', '攝': '摄', '攤': '摊', '攪': '搅', '攬': '揽', '敘': '叙',
+    '敵': '敌', '數': '数', '斂': '敛', '斷': '断', '晝': '昼', '暈': '晕', '暉': '晖',
+    '暢': '畅', '暫': '暂', '曉': '晓', '曖': '暧', '曠': '旷', '朧': '胧', '極': '极',
+    '構': '构', '楓': '枫', '業': '业', '標': '标', '橫': '横', '檔': '档', '檢': '检',
+    '櫻': '樱', '欄': '栏', '權': '权', '殞': '陨', '殤': '伤', '漢': '汉', '決': '决',
+    '沒': '没', '沖': '冲', '減': '减', '渦': '涡', '測': '测', '渾': '浑', '湧': '涌',
+    '湯': '汤', '準': '准', '溝': '沟', '滄': '沧', '滯': '滞', '濾': '滤', '濫': '滥',
+    '灘': '滩', '燙': '烫', '爺': '爷', '獎': '奖', '卻': '却', '壓': '压', '壞': '坏',
+    '堅': '坚', '執': '执', '塵': '尘', '境': '境', '墮': '堕', '增': '增', '壯': '壮',
+    '夠': '够', '奪': '夺', '奮': '奋', '妝': '妆', '媽': '妈', '婦': '妇', '嬰': '婴',
+    '孫': '孙', '學': '学', '實': '实', '對': '对', '將': '将', '層': '层', '歲': '岁'
   };
   function foldText(str) {
     let s = String(str || '').toLowerCase();
@@ -426,10 +511,39 @@
     return 'data:image/svg+xml,' + encodeURIComponent(svg);
   }
 
-  function coverImgHtml(track) {
+  const coverPreloadCache = new Map();
+  function preloadCoverUrl(url) {
+    const clean = toHttps(url || '');
+    if (!clean || !/^https?:/i.test(clean) || coverPreloadCache.has(clean)) return;
+    if (coverPreloadCache.size > 48) {
+      const oldest = coverPreloadCache.keys().next().value;
+      coverPreloadCache.delete(oldest);
+    }
+    const img = new Image();
+    img.decoding = 'async';
+    img.referrerPolicy = 'no-referrer';
+    img.src = clean;
+    coverPreloadCache.set(clean, img);
+  }
+
+  function preloadAdjacentCovers() {
+    const list = (state.queue.length > 1 && state.currentTrackId)
+      ? state.queue.map(getTrackById).filter(Boolean)
+      : state.dailyTracks;
+    if (!list.length) return;
+    const curId = state.currentTrackId || state.dailyTracks[state.feedIndex]?.id;
+    const curIdx = Math.max(0, list.findIndex(t => t.id === curId));
+    [0, 1, 2, 3, 4, -1, -2].forEach(offset => {
+      const t = list[(curIdx + offset + list.length) % list.length];
+      if (t && t.coverUrl) preloadCoverUrl(t.coverUrl);
+    });
+  }
+
+  function coverImgHtml(track, eager = false) {
     const fb = coverDataUri(track.title);
     const src = track.coverUrl ? escapeHtml(track.coverUrl) : fb;
-    return `<img src="${src}" alt="" loading="lazy" onerror="this.onerror=null;this.src='${fb}'" />`;
+    const loadAttr = eager ? 'loading="eager" fetchpriority="high"' : 'loading="lazy"';
+    return `<img src="${src}" alt="" ${loadAttr} decoding="async" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='${fb}'" />`;
   }
 
   let toastTimer = null;
@@ -575,11 +689,12 @@
   async function resolveQishui(cand) {
     const base = getQishuiBase();
     const tid = cand.meta?.trackId || cand.sourceId;
+    const reqQuality = isIOSClient() ? '320' : state.quality;
     try {
-      const d = await fetchJSON(`${base}/download/url?${new URLSearchParams({ track_id: tid, quality: state.quality })}`, 7000, qishuiHeaders());
+      const d = await fetchJSON(`${base}/download/url?${new URLSearchParams({ track_id: tid, quality: reqQuality })}`, 7000, qishuiHeaders());
       const info = d?.data || d || {};
       const url = info.url || info.play_url || '';
-      if (url) {
+      if (url && !isUnsupportedAudioUrl(url, info.quality || info.format || '')) {
         cand.audioUrl = toHttps(url);
         cand.preview = !!info.preview || /试听/.test(info.quality || '');
         cand.qualityTag = info.quality || info.format || (cand.preview ? '试听 60s' : (/\bflac\b/i.test(url) ? '无损 FLAC' : '高音质'));
@@ -716,7 +831,8 @@
   async function resolveNetease(cand) {
     const base = state.sources.netease.endpoint;
     const id = String(cand.meta?.urlId || cand.sourceId);
-    const chain = getGdBitrateChain(state.quality);
+    const isIOS = isIOSClient();
+    const chain = getGdBitrateChain(isIOS ? '320' : state.quality);
     let previewBackup = null;
 
     if (Date.now() > gdBlockedUntil) {
@@ -725,6 +841,7 @@
         try {
           const d = await fetchJSON(`${base}?${new URLSearchParams({ types: 'url', source: 'netease', id, br })}`, 3800);
           if (d && d.url) {
+            if (isIOS && isFlacUrl(d.url)) continue;
             cand.audioUrl = toHttps(d.url);
             cand.preview = false;
             cand.qualityTag = formatGdQualityTag(d.url, d.br, br);
@@ -740,12 +857,15 @@
 
     // Fallback 1: vkeys NetEase URL resolver
     if (!cand.audioUrl) {
-      const vkQuality = (state.quality === 'hires' || state.quality === 'flac') ? ['5', '4', '3'] : (state.quality === '320' ? ['4', '3'] : ['3']);
+      const vkQuality = isIOS
+        ? ['4', '3']
+        : ((state.quality === 'hires' || state.quality === 'flac') ? ['5', '4', '3'] : (state.quality === '320' ? ['4', '3'] : ['3']));
       for (const q of vkQuality) {
         try {
           const d = await fetchJSON(`https://api.vkeys.cn/v2/music/netease?${new URLSearchParams({ id, quality: q })}`, 4500);
           const u = d?.data?.url;
           if (u) {
+            if (isIOS && isFlacUrl(u)) continue;
             const tag = d?.data?.quality || (/\.flac/i.test(u) ? '无损 FLAC' : '高音质');
             const isPrev = /试听/.test(tag) || (Number(d?.data?.size || 0) > 0 && Number(d?.data?.size || 0) < 700000);
             if (!cand.coverUrl && d?.data?.cover) cand.coverUrl = toHttps(d.data.cover);
@@ -765,9 +885,9 @@
     // Fallback 2: Worker /netease-url (exposes NetEase freeTrialInfo accurately)
     if (!cand.audioUrl && state.workerUrl && id) {
       try {
-        const r = await fetchJSON(`${state.workerUrl}/netease-url?${new URLSearchParams({ id, quality: state.quality })}`, 4500);
+        const r = await fetchJSON(`${state.workerUrl}/netease-url?${new URLSearchParams({ id, quality: isIOS ? '320' : state.quality })}`, 4500);
         const info = r?.data;
-        if (info?.url) {
+        if (info?.url && !(isIOS && isFlacUrl(info.url))) {
           if (info.preview) {
             if (!previewBackup) previewBackup = { url: toHttps(info.url), tag: info.quality || '试听 30s', preview: true };
           } else {
@@ -788,19 +908,20 @@
         const timer = setTimeout(() => ctrl.abort(), 4500);
         const r = await fetch(metingUrl, { method: 'HEAD', signal: ctrl.signal, redirect: 'follow' }).catch(() => null);
         clearTimeout(timer);
-        if (r && r.ok && r.url && !/\.m4a\?0$/i.test(r.url)) {
-          const cl = Number(r.headers.get('content-length') || 0);
-          const looksShort = cl > 0 && cl < 950000;
-          if (looksShort) {
-            if (!previewBackup) previewBackup = { url: toHttps(r.url), tag: '试听 30s', preview: true };
-          } else {
-            cand.audioUrl = toHttps(r.url);
-            cand.preview = false;
-            cand.qualityTag = '320k MP3';
+        if (r && r.ok && r.url && r.url !== metingUrl && !/\.m4a\?0$/i.test(r.url)) {
+          const ct = String(r.headers.get('content-type') || '').toLowerCase();
+          const isRealAudio = !ct || /audio\/|application\/octet-stream|video\/mp4/.test(ct);
+          if (isRealAudio && !(isIOS && isFlacUrl(r.url))) {
+            const cl = Number(r.headers.get('content-length') || 0);
+            if (cl >= 1100000) {
+              cand.audioUrl = toHttps(r.url);
+              cand.preview = false;
+              cand.qualityTag = '320k MP3';
+            } else {
+              // Short clip or unknown length: strictly keep as previewBackup so verified full JOOX/Qishui ALWAYS wins first!
+              if (!previewBackup) previewBackup = { url: toHttps(r.url), tag: cl > 0 ? '试听 30s' : '备用源', preview: true };
+            }
           }
-        } else if (!r) {
-          // CORS-opaque Meting redirect may be a 30s VIP clip: hold strictly as previewFallback so QQ/JOOX/Qishui full tracks always win first!
-          if (!previewBackup) previewBackup = { url: metingUrl, tag: '可能试听', preview: true };
         }
       } catch (_) {}
     }
@@ -1497,16 +1618,22 @@
       delete cur.feedExpireAt;
       if ((cur._failoverCount || 0) < 5) {
         cur._failoverCount = (cur._failoverCount || 0) + 1;
-        if (cur.activeCandidateIndex + 1 < cur.candidates.length) {
-          cur.activeCandidateIndex++;
-          const nextSrc = SOURCE_LABELS[cur.candidates[cur.activeCandidateIndex].source] || '备用音源';
+        // Find ANY remaining non-bad candidate (wrapping around so failing netease at end tries QQ/JOOX at index 0!)
+        const nextIdx = cur.candidates.findIndex((c, i) => i !== cur.activeCandidateIndex && c && !c._bad && !c._isShortPreview);
+        if (nextIdx >= 0) {
+          cur.activeCandidateIndex = nextIdx;
+          const nextSrc = SOURCE_LABELS[cur.candidates[nextIdx].source] || '备用音源';
           showToast(`${reason || '当前音源不可用'}，已自动切换至 ${nextSrc}…`);
           startAudioForTrack(cur, true, null, true);
           return true;
         }
-        if (!cur._expanded) {
-          cur.activeCandidateIndex = cur.candidates.length;
-          showToast(`${reason || '当前音源不可用'}，正在跨平台匹配可播源…`);
+        const hasQQ = cur.candidates.some(c => c.source === 'qq');
+        const hasJoox = cur.candidates.some(c => c.source === 'joox');
+        if (!cur._expanded || (!cur._reexpandedMissing && (!hasQQ || !hasJoox))) {
+          cur._expanded = false;
+          cur._reexpandedMissing = true;
+          cur.activeCandidateIndex = 0;
+          showToast(`${reason || '当前音源不可用'}，正在跨平台匹配完整版…`);
           startAudioForTrack(cur, true, null, true);
           return true;
         }
@@ -1711,7 +1838,7 @@
     if (!track || !track.isRemote) return track?.audioUrl || '';
     const nowSec = Math.floor(Date.now() / 1000);
     const freshResolved = track._resolvedAt && (Date.now() - track._resolvedAt < 20 * 60 * 1000);
-    if (!forceResolve && track.audioUrl && !isDeadUrl(track.audioUrl)) {
+    if (!forceResolve && track.audioUrl && !isDeadUrl(track.audioUrl) && !isUnsupportedAudioUrl(track.audioUrl, track.qualityTag)) {
       const exp = Number(track.feedExpireAt || 0);
       const notExpired = exp ? (exp > nowSec + 20) : (freshResolved || !track._resolvedAt);
       const activeCand = Array.isArray(track.candidates) ? track.candidates[track.activeCandidateIndex || 0] : null;
@@ -1733,9 +1860,20 @@
       if (checkToken && checkToken() === false) return false;
       const tKey = foldText(track.title);
       const aKey = primaryArtistKey(track.artist);
-      // Merge candidates from ALL same-title groups (preferring artist match first, then any same-title group!)
-      const titleMatches = merged.filter(m => m._tKey === tKey);
-      const exactArtistMatches = aKey ? titleMatches.filter(m => !m._aKey || m._aKey.includes(aKey) || aKey.includes(m._aKey) || (aKey.length >= 2 && m._aKey.length >= 2 && aKey[0] === m._aKey[0])) : titleMatches;
+      const isArtistMatch = m => !aKey || !m._aKey || m._aKey.includes(aKey) || aKey.includes(m._aKey) || (aKey.length >= 2 && m._aKey.length >= 2 && aKey[0] === m._aKey[0]);
+      // Match exact folded title OR same-artist + same-length title sharing >= 1 char (handles any rare unmapped Traditional chars!)
+      const isFuzzyTitleMatch = m => {
+        if (m._tKey === tKey) return true;
+        if (!tKey || !m._tKey || !isArtistMatch(m)) return false;
+        if (m._tKey.length === tKey.length && tKey.length >= 3) {
+          let shared = 0;
+          for (let i = 0; i < tKey.length; i++) if (m._tKey[i] === tKey[i]) shared++;
+          if (shared >= Math.max(1, Math.floor(tKey.length / 3))) return true;
+        }
+        return false;
+      };
+      const titleMatches = merged.filter(isFuzzyTitleMatch);
+      const exactArtistMatches = aKey ? titleMatches.filter(isArtistMatch) : titleMatches;
       const pickedGroups = exactArtistMatches.length ? exactArtistMatches : (titleMatches.length ? titleMatches : merged.slice(0, 1));
       const newCands = pickedGroups.flatMap(g => g.candidates || []);
       if (newCands.length) {
@@ -1792,12 +1930,13 @@
         if (!cand || cand._isShortPreview || cand._bad) return null;
         let url = '';
         const feedExp = Number(cand.meta?.feedExpireAt || 0);
-        if (cand.audioUrl && !isDeadUrl(cand.audioUrl) && (!RESOLVERS[cand.source] || (feedExp && feedExp > nowSec + 20))) {
+        const cachedOk = cand.audioUrl && !isDeadUrl(cand.audioUrl) && !isUnsupportedAudioUrl(cand.audioUrl, cand.qualityTag);
+        if (cachedOk && (!RESOLVERS[cand.source] || (feedExp && feedExp > nowSec + 20))) {
           url = cand.audioUrl;
         } else if (RESOLVERS[cand.source]) {
           try { url = await RESOLVERS[cand.source](cand); } catch (_) { url = ''; }
         }
-        if (!url || isDeadUrl(url)) return null;
+        if (!url || isDeadUrl(url) || isUnsupportedAudioUrl(url, cand.qualityTag)) return null;
         return { i, cand, url, isPrev: isCandidatePreview(cand, url, track) };
       };
 
@@ -1862,9 +2001,10 @@
         return 'none';
       };
 
-      const startIdx = track.activeCandidateIndex || 0;
+      const startIdx = Math.min(Math.max(0, track.activeCandidateIndex || 0), Math.max(0, track.candidates.length - 1));
       const idxList1 = [];
       for (let i = startIdx; i < track.candidates.length; i++) idxList1.push(i);
+      for (let i = 0; i < startIdx; i++) idxList1.push(i);
       const status1 = await tryIndices(idxList1);
       if (status1 === 'aborted') return '';
 
@@ -1948,13 +2088,16 @@
     if (resetTime) {
       state.currentTime = 0;
       state.duration = track.duration || 0;
+      updateProgressUI();
     } else if (typeof seekTarget === 'number') {
       state.currentTime = seekTarget;
+      updateProgressUI();
     }
 
     const nowSec = Math.floor(Date.now() / 1000);
     const feedExpired = Number(track.feedExpireAt || 0) > 0 && Number(track.feedExpireAt) <= nowSec + 20;
-    const needsResolve = track.isRemote && (forceResolve || !track.audioUrl || feedExpired || isDeadUrl(track.audioUrl));
+    const unsupportedOnIOS = isUnsupportedAudioUrl(track.audioUrl, track.qualityTag);
+    const needsResolve = track.isRemote && (forceResolve || !track.audioUrl || feedExpired || unsupportedOnIOS || isDeadUrl(track.audioUrl));
 
     if (waAudio && waAudio !== activeAudio) { try { waAudio.pause(); } catch (_) {} }
     if (needsResolve) {
@@ -2513,7 +2656,7 @@
     const track = getTrackById(trackId);
     if (!track) return;
     const nowSec = Math.floor(Date.now() / 1000);
-    const hasReadyUrl = !opts.forceResolve && !!track.audioUrl && !isDeadUrl(track.audioUrl) && (!track.feedExpireAt || Number(track.feedExpireAt) > nowSec + 20);
+    const hasReadyUrl = !opts.forceResolve && !!track.audioUrl && !isDeadUrl(track.audioUrl) && !isUnsupportedAudioUrl(track.audioUrl, track.qualityTag) && (!track.feedExpireAt || Number(track.feedExpireAt) > nowSec + 20);
     unlockMobileAudio(hasReadyUrl);
     track._failoverCount = 0;
     if (track.isRemote && !opts.keepCandidate && opts.forceResolve) track.activeCandidateIndex = 0;
@@ -2521,6 +2664,9 @@
     if (queueAdded) state.queue.push(trackId);
     state.currentTrackId = trackId;
     state.isPlaying = true;
+    state.currentTime = 0;
+    state.duration = track.duration || 0;
+    updateProgressUI();
     const now = new Date();
     const tStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
     state.history = [{ id: trackId, playedAt: tStr }, ...state.history.filter(h => h.id !== trackId)].slice(0, 40);
@@ -2819,7 +2965,7 @@
       const key = `${track.id}|${track.coverUrl || ''}`;
       if ($('feed-cover').dataset.key !== key) {
         $('feed-cover').dataset.key = key;
-        $('feed-cover').innerHTML = coverImgHtml(track);
+        $('feed-cover').innerHTML = coverImgHtml(track, true);
       }
     }
     if ($('feed-art-frame')) $('feed-art-frame').classList.toggle('paused', !isCurrentPlaying);
@@ -2837,9 +2983,12 @@
     if (state.view === 'home' && track.coverUrl) {
       document.documentElement.style.setProperty('--art-bg', `url("${track.coverUrl}")`);
     }
-    if ($('feed-time-tot') && !state.duration && track.duration) {
-      $('feed-time-tot').textContent = fmtTime(track.duration);
-    }
+    const isCur = state.currentTrackId === track.id;
+    const displayDur = isCur ? (state.duration || track.duration || 0) : (track.duration || 0);
+    const displayCur = isCur ? (state.currentTime || 0) : 0;
+    if ($('feed-time-cur')) $('feed-time-cur').textContent = fmtTime(displayCur);
+    if ($('feed-time-tot')) $('feed-time-tot').textContent = fmtTime(displayDur);
+    preloadAdjacentCovers();
   }
 
   function renderDailyGrid() { renderFeedCard(); }
@@ -3416,7 +3565,7 @@
     const candCount = Array.isArray(track.candidates) ? track.candidates.length : 0;
     $('dock-title').textContent = track.title;
     $('dock-artist').textContent = `${track.artist} · ${srcName}${qSuffix}`;
-    $('dock-cover').innerHTML = coverImgHtml(track);
+    $('dock-cover').innerHTML = coverImgHtml(track, true);
 
     $('player-title').textContent = track.title;
     $('player-artist').textContent = track.artist;
@@ -3425,7 +3574,7 @@
       ? `当前音源：${srcName}${qSuffix}（共 ${candCount} 源）`
       : `当前音源：${srcName}${qSuffix}`;
     $('switch-source-btn').classList.toggle('hidden', candCount < 2);
-    $('player-cover').innerHTML = coverImgHtml(track);
+    $('player-cover').innerHTML = coverImgHtml(track, true);
     document.documentElement.style.setProperty('--art-bg', track.coverUrl ? `url("${track.coverUrl}")` : 'none');
 
     const isFav = state.favorites.includes(track.id);
@@ -3855,16 +4004,30 @@
     if (!stage || !card || !ghost) return;
 
     let active = false, axis = null, x0 = 0, y0 = 0, t0 = 0, dy = 0, stageH = 560, rafId = 0, ghostDir = 0;
+    let commitTimer = null, pendingDir = 0;
 
-    const resetCards = () => {
-      card.classList.remove('dragging');
+    const hardResetCards = () => {
+      card.classList.add('dragging');
+      ghost.classList.add('dragging');
       card.style.transform = '';
       card.style.opacity = '';
-      ghost.classList.remove('dragging');
       ghost.style.visibility = '';
       ghost.style.opacity = '';
       ghost.style.transform = '';
       ghostDir = 0;
+      void card.offsetHeight;
+      card.classList.remove('dragging');
+      ghost.classList.remove('dragging');
+    };
+
+    const flushPendingCommit = () => {
+      if (!commitTimer) return;
+      clearTimeout(commitTimer);
+      commitTimer = null;
+      const d = pendingDir;
+      pendingDir = 0;
+      if (d) stepFeed(d, true);
+      hardResetCards();
     };
 
     const populateGhost = (dir) => {
@@ -3872,7 +4035,7 @@
       ghostDir = dir;
       const nextT = getAdjacentFeedTrack(dir);
       if (!nextT) return;
-      if ($('feed-ghost-cover')) $('feed-ghost-cover').innerHTML = coverImgHtml(nextT);
+      if ($('feed-ghost-cover')) $('feed-ghost-cover').innerHTML = coverImgHtml(nextT, true);
       if ($('feed-ghost-title')) $('feed-ghost-title').textContent = nextT.title || '';
       if ($('feed-ghost-artist')) $('feed-ghost-artist').textContent = nextT.artist || '';
     };
@@ -3882,20 +4045,21 @@
       const dir = dy < 0 ? 1 : -1;
       populateGhost(dir);
       const prog = Math.min(1, Math.abs(dy) / Math.max(1, stageH));
-      const scale = 1 - prog * 0.045;
+      const scale = 1 - prog * 0.04;
       card.classList.add('dragging');
       card.style.transform = `translate3d(0, ${dy}px, 0) scale(${scale.toFixed(4)})`;
-      card.style.opacity = String(Math.max(0.25, 1 - prog * 0.72));
+      card.style.opacity = String(Math.max(0, 1 - prog * 1.18));
 
-      const ghostStart = dir > 0 ? stageH * 0.88 : -stageH * 0.88;
+      const ghostStart = dir > 0 ? stageH : -stageH;
       ghost.classList.add('dragging');
       ghost.style.visibility = 'visible';
-      ghost.style.transform = `translate3d(0, ${ghostStart + dy}px, 0) scale(${(0.94 + prog * 0.06).toFixed(4)})`;
-      ghost.style.opacity = String(Math.min(1, 0.15 + prog * 0.85));
+      ghost.style.transform = `translate3d(0, ${ghostStart + dy}px, 0)`;
+      ghost.style.opacity = String(Math.min(1, 0.25 + prog * 0.85));
     };
 
     const start = (cx, cy, target) => {
       if (target && target.closest('input, button.feed-badge, .feed-controls-row, .feed-rail')) return false;
+      flushPendingCommit();
       active = true;
       axis = null;
       dy = 0;
@@ -3930,26 +4094,37 @@
       dockSuppressClickUntil = Date.now() + 220;
       const dt = Math.max(1, Date.now() - t0);
       const velocity = Math.abs(dy) / dt;
-      const commit = Math.abs(dy) > stageH * 0.15 || (Math.abs(dy) > 26 && velocity > 0.28);
+      const commit = Math.abs(dy) > stageH * 0.14 || (Math.abs(dy) > 24 && velocity > 0.26);
 
       if (!commit) {
-        resetCards();
+        card.classList.remove('dragging');
+        ghost.classList.remove('dragging');
+        card.style.transform = '';
+        card.style.opacity = '';
+        ghost.style.opacity = '0';
+        ghost.style.transform = `translate3d(0, ${dy < 0 ? stageH : -stageH}px, 0)`;
+        setTimeout(hardResetCards, 220);
         return;
       }
 
       const dir = dy < 0 ? 1 : -1;
-      const exitY = dir > 0 ? -stageH * 0.92 : stageH * 0.92;
+      const exitY = dir > 0 ? -stageH : stageH;
       card.classList.remove('dragging');
       ghost.classList.remove('dragging');
-      card.style.transform = `translate3d(0, ${exitY}px, 0) scale(0.93)`;
+      card.style.transform = `translate3d(0, ${exitY}px, 0) scale(0.95)`;
       card.style.opacity = '0';
-      ghost.style.transform = 'translate3d(0, 0, 0) scale(1)';
+      ghost.style.visibility = 'visible';
+      ghost.style.transform = 'translate3d(0, 0, 0)';
       ghost.style.opacity = '1';
 
-      setTimeout(() => {
-        resetCards();
-        stepFeed(dir, true);
-      }, 210);
+      pendingDir = dir;
+      commitTimer = setTimeout(() => {
+        commitTimer = null;
+        const d = pendingDir;
+        pendingDir = 0;
+        if (d) stepFeed(d, true);
+        hardResetCards();
+      }, 200);
     };
 
     stage.addEventListener('touchstart', e => {

@@ -1,6 +1,6 @@
 {
-  "version": "2026.12.23.12",
-  "build": 2026122312,
+  "version": "2026.12.23.13",
+  "build": 2026122313,
   "nativeBuild": 6,
   "apkUrl": "https://api.noirluxe.dpdns.org/apk/latest.apk",
   "apkFallbackUrls": [
@@ -8,6 +8,6 @@
     "https://wget.la/https://github.com/DoDoXo/NOIR-LUXE/releases/download/latest/NOIR-LUXE-android.apk",
     "https://github.com/DoDoXo/NOIR-LUXE/releases/download/latest/NOIR-LUXE-android.apk"
   ],
-  "notes": "全新汽水 × Apple Music 质感上下滑全屏沉浸推荐流（支持封面氛围背景与双槽位秒切）；歌单合并进「我的」并精简为 3 Tab 极简底栏；补全 200 项繁简体映射并优化 QQ 秒失败回退，彻底修复成龙《我有我路向》等港台经典错失 320k 完整版问题",
+  "notes": "修复 iOS 端网易云/汽水 FLAC 无法播放并自动切换 QQ/JOOX 完整版（如王杰《一场游戏一场梦》）；修复快速上下滑切歌时封面黑屏、进度条残影、双重按钮重叠；净化推荐流曲库",
   "apkRequired": false
 }
