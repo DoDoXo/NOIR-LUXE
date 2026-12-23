@@ -1,12 +1,13 @@
 {
-  "version": "2026.12.23.7",
-  "build": 2026122307,
-  "nativeBuild": 4,
-  "apkUrl": "https://gh-proxy.com/https://github.com/DoDoXo/NOIR-LUXE/releases/download/latest/NOIR-LUXE-android.apk",
+  "version": "2026.12.23.8",
+  "build": 2026122308,
+  "nativeBuild": 5,
+  "apkUrl": "https://api.noirluxe.dpdns.org/apk/latest.apk",
   "apkFallbackUrls": [
+    "https://gh-proxy.com/https://github.com/DoDoXo/NOIR-LUXE/releases/download/latest/NOIR-LUXE-android.apk",
     "https://wget.la/https://github.com/DoDoXo/NOIR-LUXE/releases/download/latest/NOIR-LUXE-android.apk",
     "https://github.com/DoDoXo/NOIR-LUXE/releases/download/latest/NOIR-LUXE-android.apk"
   ],
-  "notes": "已启用专属自定义域名 https://api.noirluxe.dpdns.org 加速汽水与跨源解析，iOS 端可免代理直连",
-  "apkRequired": false
+  "notes": "音乐播放器正式绑定短主域名 https://noirluxe.dpdns.org；优化安卓应用内自建加速下载、实时网速显示、自动清理旧包与 WebView 彻底清缓存热更",
+  "apkRequired": true
 }

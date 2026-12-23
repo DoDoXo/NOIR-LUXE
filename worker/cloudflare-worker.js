@@ -409,6 +409,23 @@ async function handleMediaProxy(targetUrl, request) {
   return new Response(upstream.body, { status: upstream.status, headers: respHeaders });
 }
 
+async function handleApkProxy(request) {
+  const target = 'https://github.com/DoDoXo/NOIR-LUXE/releases/download/latest/NOIR-LUXE-android.apk';
+  const reqHeaders = new Headers({ 'User-Agent': DESKTOP_UA });
+  const range = request.headers.get('Range');
+  if (range) reqHeaders.set('Range', range);
+  const upstream = await fetch(target, { headers: reqHeaders, redirect: 'follow' });
+  const respHeaders = new Headers(CORS_HEADERS);
+  respHeaders.set('Content-Type', 'application/vnd.android.package-archive');
+  respHeaders.set('Content-Disposition', 'attachment; filename="NOIR-LUXE-android.apk"');
+  respHeaders.set('Cache-Control', 'no-cache');
+  for (const h of ['Content-Length', 'Content-Range', 'Accept-Ranges']) {
+    const val = upstream.headers.get(h);
+    if (val) respHeaders.set(h, val);
+  }
+  return new Response(upstream.body, { status: upstream.status, headers: respHeaders });
+}
+
 export default {
   async fetch(request, env, ctx) {
     if (request.method === 'OPTIONS') {
@@ -444,6 +461,9 @@ export default {
     if (path === '/proxy') {
       const target = url.searchParams.get('url') || '';
       return handleMediaProxy(target, request);
+    }
+    if (path === '/apk/latest.apk') {
+      return handleApkProxy(request);
     }
     if (path === '/apple-search') {
       const term = url.searchParams.get('term') || '';

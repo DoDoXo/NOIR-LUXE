@@ -2,11 +2,11 @@
   'use strict';
 
   const STORE_KEY = 'noir-luxe-ios27-v5';
-  const CLIENT_VERSION = '2026.12.23.7';
-  const CLIENT_BUILD = 2026122307;
+  const CLIENT_VERSION = '2026.12.23.8';
+  const CLIENT_BUILD = 2026122308;
   const PROMPTED_UPDATE_KEY = 'noir-last-prompted-update';
-  const VERSION_CHECK_URL = 'https://dodoxo.github.io/NOIR-LUXE/version.json';
-  const DEFAULT_APK_URL = 'https://gh-proxy.com/https://github.com/DoDoXo/NOIR-LUXE/releases/download/latest/NOIR-LUXE-android.apk';
+  const VERSION_CHECK_URL = 'https://noirluxe.dpdns.org/version.json';
+  const DEFAULT_APK_URL = 'https://api.noirluxe.dpdns.org/apk/latest.apk';
   const SOURCE_ORDER = ['qishui', 'netease', 'joox', 'kuwo', 'qq', 'apple'];
   const SOURCE_LABELS = {
     qishui: '汽水音乐',
@@ -3253,16 +3253,19 @@
     }
     if ($('install-apk-now-btn')) {
       $('install-apk-now-btn').classList.toggle('hidden', !(isAndroid && br && (info.needApk || hasUpd)));
-      $('install-apk-now-btn').textContent = info.needApk ? '下载并覆盖安装 APK' : '重装最新 APK';
+      $('install-apk-now-btn').textContent = info.needApk ? '应用内直接下载并更新' : '重装最新 APK';
     }
     if ($('download-apk-browser-btn')) {
       $('download-apk-browser-btn').href = info.apkUrl || DEFAULT_APK_URL;
-      $('download-apk-browser-btn').classList.toggle('hidden', !(isAndroid && (info.needApk || !br)));
+      $('download-apk-browser-btn').classList.toggle('hidden', !(isAndroid && !br && (info.needApk || hasUpd)));
       $('download-apk-browser-btn').classList.toggle('lg-btn--primary', isAndroid && !br && !!info.needApk);
     }
     if ($('apply-update-now-btn')) {
       $('apply-update-now-btn').textContent = hasUpd ? '立即热更新界面' : '强制刷新缓存';
       $('apply-update-now-btn').classList.toggle('lg-btn--primary', !info.needApk);
+    }
+    if (br && !info.needApk && typeof br.cleanupOldApks === 'function') {
+      try { br.cleanupOldApks(); } catch (_) {}
     }
   }
 
@@ -3309,7 +3312,10 @@
       if ($('install-apk-now-btn')) $('install-apk-now-btn').disabled = false;
     } else if (msg === 'DONE_PROMPT' || msg === 'ERROR') {
       if ($('install-apk-now-btn')) $('install-apk-now-btn').disabled = false;
-      if (msg === 'ERROR') showToast('安装包下载失败，可点“浏览器下载”重试');
+      if (msg === 'ERROR') {
+        $('download-apk-browser-btn')?.classList.remove('hidden');
+        showToast('应用内下载失败，已显示备用“浏览器下载”按钮');
+      }
     }
   };
 
@@ -3344,7 +3350,12 @@
           }
         } catch (_) {}
       }
-      const remote = await fetchJSON(`${VERSION_CHECK_URL}?t=${Date.now()}`, 6500);
+      let remote = null;
+      try {
+        remote = await fetchJSON(`${VERSION_CHECK_URL}?t=${Date.now()}`, 6500);
+      } catch (_) {
+        remote = await fetchJSON(`./version.json?t=${Date.now()}`, 5000);
+      }
       const remoteBuild = Number(remote?.build || 0);
       const remoteNativeBuild = Number(remote?.nativeBuild || 0);
       const installedNativeBuild = getInstalledNativeBuild();
@@ -3406,6 +3417,13 @@
     } catch (_) {}
     const nextUrl = new URL(location.href);
     nextUrl.searchParams.set('v', String(state.updateInfo.latestBuild || Date.now()));
+    const br = getAndroidBridge();
+    if (br && typeof br.clearWebViewCacheAndReload === 'function') {
+      try {
+        br.clearWebViewCacheAndReload(nextUrl.toString());
+        return;
+      } catch (_) {}
+    }
     location.replace(nextUrl.toString());
   }
 

@@ -180,7 +180,9 @@ public class MainActivity extends BridgeActivity {
                         lastPct = pct;
                         double mbRead = read / (1024.0 * 1024.0);
                         double mbTotal = Math.max(mbRead, total / (1024.0 * 1024.0));
-                        emitProgress(pct, String.format("正在高速下载 %.1fMB / %.1fMB", mbRead, mbTotal));
+                        double kbPerSec = elapsed > 200 ? (read / 1024.0) / (elapsed / 1000.0) : 0;
+                        String speedStr = kbPerSec >= 1024 ? String.format("%.1fMB/s", kbPerSec / 1024.0) : String.format("%.0fKB/s", kbPerSec);
+                        emitProgress(pct, String.format("下载中 %.1f / %.1fMB (%s)", mbRead, mbTotal, speedStr));
                     }
                 } else if (lastPct < 0 || read % (256 * 1024) < 32768) {
                     lastPct = 50;
@@ -244,6 +246,37 @@ public class MainActivity extends BridgeActivity {
         @JavascriptInterface
         public void installPendingApk() {
             runOnUiThread(() -> launchApkInstaller(pendingApkFile));
+        }
+
+        @JavascriptInterface
+        public void clearWebViewCacheAndReload(String targetUrl) {
+            runOnUiThread(() -> {
+                if (bridge != null && bridge.getWebView() != null) {
+                    WebView wv = bridge.getWebView();
+                    wv.clearCache(true);
+                    if (targetUrl != null && !targetUrl.isEmpty()) {
+                        wv.loadUrl(targetUrl);
+                    } else {
+                        wv.reload();
+                    }
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void cleanupOldApks() {
+            if (isDownloadingApk || pendingApkFile != null) return;
+            apkExecutor.execute(() -> {
+                try {
+                    File dir = new File(getCacheDir(), "updates");
+                    if (dir.exists() && dir.isDirectory()) {
+                        File[] files = dir.listFiles();
+                        if (files != null) {
+                            for (File f : files) f.delete();
+                        }
+                    }
+                } catch (Exception ignored) {}
+            });
         }
 
         @JavascriptInterface

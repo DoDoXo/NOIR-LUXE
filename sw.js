@@ -1,5 +1,5 @@
 /* NOIR LUXE PWA Service Worker：HTML/CSS/JS 网络优先自动热更，图标/曲库静态资源缓存优先 */
-const CACHE = 'noir-luxe-shell-v10';
+const CACHE = 'noir-luxe-shell-v11';
 const SHELL = [
   './',
   './index.html',

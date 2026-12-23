@@ -3,9 +3,11 @@
   "appName": "NOIR LUXE",
   "webDir": "www",
   "server": {
-    "url": "https://dodoxo.github.io/NOIR-LUXE/",
+    "url": "https://noirluxe.dpdns.org/",
     "cleartext": true,
     "allowNavigation": [
+      "noirluxe.dpdns.org",
+      "api.noirluxe.dpdns.org",
       "dodoxo.github.io"
     ],
     "errorPath": "offline.html"
