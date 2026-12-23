@@ -2,6 +2,9 @@
   'use strict';
 
   const STORE_KEY = 'noir-luxe-ios27-v5';
+  const CLIENT_VERSION = '2026.12.23.3';
+  const CLIENT_BUILD = 2026122303;
+  const VERSION_CHECK_URL = 'https://dodoxo.github.io/NOIR-LUXE/version.json';
   const SOURCE_ORDER = ['qishui', 'netease', 'joox', 'kuwo', 'qq', 'apple'];
   const SOURCE_LABELS = {
     qishui: '汽水音乐',
@@ -163,7 +166,15 @@
     sourceHealth: {},
     lyricsToken: 0,
     playToken: 0,
-    db: null
+    db: null,
+    updateInfo: {
+      hasUpdate: false,
+      latestVersion: CLIENT_VERSION,
+      latestBuild: CLIENT_BUILD,
+      notes: '当前已是最新版本',
+      apkRequired: false,
+      checked: false
+    }
   };
 
   function loadPersisted() {
@@ -2735,8 +2746,19 @@
   }
 
   function initPlatformRuntime() {
+    if (document.documentElement.classList.contains('platform-ios')) {
+      const resetScroll = () => {
+        const tag = (document.activeElement && document.activeElement.tagName) || '';
+        if (tag !== 'INPUT' && tag !== 'TEXTAREA' && (window.scrollY || window.scrollX)) {
+          try { window.scrollTo(0, 0); } catch (_) {}
+        }
+      };
+      document.addEventListener('focusout', () => setTimeout(resetScroll, 60), { passive: true });
+      document.addEventListener('touchend', () => setTimeout(resetScroll, 80), { passive: true });
+    }
     if (document.documentElement.classList.contains('platform-android')) {
       const handleAndroidBack = () => {
+        if (!$('update-modal')?.classList.contains('hidden')) { $('update-modal').classList.add('hidden'); return true; }
         if (!$('settings-modal')?.classList.contains('hidden')) { $('settings-modal').classList.add('hidden'); return true; }
         if (!$('import-playlist-modal')?.classList.contains('hidden')) { $('import-playlist-modal').classList.add('hidden'); return true; }
         if (!$('playlist-modal')?.classList.contains('hidden')) { $('playlist-modal').classList.add('hidden'); return true; }
@@ -2752,6 +2774,85 @@
         }
       });
     }
+  }
+
+  function renderUpdateUI() {
+    const info = state.updateInfo;
+    const hasUpd = !!info.hasUpdate;
+    [$('update-dot'), $('settings-update-dot'), $('update-modal-dot')].forEach(el => {
+      if (!el) return;
+      el.classList.toggle('has-update', hasUpd);
+      el.classList.toggle('ok', !hasUpd);
+    });
+    if ($('settings-version-label')) $('settings-version-label').textContent = `v${CLIENT_VERSION}`;
+    if ($('update-current-ver')) $('update-current-ver').textContent = `v${CLIENT_VERSION}`;
+    if ($('update-latest-ver')) {
+      $('update-latest-ver').textContent = info.checked
+        ? (hasUpd ? `v${info.latestVersion}（有新版本）` : `v${info.latestVersion}（已是最新）`)
+        : '检测中…';
+    }
+    if ($('update-notes')) {
+      $('update-notes').textContent = info.notes || (hasUpd ? '检测到新版本，点击下方立即刷新更新。' : '当前界面与内核已为最新状态。');
+    }
+    if ($('apply-update-now-btn')) {
+      $('apply-update-now-btn').textContent = hasUpd ? '立即更新到最新版' : '强制刷新缓存';
+    }
+  }
+
+  async function checkAppUpdate(manual = false) {
+    try {
+      let swWaiting = false;
+      if (!isNativeApp() && 'serviceWorker' in navigator) {
+        try {
+          const reg = await navigator.serviceWorker.getRegistration();
+          if (reg) {
+            await reg.update().catch(() => {});
+            swWaiting = !!reg.waiting;
+          }
+        } catch (_) {}
+      }
+      const remote = await fetchJSON(`${VERSION_CHECK_URL}?t=${Date.now()}`, 6500);
+      const remoteBuild = Number(remote?.build || 0);
+      const hasNew = swWaiting || (remoteBuild > CLIENT_BUILD);
+      state.updateInfo = {
+        hasUpdate: hasNew,
+        latestVersion: remote?.version || CLIENT_VERSION,
+        latestBuild: remoteBuild || CLIENT_BUILD,
+        notes: hasNew
+          ? `${remote?.notes || '已发布最新优化版本'}${remote?.apkRequired ? '（建议同步下载最新 APK）' : ''}`
+          : `当前已运行最新版本 v${CLIENT_VERSION}（${remote?.notes || '功能与界面均已最新'}）`,
+        apkRequired: !!remote?.apkRequired,
+        checked: true
+      };
+      renderUpdateUI();
+      if (hasNew && !manual) {
+        showToast(`发现新版本 v${state.updateInfo.latestVersion}，点击右上角红点即可更新`);
+      } else if (manual) {
+        showToast(hasNew ? `发现新版本 v${state.updateInfo.latestVersion}` : '当前已是最新版本');
+      }
+    } catch (_) {
+      state.updateInfo.checked = true;
+      state.updateInfo.notes = '暂时无法连接更新服务器，请检查网络或点击强制刷新重试。';
+      renderUpdateUI();
+      if (manual) showToast('检查更新失败，请检查网络连接');
+    }
+  }
+
+  async function applyAppUpdate() {
+    showToast('正在清理旧缓存并加载最新版本…');
+    try {
+      if ('serviceWorker' in navigator) {
+        const reg = await navigator.serviceWorker.getRegistration();
+        if (reg?.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+      }
+      if ('caches' in window) {
+        const keys = await caches.keys();
+        await Promise.all(keys.map(k => caches.delete(k)));
+      }
+    } catch (_) {}
+    const nextUrl = new URL(location.href);
+    nextUrl.searchParams.set('v', String(state.updateInfo.latestBuild || Date.now()));
+    location.replace(nextUrl.toString());
   }
 
   // =========================================================================
@@ -2845,6 +2946,24 @@
     $('close-import-modal')?.addEventListener('click', closeImportModal);
     $('cancel-import-btn')?.addEventListener('click', closeImportModal);
     $('import-playlist-modal')?.addEventListener('click', e => { if (e.target.id === 'import-playlist-modal') closeImportModal(); });
+    $('paste-import-btn')?.addEventListener('click', async () => {
+      const inp = $('import-playlist-input');
+      if (!inp) return;
+      try {
+        if (navigator.clipboard && navigator.clipboard.readText) {
+          const txt = await navigator.clipboard.readText();
+          if (txt && txt.trim()) {
+            inp.value = txt.trim();
+            inp.focus();
+            showToast('已从剪贴板读取歌单链接/内容');
+            return;
+          }
+        }
+      } catch (_) {}
+      inp.focus();
+      try { document.execCommand('paste'); } catch (_) {}
+      showToast('请长按输入框并点击「粘贴」');
+    });
     $('import-playlist-form')?.addEventListener('submit', async e => {
       e.preventDefault();
       const btn = $('submit-import-playlist-btn');
@@ -2961,6 +3080,23 @@
       persistState();
       showToast(`${state.sources[id].name} 地址已保存`);
     });
+
+    // Update Modal (iOS & Android Live Update Button)
+    const openUpdateModal = () => {
+      renderUpdateUI();
+      $('update-modal')?.classList.remove('hidden');
+      checkAppUpdate(false);
+    };
+    const closeUpdateModal = () => $('update-modal')?.classList.add('hidden');
+    $('open-update-btn')?.addEventListener('click', openUpdateModal);
+    $('settings-update-btn')?.addEventListener('click', () => {
+      $('settings-modal')?.classList.add('hidden');
+      openUpdateModal();
+    });
+    $('close-update-modal')?.addEventListener('click', closeUpdateModal);
+    $('update-modal')?.addEventListener('click', e => { if (e.target.id === 'update-modal') closeUpdateModal(); });
+    $('check-update-now-btn')?.addEventListener('click', () => checkAppUpdate(true));
+    $('apply-update-now-btn')?.addEventListener('click', applyAppUpdate);
 
     // Settings modal & Audio quality / EQ sync
     const openSettingsModal = () => {
@@ -3146,6 +3282,7 @@
       else if (e.key === 'Escape') {
         closePlayerOverlay();
         toggleQueueDrawer(false);
+        $('update-modal')?.classList.add('hidden');
         $('settings-modal')?.classList.add('hidden');
         $('playlist-modal').classList.add('hidden');
         $('import-playlist-modal')?.classList.add('hidden');
@@ -3166,9 +3303,16 @@
   initPlatformRuntime();
   buildDailyList();
   renderAll();
+  renderUpdateUI();
   loadLocalTracks();
 
   if (!isNativeApp() && 'serviceWorker' in navigator && /^https?:$/i.test(location.protocol)) {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
+    navigator.serviceWorker.register('./sw.js').then(reg => {
+      reg.addEventListener('updatefound', () => checkAppUpdate(false));
+    }).catch(() => {});
   }
+  setTimeout(() => checkAppUpdate(false), 1800);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') checkAppUpdate(false);
+  });
 })();

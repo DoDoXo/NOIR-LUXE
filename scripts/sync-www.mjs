@@ -13,6 +13,7 @@ const items = [
   'script.js',
   'ui.js',
   'manifest.webmanifest',
+  'version.json',
   'sw.js',
   'assets',
   'icons'

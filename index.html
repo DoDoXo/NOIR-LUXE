@@ -65,9 +65,11 @@
         var playerArt = isLandscapeMob
           ? Math.round(Math.max(100, Math.min(vh * 0.48, 175)))
           : Math.round(Math.max(112, Math.min(vw * (isCompact ? 0.35 : 0.43), vh * (isCompact ? 0.175 : 0.21), 205)));
-        d.style.setProperty('--app-vh', Math.round(vh) + 'px');
         d.style.setProperty('--card-art-max', cardArtMax + 'px');
         d.style.setProperty('--player-art-size', playerArt + 'px');
+        if (!inputFocused && (window.scrollX || window.scrollY)) {
+          try { window.scrollTo(0, 0); } catch (_) {}
+        }
       };
       window.__updateViewportMetrics();
       document.addEventListener('DOMContentLoaded', function () {
@@ -81,9 +83,15 @@
       window.addEventListener('pageshow', function () {
         requestAnimationFrame(window.__updateViewportMetrics);
       });
+      window.addEventListener('scroll', function () {
+        var tag = (document.activeElement && document.activeElement.tagName) || '';
+        if (tag !== 'INPUT' && tag !== 'TEXTAREA') {
+          try { window.scrollTo(0, 0); } catch (_) {}
+        }
+      }, { passive: true });
     })();
   </script>
-  <link rel="stylesheet" href="style.css?v=20261223b" />
+  <link rel="stylesheet" href="style.css?v=20261223c" />
 </head>
 <body>
   <!-- Lightweight Static Spatial Fluid Backdrop (60fps GPU friendly) -->
@@ -223,6 +231,11 @@
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
           </button>
 
+          <button id="open-update-btn" class="lg-orb" title="检查版本更新" aria-label="检查更新">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+            <span id="update-dot" class="update-dot ok" aria-hidden="true"></span>
+          </button>
+
           <button id="open-settings-btn" class="lg-orb" title="设置与音源状态" aria-label="设置">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1 1.42 1.07H21a2 2 0 1 1 0 4h-.09c-.65.07-1.16.47-1.51 1.07Z"/></svg>
           </button>
@@ -305,12 +318,12 @@
         <!-- VIEW 3: PLAYLISTS & EXTERNAL IMPORT -->
         <section id="view-playlists" class="view">
           <div class="view-fixed-head">
-            <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+            <div class="playlists-actions-bar">
               <form id="create-playlist-form" class="search-capsule lg-surface" style="flex:1;min-width:190px">
                 <input id="new-playlist-name" type="text" maxlength="32" placeholder="输入新歌单名称..." />
                 <button type="submit" class="lg-btn lg-btn--primary lg-btn--sm">新建</button>
               </form>
-              <button type="button" id="open-import-playlist-btn" class="lg-btn lg-btn--primary" style="height:44px">＋ 导入外部歌单</button>
+              <button type="button" id="open-import-playlist-btn" class="lg-btn lg-btn--primary playlists-import-btn">＋ 导入外部歌单</button>
             </div>
           </div>
 
@@ -578,6 +591,17 @@
           </div>
         </div>
 
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-radius:14px;background:rgba(255,255,255,0.06);border:1px solid var(--stroke);font-size:13px;font-weight:650">
+          <div style="display:flex;align-items:center;gap:8px">
+            <span>版本与在线更新</span>
+            <span id="settings-version-label" class="track-pill">v2026.12.23.3</span>
+          </div>
+          <button type="button" id="settings-update-btn" class="lg-btn lg-btn--sm" style="position:relative">
+            <span id="settings-update-dot" class="inline-dot ok"></span>
+            <span>检查更新</span>
+          </button>
+        </div>
+
         <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px">
           <span style="font-size:13px;font-weight:700">内置 6 大音源（已自动就绪）</span>
           <button type="button" id="test-all-sources-btn" class="lg-btn lg-btn--primary lg-btn--sm">一键检测</button>
@@ -637,13 +661,47 @@
       </div>
       <form id="import-playlist-form" style="display:flex;flex-direction:column;gap:10px">
         <input id="import-playlist-name" type="text" maxlength="32" class="input-glass" placeholder="歌单名称（留空自动读取原歌单名）" />
-        <textarea id="import-playlist-input" class="textarea-glass" placeholder="粘贴网易云 / QQ / 汽水音乐歌单分享链接（含 qishui.douyin.com 短链）或歌单 ID，或每行一首：&#10;晴天 - 周杰伦&#10;七里香 - 周杰伦"></textarea>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+          <span style="font-size:11.5px;color:var(--muted)">长按输入框可粘贴，或点右侧一键读取：</span>
+          <button type="button" id="paste-import-btn" class="lg-btn lg-btn--sm">📋 一键粘贴</button>
+        </div>
+        <textarea id="import-playlist-input" class="textarea-glass" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="粘贴网易云 / QQ / 汽水音乐歌单分享链接（含 qishui.douyin.com 短链）或歌单 ID，或每行一首：&#10;晴天 - 周杰伦&#10;七里香 - 周杰伦"></textarea>
         <div id="import-playlist-status" style="font-size:12px;color:var(--muted);min-height:18px"></div>
         <div style="display:flex;gap:8px;justify-content:flex-end">
           <button type="button" id="cancel-import-btn" class="lg-btn lg-btn--sm">取消</button>
           <button type="submit" id="submit-import-playlist-btn" class="lg-btn lg-btn--primary lg-btn--sm">开始导入</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- CHECK UPDATE MODAL -->
+  <div id="update-modal" class="modal-wrap hidden">
+    <div class="modal-card lg-surface" style="max-width:410px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+        <h3 style="margin:0;font-size:18px;font-weight:800">版本检查与热更新</h3>
+        <button id="close-update-modal" class="lg-orb" style="width:32px;height:32px" aria-label="关闭">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:10px;font-size:13px">
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-radius:14px;background:rgba(255,255,255,0.06);border:1px solid var(--stroke)">
+          <span>当前版本</span>
+          <b id="update-current-ver" style="font-family:var(--font-mono)">v2026.12.23.3</b>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-radius:14px;background:rgba(255,255,255,0.06);border:1px solid var(--stroke)">
+          <span>云端最新版本</span>
+          <div style="display:flex;align-items:center;gap:6px">
+            <span id="update-modal-dot" class="inline-dot ok"></span>
+            <b id="update-latest-ver" style="font-family:var(--font-mono)">检测中…</b>
+          </div>
+        </div>
+        <div id="update-notes" style="font-size:12px;color:var(--muted);line-height:1.5;padding:2px 2px 6px">正在连接 GitHub Pages 检测更新…</div>
+        <div style="display:flex;gap:8px;justify-content:flex-end">
+          <button type="button" id="check-update-now-btn" class="lg-btn lg-btn--sm">重新检测</button>
+          <button type="button" id="apply-update-now-btn" class="lg-btn lg-btn--primary lg-btn--sm">刷新到最新版</button>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -669,6 +727,6 @@
 
   <div id="toast" class="toast lg-surface" role="status" aria-live="polite"></div>
 
-  <script src="script.js?v=20261223b"></script>
+  <script src="script.js?v=20261223c"></script>
 </body>
 </html>
