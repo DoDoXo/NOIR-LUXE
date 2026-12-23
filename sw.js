@@ -1,5 +1,5 @@
 /* 声匣 · SONORA PWA Service Worker：HTML/CSS/JS 网络优先自动热更，图标/曲库静态资源缓存优先 */
-const CACHE = 'sonora-shell-v18';
+const CACHE = 'sonora-shell-v19';
 const SHELL = [
   './',
   './index.html',
@@ -7,6 +7,7 @@ const SHELL = [
   './style.css',
   './script.js',
   './manifest.webmanifest',
+  './mv_catalog.json',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/apple-touch-icon.png'
@@ -39,6 +40,8 @@ self.addEventListener('fetch', event => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+  // 动态封面视频直接走网络（带 Range 的 206 分段响应不写入缓存，避免缓存到截断文件）
+  if (/\/mv\//.test(url.pathname)) return;
 
   if (/\/(?:version|feed_catalog)\.json$/i.test(url.pathname)) {
     event.respondWith(fetch(req, { cache: 'no-store' }));

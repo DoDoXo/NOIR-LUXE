@@ -1,6 +1,6 @@
 {
-  "version": "2026.12.23.15",
-  "build": 2026122315,
+  "version": "2026.12.23.16",
+  "build": 2026122316,
   "nativeBuild": 6,
   "apkUrl": "https://api.noirluxe.dpdns.org/apk/latest.apk",
   "apkFallbackUrls": [
@@ -8,6 +8,6 @@
     "https://wget.la/https://github.com/DoDoXo/NOIR-LUXE/releases/download/latest/NOIR-LUXE-android.apk",
     "https://github.com/DoDoXo/NOIR-LUXE/releases/download/latest/NOIR-LUXE-android.apk"
   ],
-  "notes": "全新 Apple Music 风格 UI 与动效：纯黑贴边侧栏 + 大标题头部；全屏播放器改为居中唱片 Platter（封面光晕 + 双层缓慢漂移的专辑封面模糊背景）；歌词卡拉OK 渐变大字、封套呼吸/暂停缩放、播放键弹跳、分段控件滑动透镜、列表播放中均衡器跳动、封套展开逐层入场与迷你播放条展开动效；新增迷你播放条歌词入口",
+  "notes": "「随听」升级汽水音乐同款：默认=汽水实时推荐流（滑到底自动拉新、去重不重复）+ 动态画面 MV 视频卡片，熟悉/新鲜三 tab；卡片右侧 喜欢/不想听/⋯更多，底部操作面板含 全屏歌词/加歌单/列表循环/倍速/下载/分享/音质；全屏播放页重做为居中方形封面 + 大字逐字高亮歌词 + 精简底部控制；歌单改为全屏展开详情页，歌单名点击即可修改；补全手机横屏/小屏与桌面适配。",
   "apkRequired": false
 }

@@ -60,10 +60,14 @@
         // Responsive hero cover sizing for vertical-swipe Home Feed & Fullscreen Player
         var feedArt = isLandscapeMob
           ? Math.round(Math.max(120, Math.min(vh * 0.5, 200)))
-          : Math.round(Math.max(178, Math.min(vw * (isCompact ? 0.56 : 0.68), vh * (isCompact ? 0.30 : 0.35), 312)));
+          : (vw > 1024
+            ? Math.round(Math.max(240, Math.min(vh * 0.40, 340)))
+            : Math.round(Math.max(178, Math.min(vw * (isCompact ? 0.56 : 0.68), vh * (isCompact ? 0.30 : 0.35), 312))));
         var playerArt = isLandscapeMob
-          ? Math.round(Math.max(100, Math.min(vh * 0.48, 175)))
-          : Math.round(Math.max(118, Math.min(vw * (isCompact ? 0.38 : 0.46), vh * (isCompact ? 0.18 : 0.22), 220)));
+          ? Math.round(Math.max(120, Math.min(vh * 0.52, 184)))
+          : (vw > 1024
+            ? Math.round(Math.max(220, Math.min(vh * 0.42, 380)))
+            : Math.round(Math.max(150, Math.min(vw * (isCompact ? 0.5 : 0.6), vh * (isCompact ? 0.25 : 0.31), 320))));
         d.style.setProperty('--feed-art-size', feedArt + 'px');
         d.style.setProperty('--player-art-size', playerArt + 'px');
         if (!inputFocused && (window.scrollX || window.scrollY)) {
@@ -90,7 +94,7 @@
       }, { passive: true });
     })();
   </script>
-  <link rel="stylesheet" href="style.css?v=20261223am" />
+  <link rel="stylesheet" href="style.css?v=2026122316" />
 </head>
 <body class="on-home-feed">
   <!-- Ambient Cross-Fading Album Art Backdrop (Apple Music & Qishui Feel) -->
@@ -244,8 +248,8 @@
           <div class="feed-top-bar">
             <div class="feed-mode-pills">
               <button type="button" class="feed-pill active" data-feed-mode="default">默认</button>
-              <button type="button" class="feed-pill" data-feed-mode="classic">华语经典</button>
-              <button type="button" class="feed-pill" data-feed-mode="fresh">新鲜热歌</button>
+              <button type="button" class="feed-pill" data-feed-mode="familiar">熟悉</button>
+              <button type="button" class="feed-pill" data-feed-mode="fresh">新鲜</button>
             </div>
             <button type="button" id="refresh-daily-btn" class="feed-refresh-orb" title="换一批推荐" aria-label="换一批">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
@@ -270,29 +274,27 @@
             <!-- Active Interactive Feed Card -->
             <div id="feed-active-card" class="feed-card">
               <div class="feed-hero-wrap">
-                <button type="button" id="feed-cover-btn" class="feed-art-frame paused" aria-label="点击播放或暂停">
+                <button type="button" id="feed-cover-btn" class="feed-art-frame paused" aria-label="点开播放页">
                   <div id="feed-cover" class="feed-art-inner"></div>
+                  <video id="feed-video" class="feed-video" muted loop playsinline webkit-playsinline preload="none" aria-hidden="true"></video>
+                  <span id="feed-mv-badge" class="feed-mv-badge hidden"><i aria-hidden="true"></i>MV 视频</span>
                   <div class="feed-art-shine" aria-hidden="true"></div>
                 </button>
               </div>
 
-              <!-- Right-side Floating Action Rail (Minimal Luxury Icons) -->
+              <!-- Right-side Floating Action Rail：喜欢 / 不想听 / 更多 -->
               <div class="feed-rail">
-                <button type="button" id="feed-fav-btn" class="feed-rail-btn" title="喜爱" aria-label="喜爱">
+                <button type="button" id="feed-fav-btn" class="feed-rail-btn" title="喜欢" aria-label="喜欢">
                   <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20.5s-7.5-4.8-9.5-9.2C.9 7.8 3.2 4.5 6.8 4.5c2.1 0 3.7 1.1 5.2 2.8 1.5-1.7 3.1-2.8 5.2-2.8 3.6 0 5.9 3.3 4.3 6.8-2 4.4-9.5 9.2-9.5 9.2Z"/></svg>
-                  <span>喜爱</span>
+                  <span>喜欢</span>
                 </button>
-                <button type="button" id="feed-add-pl-btn" class="feed-rail-btn" title="加入歌单" aria-label="加入歌单">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h12M4 12h10M4 18h8"/><path d="M18 11v8M14 15h8"/></svg>
-                  <span>歌单</span>
+                <button type="button" id="feed-dislike-btn" class="feed-rail-btn" title="不想听" aria-label="不想听">
+                  <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 14V3"/><path d="M9 14.4V4.2c.9-.9 2.1-1.2 3.1-.6.8.5 1.1 1.5.9 2.5l-.7 3h5.1c1.3 0 2.3 1.2 2 2.5l-1.6 6.6c-.3 1.1-1.3 1.8-2.4 1.8H9"/><path d="M4 14h5v7H4z"/></svg>
+                  <span>不想听</span>
                 </button>
-                <button type="button" id="feed-lyrics-btn" class="feed-rail-btn" title="同步歌词" aria-label="歌词">
-                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 12h12M4 17h9"/><circle cx="18" cy="16" r="2.5"/><path d="M20.5 16v-5"/></svg>
-                  <span>歌词</span>
-                </button>
-                <button type="button" id="feed-switch-src-btn" class="feed-rail-btn" title="切换音源" aria-label="换源">
-                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="1.5" fill="currentColor"/><circle cx="12" cy="5.5" r="1.5" fill="currentColor"/><circle cx="12" cy="18.5" r="1.5" fill="currentColor"/></svg>
-                  <span>换源</span>
+                <button type="button" id="feed-more-btn" class="feed-rail-btn" title="更多操作" aria-label="更多操作">
+                  <svg width="21" height="21" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/></svg>
+                  <span>更多</span>
                 </button>
               </div>
 
@@ -334,6 +336,16 @@
                     <span id="feed-time-tot">00:00</span>
                   </div>
                 </div>
+              </div>
+            </div>
+
+            <!-- 空态 / 加载态（喜欢/不想听过滤后无歌、或正在拉汽水实时推荐时） -->
+            <div id="feed-status" class="feed-status hidden" role="status" aria-live="polite">
+              <div class="feed-status-inner">
+                <div id="feed-status-spinner" class="spinner hidden"></div>
+                <div id="feed-status-title" class="feed-status-title"></div>
+                <div id="feed-status-sub" class="feed-status-sub"></div>
+                <div id="feed-status-actions" class="feed-status-actions"></div>
               </div>
             </div>
           </div>
@@ -471,112 +483,133 @@
     </div>
   </nav>
 
-  <!-- FULLSCREEN NOW PLAYING (Apple Music Spatial Platter) -->
+  <!-- FULLSCREEN NOW PLAYING v2（随听同款：居中方形封面 + 大字歌词随进度高亮 + 精简底部控制） -->
   <div id="player-screen" class="player-overlay hidden-overlay" aria-hidden="true" data-sub="cover">
     <div class="player-art-bg" aria-hidden="true"></div>
 
-    <div class="player-header">
-      <button id="close-player" class="lg-orb player-close" title="收起播放器" aria-label="收起播放器">
+    <div class="np-top">
+      <button id="close-player" class="lg-orb np-orb" title="收起播放器" aria-label="收起播放器">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
       </button>
-
-      <div class="seg-tabs">
-        <button class="seg-tab active player-mode-tab" data-player-view="cover">唱片</button>
-        <button class="seg-tab player-mode-tab" data-player-view="lyrics">歌词</button>
-        <button class="seg-tab player-mode-tab" data-player-view="queue">队列</button>
-      </div>
-
-      <button id="player-favorite" class="lg-orb" style="color:#fff" title="喜爱" aria-label="收藏">
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20.5s-7.5-4.8-9.5-9.2C.9 7.8 3.2 4.5 6.8 4.5c2.1 0 3.7 1.1 5.2 2.8 1.5-1.7 3.1-2.8 5.2-2.8 3.6 0 5.9 3.3 4.3 6.8-2 4.4-9.5 9.2-9.5 9.2Z"/></svg>
+      <div class="np-top-title">正在播放</div>
+      <button id="player-more-btn" class="lg-orb np-orb" title="更多操作" aria-label="更多操作">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/></svg>
       </button>
     </div>
 
-    <div class="player-body">
-      <div class="player-art-col">
-        <div class="player-art-stage">
-          <div class="player-art-glow" aria-hidden="true"></div>
-          <div id="player-art-frame" class="player-art-frame paused">
-            <div id="player-cover" style="width:100%;height:100%"></div>
-          </div>
-        </div>
-        <div class="player-spectrum" aria-hidden="true">
-          <canvas id="spectrum-canvas" width="320" height="54"></canvas>
-        </div>
-        <div class="player-art-meta">
-          <span id="player-source-badge" class="track-pill">自动音源</span>
-          <select id="player-quality-select" class="player-quality-pill" aria-label="播放音质">
-            <option value="hires">Hi-Res</option>
-            <option value="flac">FLAC</option>
-            <option value="320" selected>320k</option>
-            <option value="128">128k</option>
-          </select>
-          <button id="switch-source-btn" class="lg-btn lg-btn--sm hidden" title="手动切换到下一个备用音源">↻ 换源</button>
+    <div class="np-main">
+      <div class="np-art">
+        <div id="player-art-frame" class="player-art-frame np-art-frame paused">
+          <div id="player-cover" style="width:100%;height:100%"></div>
         </div>
       </div>
 
-      <div class="player-info-col">
-        <div id="player-substage" class="player-substage">
-          <div id="pv-cover" class="player-subpane active">
-            <h2 id="player-title" class="player-title">声匣 · SONORA</h2>
-            <div id="player-artist" class="player-artist">选择歌曲开始聆听</div>
-            <div id="player-note" class="player-note"></div>
-          </div>
-
-          <div id="pv-lyrics" class="player-subpane">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;flex-shrink:0">
-              <span style="font-size:11px;font-weight:700;letter-spacing:0.12em;color:rgba(255,255,255,0.6)">SYNCED LYRICS</span>
-              <span id="lyrics-type-badge" class="track-pill" style="color:#fff">同步歌词</span>
-            </div>
-            <div id="lyrics-scroll-box" class="lyrics-box"></div>
-          </div>
-
-          <div id="pv-queue" class="player-subpane">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-shrink:0">
-              <span style="font-size:11px;font-weight:700;letter-spacing:0.12em;color:rgba(255,255,255,0.6)">UP NEXT</span>
-              <span id="pv-queue-count" class="track-pill" style="color:#fff">0 首</span>
-            </div>
-            <div id="pv-queue-list" class="scroll-pane" style="flex:1;min-height:0;display:flex;flex-direction:column;gap:6px"></div>
-          </div>
+      <div class="np-meta">
+        <div class="np-meta-text">
+          <h2 id="player-title" class="np-title">声匣 · SONORA</h2>
+          <div id="player-artist" class="np-artist">选择歌曲开始聆听</div>
+          <div class="np-badges"><span id="player-source-badge" class="np-badge">自动音源</span></div>
         </div>
+        <button id="player-favorite" class="np-like" title="喜欢" aria-label="喜欢">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20.5s-7.5-4.8-9.5-9.2C.9 7.8 3.2 4.5 6.8 4.5c2.1 0 3.7 1.1 5.2 2.8 1.5-1.7 3.1-2.8 5.2-2.8 3.6 0 5.9 3.3 4.3 6.8-2 4.4-9.5 9.2-9.5 9.2Z"/></svg>
+        </button>
+      </div>
 
-        <div>
-          <input id="player-seek" type="range" min="0" max="1000" value="0" class="glass-range" aria-label="播放进度" />
-          <div class="time-row">
+      <!-- 大字歌词：随播放进度逐字高亮 -->
+      <div class="np-lyrics" aria-live="off">
+        <div id="player-lyric-now" class="np-lyric-now"></div>
+        <div id="player-lyric-next" class="np-lyric-next"></div>
+      </div>
+
+      <div class="np-bottom">
+        <div class="np-seek-wrap">
+          <input id="player-seek" type="range" min="0" max="1000" value="0" class="glass-range np-range" aria-label="播放进度" />
+          <div class="time-row np-time-row">
             <span id="time-current">0:00</span>
             <span id="time-total">0:00</span>
           </div>
         </div>
 
-        <div class="transport-row">
-          <button id="mode-button" class="lg-orb" style="color:#fff" title="列表循环" aria-label="切换播放模式">
-            <svg id="mode-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 2l4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>
+        <div class="np-transport">
+          <button id="mode-button" class="np-orb" title="列表循环" aria-label="切换播放模式">
+            <svg id="mode-icon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 2l4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>
           </button>
 
-          <div class="transport-center">
-            <button id="prev-track" class="lg-orb transport-skip" title="上一首" aria-label="上一首">
-              <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6V6Zm3.5 6 8.5 6V6l-8.5 6Z"/></svg>
+          <div class="np-transport-center">
+            <button id="prev-track" class="np-skip" title="上一首" aria-label="上一首">
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2.4v12H6V6Zm3.8 6 8.7 6V6l-8.7 6Z"/></svg>
             </button>
-            <button id="main-play" class="play-orb play-orb--lg" title="播放/暂停 (Space)" aria-label="播放或暂停">
-              <svg id="main-play-icon" width="24" height="24" viewBox="0 0 24 24" fill="currentColor" style="margin-left:3px"><path d="M8 5.14v14l11-7-11-7Z"/></svg>
+            <button id="main-play" class="play-orb play-orb--lg np-play" title="播放/暂停 (Space)" aria-label="播放或暂停">
+              <svg id="main-play-icon" width="30" height="30" viewBox="0 0 24 24" fill="currentColor" style="margin-left:3px"><path d="M8 5.14v14l11-7-11-7Z"/></svg>
             </button>
-            <button id="next-track" class="lg-orb transport-skip" title="下一首" aria-label="下一首">
-              <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M16 6h2v12h-2V6ZM6 18l8.5-6L6 6v12Z"/></svg>
+            <button id="next-track" class="np-skip" title="下一首" aria-label="下一首">
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M16 6h2v12h-2V6ZM6 18l8.7-6L6 6v12Z"/></svg>
             </button>
           </div>
 
-          <button id="player-add-playlist" class="lg-orb" style="color:#fff" title="加入歌单" aria-label="加入歌单">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14"/></svg>
+          <button id="player-queue-btn" class="np-orb" title="播放队列" aria-label="播放队列">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h11M4 12h11M4 18h7"/><path d="M17.5 14.5v6l4.5-3-4.5-3Z" fill="currentColor" stroke="none"/></svg>
           </button>
-        </div>
-
-        <div class="volume-row">
-          <button id="volume-button" class="lg-orb" style="width:32px;height:32px;color:#fff" title="静音 (M)" aria-label="静音">
-            <svg id="volume-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a9 9 0 0 1 0 14"/></svg>
-          </button>
-          <input id="volume-slider" type="range" min="0" max="100" value="80" class="glass-range" style="flex:1" aria-label="音量" />
-          <span id="volume-value" style="font-size:12px;font-family:var(--font-mono);color:rgba(255,255,255,0.68);width:36px;text-align:right">80%</span>
         </div>
       </div>
+    </div>
+
+    <!-- 全屏歌词（操作面板「全屏歌词」进入） -->
+    <div class="np-full-lyrics" id="pv-lyrics" aria-label="全屏歌词">
+      <div class="np-fl-head">
+        <span class="np-fl-label">SYNCED LYRICS</span>
+        <span id="lyrics-type-badge" class="track-pill np-fl-badge">同步歌词</span>
+        <button type="button" id="player-lyrics-close" class="lg-orb np-orb" aria-label="收起全屏歌词">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div id="lyrics-scroll-box" class="lyrics-box np-lyrics-box"></div>
+    </div>
+  </div>
+
+  <!-- 底部「更多」操作面板：全屏歌词 / 加歌单 / 列表循环 / 倍速 / 下载 / 分享 / 音质 -->
+  <div id="action-sheet-backdrop" class="sheet-backdrop hidden"></div>
+  <div id="action-sheet" class="action-sheet" role="dialog" aria-modal="true" aria-label="更多操作">
+    <div class="action-sheet__grip" aria-hidden="true"></div>
+    <div class="action-sheet__head">
+      <div id="action-sheet-cover" class="action-sheet__cover"></div>
+      <div style="min-width:0;flex:1">
+        <div id="action-sheet-title" class="action-sheet__title"></div>
+        <div id="action-sheet-artist" class="action-sheet__artist"></div>
+      </div>
+      <button type="button" id="close-action-sheet" class="lg-orb np-orb" aria-label="关闭">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <div class="action-sheet__grid">
+      <button type="button" class="sheet-action" data-sheet-action="lyrics">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 12h12M4 17h8"/><circle cx="18" cy="16" r="2.4"/><path d="M20.4 16v-5"/></svg>
+        <span>全屏歌词</span>
+      </button>
+      <button type="button" class="sheet-action" data-sheet-action="playlist">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h12M4 12h10M4 18h8"/><path d="M18 11v8M14 15h8"/></svg>
+        <span>加歌单</span>
+      </button>
+      <button type="button" class="sheet-action" data-sheet-action="mode">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>
+        <span id="sheet-mode-label">列表循环</span>
+      </button>
+      <button type="button" class="sheet-action" data-sheet-action="speed">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21a9 9 0 1 1 9-9"/><path d="M12 12l4.5-4.5"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/></svg>
+        <span id="sheet-speed-label">倍速 1x</span>
+      </button>
+      <button type="button" class="sheet-action" data-sheet-action="download">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="m7 11 5 5 5-5"/><path d="M5 20h14"/></svg>
+        <span>下载</span>
+      </button>
+      <button type="button" class="sheet-action" data-sheet-action="share">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="6" r="2.6"/><circle cx="18" cy="18" r="2.6"/><path d="m8.3 10.8 7.4-3.6M8.3 13.2l7.4 3.6"/></svg>
+        <span>分享</span>
+      </button>
+      <button type="button" class="sheet-action" data-sheet-action="quality">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4" height="6" rx="1.4"/><rect x="17" y="14" width="4" height="6" rx="1.4"/></svg>
+        <span id="sheet-quality-label">320k</span>
+      </button>
     </div>
   </div>
 
@@ -594,6 +627,41 @@
     </div>
     <div id="drawer-queue-list" class="drawer-body scroll-pane"></div>
   </aside>
+
+  <!-- 歌单详情：全屏展开页（曲目完整展开 + 歌单名点击可改） -->
+  <div id="pl-detail-screen" class="pl-screen" aria-hidden="true">
+    <div id="pl-detail-bg" class="pl-screen__bg" aria-hidden="true"></div>
+    <div class="pl-screen__top">
+      <button type="button" id="close-pl-detail-btn" class="lg-orb np-orb" title="返回" aria-label="返回">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+      </button>
+      <div class="pl-screen__top-title">歌单</div>
+      <button type="button" id="pl-detail-more-btn" class="lg-orb np-orb" title="重命名歌单" aria-label="重命名歌单">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+      </button>
+    </div>
+    <div class="pl-screen__scroll" id="pl-detail-scroll">
+      <div class="pl-screen__hero">
+        <div id="pl-detail-covers" class="pl-screen__covers is-empty"></div>
+        <div class="pl-screen__meta">
+          <div class="pl-screen__name-row">
+            <h2 id="pl-detail-name" class="pl-screen__name" title="点击修改歌单名">歌单</h2>
+            <button type="button" id="pl-detail-rename-btn" class="pl-rename-btn" title="重命名歌单">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>改名
+            </button>
+          </div>
+          <input id="pl-detail-name-input" class="pl-screen__name-input hidden" maxlength="40" placeholder="输入歌单名称" aria-label="歌单名称" autocomplete="off" />
+          <div id="pl-detail-sub" class="pl-screen__sub">0 首曲目</div>
+          <div class="pl-screen__actions">
+            <button type="button" id="pl-detail-play-all" class="lg-btn lg-btn--primary lg-btn--sm" data-play-pl="">▶ 播放全部</button>
+            <button type="button" id="pl-detail-shuffle" class="lg-btn lg-btn--sm">随机播放</button>
+            <button type="button" id="pl-detail-mode-btn" class="lg-btn lg-btn--sm">列表循环</button>
+          </div>
+        </div>
+      </div>
+      <div id="pl-detail-tracks" class="track-list pl-screen__list"></div>
+    </div>
+  </div>
 
   <!-- SETTINGS & SOURCE HEALTH MODAL -->
   <div id="settings-modal" class="modal-wrap hidden">
@@ -804,6 +872,6 @@
 
   <div id="toast" class="toast lg-surface" role="status" aria-live="polite"></div>
 
-  <script src="script.js?v=20261223am"></script>
+  <script src="script.js?v=2026122316"></script>
 </body>
 </html>

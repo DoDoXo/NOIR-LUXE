@@ -1,0 +1,54 @@
+{
+ "generatedAt": "2026-12-23",
+ "songs": 8,
+ "items": [
+  {
+   "title": "晴天",
+   "artist": "周杰伦",
+   "video": "mv/qingtian.mp4",
+   "size": 379417
+  },
+  {
+   "title": "富士山下",
+   "artist": "陈奕迅",
+   "video": "mv/fujishanxia.mp4",
+   "size": 328308
+  },
+  {
+   "title": "修炼爱情",
+   "artist": "林俊杰",
+   "video": "mv/xiulianaiqing.mp4",
+   "size": 226450
+  },
+  {
+   "title": "光年之外",
+   "artist": "邓紫棋",
+   "video": "mv/guangnianzhiwai.mp4",
+   "size": 261266
+  },
+  {
+   "title": "孤勇者",
+   "artist": "陈奕迅",
+   "video": "mv/guyongzhe.mp4",
+   "size": 299666
+  },
+  {
+   "title": "泡沫",
+   "artist": "邓紫棋",
+   "video": "mv/paomo.mp4",
+   "size": 291458
+  },
+  {
+   "title": "夜曲",
+   "artist": "周杰伦",
+   "video": "mv/yequ.mp4",
+   "size": 292613
+  },
+  {
+   "title": "遇见",
+   "artist": "孙燕姿",
+   "video": "mv/yujian.mp4",
+   "size": 257256
+  }
+ ]
+}
