@@ -91,7 +91,7 @@
       }, { passive: true });
     })();
   </script>
-  <link rel="stylesheet" href="style.css?v=20261223c" />
+  <link rel="stylesheet" href="style.css?v=20261223d" />
 </head>
 <body>
   <!-- Lightweight Static Spatial Fluid Backdrop (60fps GPU friendly) -->
@@ -594,7 +594,7 @@
         <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-radius:14px;background:rgba(255,255,255,0.06);border:1px solid var(--stroke);font-size:13px;font-weight:650">
           <div style="display:flex;align-items:center;gap:8px">
             <span>版本与在线更新</span>
-            <span id="settings-version-label" class="track-pill">v2026.12.23.3</span>
+            <span id="settings-version-label" class="track-pill">v2026.12.23.4</span>
           </div>
           <button type="button" id="settings-update-btn" class="lg-btn lg-btn--sm" style="position:relative">
             <span id="settings-update-dot" class="inline-dot ok"></span>
@@ -679,15 +679,19 @@
   <div id="update-modal" class="modal-wrap hidden">
     <div class="modal-card lg-surface" style="max-width:410px">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
-        <h3 style="margin:0;font-size:18px;font-weight:800">版本检查与热更新</h3>
+        <h3 style="margin:0;font-size:18px;font-weight:800">版本检查与更新</h3>
         <button id="close-update-modal" class="lg-orb" style="width:32px;height:32px" aria-label="关闭">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 6 6 18M6 6l12 12"/></svg>
         </button>
       </div>
       <div style="display:flex;flex-direction:column;gap:10px;font-size:13px">
         <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-radius:14px;background:rgba(255,255,255,0.06);border:1px solid var(--stroke)">
-          <span>当前版本</span>
-          <b id="update-current-ver" style="font-family:var(--font-mono)">v2026.12.23.3</b>
+          <span>当前界面版本</span>
+          <b id="update-current-ver" style="font-family:var(--font-mono)">v2026.12.23.4</b>
+        </div>
+        <div id="update-android-apk-row" class="hidden" style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-radius:14px;background:rgba(255,255,255,0.06);border:1px solid var(--stroke)">
+          <span>安卓原生内核</span>
+          <b id="update-apk-current-ver" style="font-family:var(--font-mono)">检测中…</b>
         </div>
         <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-radius:14px;background:rgba(255,255,255,0.06);border:1px solid var(--stroke)">
           <span>云端最新版本</span>
@@ -696,9 +700,18 @@
             <b id="update-latest-ver" style="font-family:var(--font-mono)">检测中…</b>
           </div>
         </div>
-        <div id="update-notes" style="font-size:12px;color:var(--muted);line-height:1.5;padding:2px 2px 6px">正在连接 GitHub Pages 检测更新…</div>
-        <div style="display:flex;gap:8px;justify-content:flex-end">
+        <div id="update-apk-progress-wrap" class="hidden" style="display:flex;flex-direction:column;gap:6px;padding:10px 12px;border-radius:14px;background:rgba(255,255,255,0.06);border:1px solid var(--stroke)">
+          <div style="display:flex;justify-content:space-between;font-size:12px">
+            <span id="update-apk-progress-text">准备下载安装包…</span>
+            <b id="update-apk-progress-pct" style="font-family:var(--font-mono)">0%</b>
+          </div>
+          <div class="apk-progress-track"><div id="update-apk-progress-fill" class="apk-progress-fill"></div></div>
+        </div>
+        <div id="update-notes" style="font-size:12px;color:var(--muted);line-height:1.5;padding:2px 2px 6px">正在连接更新服务器…</div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end">
           <button type="button" id="check-update-now-btn" class="lg-btn lg-btn--sm">重新检测</button>
+          <a id="download-apk-browser-btn" class="lg-btn lg-btn--sm hidden" href="https://github.com/DoDoXo/NOIR-LUXE/releases/download/latest/NOIR-LUXE-android.apk" target="_blank" rel="noopener">浏览器下载</a>
+          <button type="button" id="install-apk-now-btn" class="lg-btn lg-btn--primary lg-btn--sm hidden">下载并覆盖安装</button>
           <button type="button" id="apply-update-now-btn" class="lg-btn lg-btn--primary lg-btn--sm">刷新到最新版</button>
         </div>
       </div>
@@ -727,6 +740,6 @@
 
   <div id="toast" class="toast lg-surface" role="status" aria-live="polite"></div>
 
-  <script src="script.js?v=20261223c"></script>
+  <script src="script.js?v=20261223d"></script>
 </body>
 </html>

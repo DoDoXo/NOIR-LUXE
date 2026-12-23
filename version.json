@@ -1,6 +1,12 @@
 {
-  "version": "2026.12.23.3",
-  "build": 2026122303,
-  "notes": "修复 iOS 底栏黑边、歌单粘贴与触点偏移；双端新增在线更新按钮与红/绿状态提示",
-  "apkRequired": false
+  "version": "2026.12.23.4",
+  "build": 2026122304,
+  "nativeBuild": 2,
+  "apkUrl": "https://github.com/DoDoXo/NOIR-LUXE/releases/download/latest/NOIR-LUXE-android.apk",
+  "apkFallbackUrls": [
+    "https://ghfast.top/https://github.com/DoDoXo/NOIR-LUXE/releases/download/latest/NOIR-LUXE-android.apk",
+    "https://gh-proxy.com/https://github.com/DoDoXo/NOIR-LUXE/releases/download/latest/NOIR-LUXE-android.apk"
+  ],
+  "notes": "修复 iOS 底部黑边、汽水/Apple 音源检测、Toast 遮挡；新增自动推送更新弹窗与安卓应用内一键下载覆盖安装",
+  "apkRequired": true
 }

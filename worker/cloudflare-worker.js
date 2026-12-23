@@ -83,7 +83,7 @@ function normalizeTrack(tr) {
   };
 }
 
-async function fetchDiscoverPlaylists(cookie) {
+async function fetchDiscoverPlaylists(cookie, maxPlaylists = 4) {
   const headers = { 'User-Agent': LUNA_UA, 'Content-Type': 'application/json' };
   if (cookie) headers.Cookie = cookie;
   const r = await fetch('https://beta-luna.douyin.com/luna/discover/mix', {
@@ -98,12 +98,12 @@ async function fetchDiscoverPlaylists(cookie) {
     for (const res of (blk.resources || [])) {
       const pid = res?.entity?.playlist?.id;
       if (pid && !pids.includes(String(pid))) pids.push(String(pid));
-      if (pids.length >= 4) break;
+      if (pids.length >= maxPlaylists) break;
     }
-    if (pids.length >= 4) break;
+    if (pids.length >= maxPlaylists) break;
   }
   const tracks = [];
-  await Promise.all(pids.slice(0, 4).map(async pid => {
+  await Promise.all(pids.slice(0, maxPlaylists).map(async pid => {
     try {
       const detail = await fetchQishuiPlaylistDetail(pid, cookie);
       for (const t of (detail.tracks || []).slice(0, 20)) {
@@ -112,6 +112,23 @@ async function fetchDiscoverPlaylists(cookie) {
     } catch (_) {}
   }));
   return tracks;
+}
+
+async function fetchAppleSearch(term, limit = 10, country = 'hk') {
+  const q = String(term || '').trim();
+  if (!q) return { resultCount: 0, results: [] };
+  const tryCountries = country ? [country, 'us', 'tw'] : ['hk', 'us'];
+  for (const c of [...new Set(tryCountries)]) {
+    try {
+      const qs = new URLSearchParams({ term: q, media: 'music', entity: 'song', limit: String(limit), country: c });
+      const r = await fetch(`https://itunes.apple.com/search?${qs}`, { headers: { 'User-Agent': DESKTOP_UA } });
+      if (r.ok) {
+        const j = await r.json();
+        if (Array.isArray(j?.results) && j.results.length) return j;
+      }
+    } catch (_) {}
+  }
+  return { resultCount: 0, results: [] };
 }
 
 async function searchQishui(keywords, cookie) {
@@ -364,7 +381,7 @@ async function handleMediaProxy(targetUrl, request) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     if (request.method === 'OPTIONS') {
       return new Response(null, { status: 204, headers: CORS_HEADERS });
     }
@@ -373,15 +390,43 @@ export default {
     const cookie = request.headers.get('X-Qishui-Cookie') || env?.QISHUI_COOKIE || '';
 
     if (path === '/' || path === '/health') {
-      return jsonRes({ ok: true, service: 'noir-luxe-worker', qishui: true, proxy: true });
+      return jsonRes({ ok: true, service: 'noir-luxe-worker', qishui: true, apple: true, proxy: true });
     }
     if (path === '/proxy') {
       const target = url.searchParams.get('url') || '';
       return handleMediaProxy(target, request);
     }
+    if (path === '/apple-search') {
+      const term = url.searchParams.get('term') || '';
+      const limit = Math.min(25, Math.max(1, Number(url.searchParams.get('limit') || 10)));
+      const country = url.searchParams.get('country') || 'hk';
+      const cache = caches.default;
+      const cacheKey = new Request(`https://cache.noir-luxe.local/apple?${new URLSearchParams({ term, limit: String(limit), country })}`);
+      const cached = await cache.match(cacheKey);
+      if (cached) return cached;
+      const data = await fetchAppleSearch(term, limit, country);
+      const res = new Response(JSON.stringify(data), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=600', ...CORS_HEADERS }
+      });
+      if (data.results?.length && ctx?.waitUntil) ctx.waitUntil(cache.put(cacheKey, res.clone()));
+      return res;
+    }
     if (path === '/radio/tracks') {
-      const tracks = await fetchDiscoverPlaylists(cookie);
-      return jsonRes({ code: 200, data: { tracks } });
+      const count = Math.min(80, Math.max(1, Number(url.searchParams.get('count') || 20)));
+      const cache = !cookie ? caches.default : null;
+      const cacheKey = cache ? new Request(`https://cache.noir-luxe.local/radio?count=${count <= 10 ? 10 : 40}`) : null;
+      if (cache && cacheKey) {
+        const cached = await cache.match(cacheKey);
+        if (cached) return cached;
+      }
+      const tracks = await fetchDiscoverPlaylists(cookie, count <= 10 ? 2 : 4);
+      const res = new Response(JSON.stringify({ code: 200, data: { tracks: tracks.slice(0, count) } }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=300', ...CORS_HEADERS }
+      });
+      if (cache && cacheKey && tracks.length && ctx?.waitUntil) ctx.waitUntil(cache.put(cacheKey, res.clone()));
+      return res;
     }
     if (path === '/playlist/detail') {
       const pid = url.searchParams.get('playlist_id') || url.searchParams.get('id') || '';

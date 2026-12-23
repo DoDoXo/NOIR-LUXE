@@ -2,9 +2,11 @@
   'use strict';
 
   const STORE_KEY = 'noir-luxe-ios27-v5';
-  const CLIENT_VERSION = '2026.12.23.3';
-  const CLIENT_BUILD = 2026122303;
+  const CLIENT_VERSION = '2026.12.23.4';
+  const CLIENT_BUILD = 2026122304;
+  const PROMPTED_UPDATE_KEY = 'noir-last-prompted-update';
   const VERSION_CHECK_URL = 'https://dodoxo.github.io/NOIR-LUXE/version.json';
+  const DEFAULT_APK_URL = 'https://github.com/DoDoXo/NOIR-LUXE/releases/download/latest/NOIR-LUXE-android.apk';
   const SOURCE_ORDER = ['qishui', 'netease', 'joox', 'kuwo', 'qq', 'apple'];
   const SOURCE_LABELS = {
     qishui: '汽水音乐',
@@ -171,6 +173,11 @@
       hasUpdate: false,
       latestVersion: CLIENT_VERSION,
       latestBuild: CLIENT_BUILD,
+      latestNativeBuild: 0,
+      installedNativeBuild: 0,
+      needApk: false,
+      apkUrl: DEFAULT_APK_URL,
+      apkFallbackUrls: [],
       notes: '当前已是最新版本',
       apkRequired: false,
       checked: false
@@ -469,11 +476,13 @@
   async function searchQishui(q, limit = 10) {
     const base = getQishuiBase();
     const isLocalDefault = /127\.0\.0\.1|localhost/.test(base);
-    if (isNativeApp() && state.qishuiCookie) {
+    if (isNativeApp()) {
       try {
+        const headers = { 'User-Agent': 'Luna/19.1.0 Android', 'Content-Type': 'application/json' };
+        if (state.qishuiCookie) headers.Cookie = state.qishuiCookie;
         const res = await fetch('https://beta-luna.douyin.com/luna/search/block', {
           method: 'POST',
-          headers: { 'User-Agent': 'Luna/19.1.0 Android', 'Content-Type': 'application/json', Cookie: state.qishuiCookie },
+          headers,
           body: JSON.stringify({ q, search_method: 'input', count: Math.min(limit, 15), cursor: '0' })
         });
         const j = await res.json();
@@ -500,7 +509,7 @@
     }
 
     try {
-      const timeout = isLocalDefault ? 1600 : 6000;
+      const timeout = isLocalDefault ? 1600 : 7500;
       const payload = await fetchJSON(`${base}/search?${new URLSearchParams({ keywords: q })}`, timeout, qishuiHeaders());
       const mapped = mapQishuiRawList(payload?.data?.tracks || payload?.data?.items || payload?.tracks || (Array.isArray(payload?.data) ? payload.data : []));
       if (mapped.length) return mapped.slice(0, limit);
@@ -509,7 +518,7 @@
     // Fallback: match against Qishui live curated discover pool
     try {
       if (!qishuiRadioCache.tracks.length || Date.now() - qishuiRadioCache.ts > 120000) {
-        const d = await fetchJSON(`${base}/radio/tracks?count=30`, 5500, qishuiHeaders());
+        const d = await fetchJSON(`${base}/radio/tracks?count=30`, 7500, qishuiHeaders());
         qishuiRadioCache = { ts: Date.now(), tracks: mapQishuiRawList(d?.data?.tracks || d?.tracks || []) };
       }
       const key = foldText(q);
@@ -747,9 +756,49 @@
     return cand.audioUrl;
   }
 
-  async function searchApple(q, limit = 10) {
-    const base = state.sources.apple.endpoint;
-    const payload = await fetchJSON(`${base}?${new URLSearchParams({ term: q, media: 'music', entity: 'song', limit: String(limit), country: 'hk' })}`, 7500);
+  function itunesJsonp(term, limit = 10, country = 'hk', timeout = 4500) {
+    return new Promise((resolve, reject) => {
+      const cbName = `__noirItunesCb_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+      const script = document.createElement('script');
+      let settled = false;
+      const cleanup = () => {
+        try { delete window[cbName]; } catch (_) { window[cbName] = undefined; }
+        if (script.parentNode) script.parentNode.removeChild(script);
+      };
+      const timer = setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        reject(new Error('JSONP timeout'));
+      }, timeout);
+      window[cbName] = data => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        cleanup();
+        resolve(data);
+      };
+      script.onerror = () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        cleanup();
+        reject(new Error('JSONP error'));
+      };
+      const qs = new URLSearchParams({
+        term,
+        media: 'music',
+        entity: 'song',
+        limit: String(limit),
+        country,
+        callback: cbName
+      });
+      script.src = `${state.sources.apple.endpoint}?${qs}`;
+      document.head.appendChild(script);
+    });
+  }
+
+  function mapAppleRows(payload) {
     const rows = Array.isArray(payload?.results) ? payload.results : [];
     return rows.filter(x => x.previewUrl).map(x => ({
       source: 'apple',
@@ -763,6 +812,34 @@
       qualityTag: 'AAC 试听',
       meta: {}
     }));
+  }
+
+  async function searchApple(q, limit = 10) {
+    const base = state.sources.apple.endpoint;
+    for (const c of ['hk', 'us']) {
+      try {
+        const payload = await fetchJSON(`${base}?${new URLSearchParams({ term: q, media: 'music', entity: 'song', limit: String(limit), country: c })}`, 4200);
+        const mapped = mapAppleRows(payload);
+        if (mapped.length) return mapped;
+      } catch (_) {}
+    }
+    if (!isNativeApp()) {
+      for (const c of ['hk', 'us']) {
+        try {
+          const payload = await itunesJsonp(q, limit, c, 4500);
+          const mapped = mapAppleRows(payload);
+          if (mapped.length) return mapped;
+        } catch (_) {}
+      }
+    }
+    if (state.workerUrl) {
+      try {
+        const payload = await fetchJSON(`${state.workerUrl}/apple-search?${new URLSearchParams({ term: q, limit: String(limit), country: 'hk' })}`, 6500);
+        const mapped = mapAppleRows(payload);
+        if (mapped.length) return mapped;
+      } catch (_) {}
+    }
+    return [];
   }
 
   const SEARCHERS = { qishui: searchQishui, netease: searchNetease, qq: searchQQ, kuwo: searchKuwo, joox: searchJoox, apple: searchApple };
@@ -2257,19 +2334,36 @@
     try {
       if (id === 'qishui') {
         const base = getQishuiBase();
+        let ok = false;
         if (isNativeApp()) {
-          const r = await fetch('https://beta-luna.douyin.com/luna/discover/mix', {
-            method: 'POST',
-            headers: { 'User-Agent': 'Luna/19.1.0 Android', 'Content-Type': 'application/json' },
-            body: JSON.stringify({ count: 3 })
-          });
-          const j = await r.json();
-          state.sourceHealth[id] = { ok: Array.isArray(j?.inner_block) && j.inner_block.length > 0, ms: Math.round(performance.now() - t0) };
-        } else {
-          const r = await fetchJSON(`${base}/radio/tracks?count=4`, 6000, qishuiHeaders());
-          const list = r?.data?.tracks || r?.tracks || [];
-          state.sourceHealth[id] = { ok: Array.isArray(list) && list.length > 0, ms: Math.round(performance.now() - t0) };
+          try {
+            const r = await fetch('https://beta-luna.douyin.com/luna/discover/mix', {
+              method: 'POST',
+              headers: { 'User-Agent': 'Luna/19.1.0 Android', 'Content-Type': 'application/json' },
+              body: JSON.stringify({ count: 3 })
+            });
+            const j = await r.json();
+            ok = Array.isArray(j?.inner_block) && j.inner_block.length > 0;
+          } catch (_) {}
         }
+        if (!ok) {
+          try {
+            const r = await fetchJSON(`${base}/radio/tracks?count=4`, 8500, qishuiHeaders());
+            const list = r?.data?.tracks || r?.tracks || [];
+            ok = Array.isArray(list) && list.length > 0;
+          } catch (_) {}
+        }
+        if (!ok) {
+          try {
+            const h = await fetchJSON(`${base}/health`, 5000);
+            ok = !!h?.ok;
+          } catch (_) {}
+        }
+        state.sourceHealth[id] = { ok, ms: Math.round(performance.now() - t0) };
+      } else if (id === 'apple') {
+        let list = await searchApple('周杰伦', 2);
+        if (!list.length) list = await searchApple('Taylor Swift', 2);
+        state.sourceHealth[id] = { ok: list.length > 0, ms: Math.round(performance.now() - t0) };
       } else {
         const list = await SEARCHERS[id]('周杰伦', 2);
         state.sourceHealth[id] = { ok: list.length > 0, ms: Math.round(performance.now() - t0) };
@@ -2776,9 +2870,29 @@
     }
   }
 
+  function isAndroidClient() {
+    return document.documentElement.classList.contains('platform-android') || isNativeApp();
+  }
+
+  function getAndroidBridge() {
+    return (window.NoirAndroid && typeof window.NoirAndroid.getNativeVersionCode === 'function')
+      ? window.NoirAndroid
+      : null;
+  }
+
+  function getInstalledNativeBuild() {
+    const br = getAndroidBridge();
+    if (br) {
+      try { return Number(br.getNativeVersionCode() || 0); } catch (_) {}
+    }
+    return isAndroidClient() ? 1 : 0;
+  }
+
   function renderUpdateUI() {
     const info = state.updateInfo;
     const hasUpd = !!info.hasUpdate;
+    const br = getAndroidBridge();
+    const isAndroid = isAndroidClient();
     [$('update-dot'), $('settings-update-dot'), $('update-modal-dot')].forEach(el => {
       if (!el) return;
       el.classList.toggle('has-update', hasUpd);
@@ -2786,17 +2900,105 @@
     });
     if ($('settings-version-label')) $('settings-version-label').textContent = `v${CLIENT_VERSION}`;
     if ($('update-current-ver')) $('update-current-ver').textContent = `v${CLIENT_VERSION}`;
+    if ($('update-android-apk-row')) {
+      $('update-android-apk-row').classList.toggle('hidden', !isAndroid);
+      if (isAndroid && $('update-apk-current-ver')) {
+        if (br) {
+          let vName = '';
+          try { vName = br.getNativeVersionName(); } catch (_) {}
+          $('update-apk-current-ver').textContent = `${vName ? 'v' + vName + ' ' : ''}(Build ${info.installedNativeBuild || getInstalledNativeBuild()})`;
+        } else {
+          $('update-apk-current-ver').textContent = '旧版原生壳 (Build 1 · 建议覆盖更新)';
+        }
+      }
+    }
     if ($('update-latest-ver')) {
       $('update-latest-ver').textContent = info.checked
         ? (hasUpd ? `v${info.latestVersion}（有新版本）` : `v${info.latestVersion}（已是最新）`)
         : '检测中…';
     }
     if ($('update-notes')) {
-      $('update-notes').textContent = info.notes || (hasUpd ? '检测到新版本，点击下方立即刷新更新。' : '当前界面与内核已为最新状态。');
+      $('update-notes').textContent = info.notes || (hasUpd ? '检测到新版本，点击下方立即更新。' : '当前界面与内核已为最新状态。');
+    }
+    if ($('install-apk-now-btn')) {
+      $('install-apk-now-btn').classList.toggle('hidden', !(isAndroid && br && (info.needApk || hasUpd)));
+      $('install-apk-now-btn').textContent = info.needApk ? '下载并覆盖安装 APK' : '重装最新 APK';
+    }
+    if ($('download-apk-browser-btn')) {
+      $('download-apk-browser-btn').href = info.apkUrl || DEFAULT_APK_URL;
+      $('download-apk-browser-btn').classList.toggle('hidden', !(isAndroid && (info.needApk || !br)));
+      $('download-apk-browser-btn').classList.toggle('lg-btn--primary', isAndroid && !br && !!info.needApk);
     }
     if ($('apply-update-now-btn')) {
-      $('apply-update-now-btn').textContent = hasUpd ? '立即更新到最新版' : '强制刷新缓存';
+      $('apply-update-now-btn').textContent = hasUpd ? '立即热更新界面' : '强制刷新缓存';
+      $('apply-update-now-btn').classList.toggle('lg-btn--primary', !info.needApk);
     }
+  }
+
+  let apkInstallWaitingPermission = false;
+  function startNativeApkUpdate() {
+    const br = getAndroidBridge();
+    if (!br) {
+      window.open(state.updateInfo.apkUrl || DEFAULT_APK_URL, '_blank');
+      return;
+    }
+    const urls = [state.updateInfo.apkUrl || DEFAULT_APK_URL, ...(state.updateInfo.apkFallbackUrls || [])].filter(Boolean);
+    const wrap = $('update-apk-progress-wrap');
+    const bar = $('update-apk-progress-fill');
+    const txt = $('update-apk-progress-text');
+    const pctEl = $('update-apk-progress-pct');
+    if (wrap) wrap.classList.remove('hidden');
+    if (bar) bar.style.width = '5%';
+    if (pctEl) pctEl.textContent = '0%';
+    if (txt) txt.textContent = '正在连接下载最新安装包…';
+    if ($('install-apk-now-btn')) $('install-apk-now-btn').disabled = true;
+    try {
+      br.downloadAndInstallApk(JSON.stringify(urls));
+    } catch (_) {
+      if ($('install-apk-now-btn')) $('install-apk-now-btn').disabled = false;
+      showToast('调用原生下载失败，请点“浏览器下载”安装');
+    }
+  }
+
+  window.__onNativeApkProgress = (pct, msg) => {
+    const wrap = $('update-apk-progress-wrap');
+    const bar = $('update-apk-progress-fill');
+    const txt = $('update-apk-progress-text');
+    const pctEl = $('update-apk-progress-pct');
+    if (wrap) wrap.classList.remove('hidden');
+    if (typeof pct === 'number' && pct >= 0) {
+      const clamped = Math.max(0, Math.min(100, Math.round(pct)));
+      if (bar) bar.style.width = `${clamped}%`;
+      if (pctEl) pctEl.textContent = `${clamped}%`;
+    }
+    if (msg && txt) txt.textContent = String(msg);
+    if (msg === 'NEED_PERMISSION') {
+      apkInstallWaitingPermission = true;
+      if (txt) txt.textContent = '请在系统设置中允许“安装未知应用”，返回后将自动继续安装';
+      if ($('install-apk-now-btn')) $('install-apk-now-btn').disabled = false;
+    } else if (msg === 'DONE_PROMPT' || msg === 'ERROR') {
+      if ($('install-apk-now-btn')) $('install-apk-now-btn').disabled = false;
+      if (msg === 'ERROR') showToast('安装包下载失败，可点“浏览器下载”重试');
+    }
+  };
+
+  window.__onNativeApkResume = () => {
+    if (!apkInstallWaitingPermission) return;
+    const br = getAndroidBridge();
+    if (!br) return;
+    try {
+      if (br.canInstallPackages && br.canInstallPackages()) {
+        apkInstallWaitingPermission = false;
+        br.installPendingApk();
+      }
+    } catch (_) {}
+  };
+
+  function anyOtherModalOpen() {
+    return !$('settings-modal')?.classList.contains('hidden')
+      || !$('import-playlist-modal')?.classList.contains('hidden')
+      || !$('playlist-modal')?.classList.contains('hidden')
+      || !$('shortcuts-modal')?.classList.contains('hidden');
   }
 
   async function checkAppUpdate(manual = false) {
@@ -2813,22 +3015,42 @@
       }
       const remote = await fetchJSON(`${VERSION_CHECK_URL}?t=${Date.now()}`, 6500);
       const remoteBuild = Number(remote?.build || 0);
-      const hasNew = swWaiting || (remoteBuild > CLIENT_BUILD);
+      const remoteNativeBuild = Number(remote?.nativeBuild || 0);
+      const installedNativeBuild = getInstalledNativeBuild();
+      const needApk = isAndroidClient() && remoteNativeBuild > 0 && installedNativeBuild < remoteNativeBuild;
+      const hasWebNew = swWaiting || (remoteBuild > CLIENT_BUILD);
+      const hasNew = hasWebNew || needApk;
+
       state.updateInfo = {
         hasUpdate: hasNew,
         latestVersion: remote?.version || CLIENT_VERSION,
         latestBuild: remoteBuild || CLIENT_BUILD,
+        latestNativeBuild: remoteNativeBuild,
+        installedNativeBuild,
+        needApk,
+        apkUrl: remote?.apkUrl || DEFAULT_APK_URL,
+        apkFallbackUrls: Array.isArray(remote?.apkFallbackUrls) ? remote.apkFallbackUrls : [],
         notes: hasNew
-          ? `${remote?.notes || '已发布最新优化版本'}${remote?.apkRequired ? '（建议同步下载最新 APK）' : ''}`
+          ? `${remote?.notes || '已发布最新优化版本'}${needApk ? '（检测到新安卓安装包，可直接下载覆盖安装）' : ''}`
           : `当前已运行最新版本 v${CLIENT_VERSION}（${remote?.notes || '功能与界面均已最新'}）`,
         apkRequired: !!remote?.apkRequired,
         checked: true
       };
       renderUpdateUI();
+
       if (hasNew && !manual) {
-        showToast(`发现新版本 v${state.updateInfo.latestVersion}，点击右上角红点即可更新`);
+        const promptToken = `${state.updateInfo.latestBuild}:${remoteNativeBuild}:${installedNativeBuild}`;
+        let prevPrompt = '';
+        try { prevPrompt = localStorage.getItem(PROMPTED_UPDATE_KEY) || ''; } catch (_) {}
+        if (prevPrompt !== promptToken && $('update-modal')?.classList.contains('hidden') && !anyOtherModalOpen()) {
+          try { localStorage.setItem(PROMPTED_UPDATE_KEY, promptToken); } catch (_) {}
+          $('update-modal')?.classList.remove('hidden');
+        }
+      } else if (!hasNew) {
+        try { localStorage.removeItem(PROMPTED_UPDATE_KEY); } catch (_) {}
+        if (manual) showToast('当前已是最新版本');
       } else if (manual) {
-        showToast(hasNew ? `发现新版本 v${state.updateInfo.latestVersion}` : '当前已是最新版本');
+        showToast(`发现新版本 v${state.updateInfo.latestVersion}`);
       }
     } catch (_) {
       state.updateInfo.checked = true;
@@ -2840,6 +3062,7 @@
 
   async function applyAppUpdate() {
     showToast('正在清理旧缓存并加载最新版本…');
+    try { localStorage.removeItem(PROMPTED_UPDATE_KEY); } catch (_) {}
     try {
       if ('serviceWorker' in navigator) {
         const reg = await navigator.serviceWorker.getRegistration();
@@ -3096,6 +3319,7 @@
     $('close-update-modal')?.addEventListener('click', closeUpdateModal);
     $('update-modal')?.addEventListener('click', e => { if (e.target.id === 'update-modal') closeUpdateModal(); });
     $('check-update-now-btn')?.addEventListener('click', () => checkAppUpdate(true));
+    $('install-apk-now-btn')?.addEventListener('click', startNativeApkUpdate);
     $('apply-update-now-btn')?.addEventListener('click', applyAppUpdate);
 
     // Settings modal & Audio quality / EQ sync
