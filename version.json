@@ -1,6 +1,6 @@
 {
-  "version": "2026.12.25.38",
-  "build": 2026122538,
+  "version": "2026.12.25.39",
+  "build": 2026122539,
   "nativeBuild": 8,
   "apkUrl": "https://api.noirluxe.dpdns.org/apk/latest.apk",
   "apkFallbackUrls": [
@@ -8,6 +8,6 @@
     "https://wget.la/https://github.com/DoDoXo/NOIR-LUXE/releases/download/latest/NOIR-LUXE-android.apk",
     "https://github.com/DoDoXo/NOIR-LUXE/releases/download/latest/NOIR-LUXE-android.apk"
   ],
-  "notes": "修复锁屏暂停后的三处问题：①暂停时进度条回跳（播放进度上报改用音频元素真实 currentTime，不再用后台轮询滞后的缓存值）；②锁屏暂停改为“静音继续播放、不真正 pause 音频元素”，点播放时直接 seek 回暂停位置并恢复音量，绕开 iOS 26 WebKit pause→play 冻结/无声/从 0 开始；③恢复失败不再反复内部重启清空进度，保留暂停位置；亮屏停留在暂停态不会自动播放。",
+  "notes": "修复锁屏/控制中心/小组件与 App 不同步：①iOS 不支持 JS 改音频 volume，静音暂停改用 muted 真正静音，暂停即停声、进度冻结在暂停点，恢复即从该点出声；②下一首/上一首统一按随听 dailyTracks 顺序前进/回退，不再在最近两首之间来回跳；③切歌/暂停中切歌立即同步锁屏标题、封面、时长、播放态，并在同一次事件内换源起播；④音频加载中重复点播放不再重启切歌，静音暂停走到结尾也不自动切歌。",
   "apkRequired": true
 }

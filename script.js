@@ -3,8 +3,8 @@
 
   const STORE_KEY = 'noir-luxe-ios27-v5';
   const CACHE_SCHEMA = 11;
-  const CLIENT_VERSION = '2026.12.25.38';
-  const CLIENT_BUILD = 2026122538;
+  const CLIENT_VERSION = '2026.12.25.39';
+  const CLIENT_BUILD = 2026122539;
   const PROMPTED_UPDATE_KEY = 'noir-last-prompted-update';
   const PLAYBACK_KEY = 'sonora_playback_v1';
   const IOS_INSTALL_KEY = 'sonora_ios_install_tip_v1';
@@ -2214,7 +2214,17 @@
     const isActiveReal = () => !switchingSrc && el === activeAudio && activeSrc && activeSrc !== SILENT_WAV;
     el._manualSeek = false;
     el._lastGoodTime = 0;
-    el.addEventListener('ended', () => { if (isActiveReal()) handleTrackEnd(); });
+    el.addEventListener('ended', () => {
+      if (!isActiveReal()) return;
+      if (el._silentPaused) {
+        // 静音暂停期间元素即使走到结尾也保持暂停态，不自动切歌；恢复播放时按保存位置重新 play
+        try { el.muted = true; el.volume = 0; } catch (_) {}
+        syncMediaSessionState(true);
+        renderTransportUI();
+        return;
+      }
+      handleTrackEnd();
+    });
     // iOS 独立模式：loop=true 让音频永不自然 ended；自然回绕到 0 时在同一事件里立即切下一首
     el.addEventListener('seeking', () => {
       if (!isActiveReal()) return;
@@ -2272,7 +2282,10 @@
     });
     el.addEventListener('playing', () => {
       if (!isActiveReal()) return;
-      if (el._silentPaused) { try { el.volume = 0; } catch (_) {} return; }
+      if (el._silentPaused) {
+        try { el.muted = true; el.volume = 0; } catch (_) {}
+        return;
+      }
       audioUnlocked = true;
       el._loadingNewSrc = false;
       el._expectedPause = false;
@@ -2464,8 +2477,12 @@
     const v = state.muted ? 0 : state.volume;
     if (state.useWebAudio) {
       if (masterGain && audioCtx) masterGain.gain.setTargetAtTime(v, audioCtx.currentTime, 0.04);
-      if (activeAudio) activeAudio.volume = 1;
+      if (activeAudio) { activeAudio.volume = 1; activeAudio.muted = !!state.muted; }
     } else if (activeAudio) {
+      // iOS 上 HTMLAudioElement.volume 不可写（读回始终 1），静音必须靠 muted 属性；
+      // volume 仅作为非 iOS 端的双保险。
+      const shouldMute = !!(state.muted || activeAudio._silentPaused);
+      activeAudio.muted = shouldMute;
       activeAudio.volume = activeAudio._silentPaused ? 0 : v;
     }
   }
@@ -2725,9 +2742,15 @@
 
   function prewarmTracks(trackList, count = 2) {
     if (!Array.isArray(trackList) || !trackList.length) return;
+    const nowSec = Math.floor(Date.now() / 1000);
     trackList.slice(0, count).forEach((t, idx) => {
       if (!t || !t.isRemote) return;
-      if (t.audioUrl && !isDeadUrl(t.audioUrl)) return;
+      const exp = Number(t.feedExpireAt || 0);
+      const expiring = exp > 0 && exp <= nowSec + 90;
+      const ready = t.audioUrl && !isDeadUrl(t.audioUrl) && !isUnsupportedAudioUrl(t.audioUrl, t.qualityTag);
+      if (ready && !expiring) return;
+      // 正在播放的当前曲目即使临近过期也不清空原 URL（避免正在唱的歌被中途重置），只刷新后面的歌
+      if (ready && t.id === state.currentTrackId) return;
       setTimeout(() => {
         resolveTrackMedia(t, null, false).catch(() => {});
       }, idx * 35);
@@ -2750,24 +2773,40 @@
 
   function scheduleNextPreload() {
     clearTimeout(preloadTimer);
-    if (state.playMode === 'single' || state.queue.length < 2) return;
+    if (state.playMode === 'single') return;
     const curId = state.currentTrackId;
     if (!curId) return;
+    const dailyContext = isCurrentInDaily() && state.dailyTracks.length > 1;
+    if (!dailyContext && state.queue.length < 2) return;
     preloadTimer = setTimeout(() => {
-      const idx = state.queue.indexOf(curId);
-      if (idx < 0 || state.currentTrackId !== curId || !state.isPlaying) return;
-      // 并行预解析后面 3 首的播放地址与歌词（单飞去重）；只解析 URL，不再用第二个
+      if (state.currentTrackId !== curId || !state.isPlaying) return;
+      // 并行预解析“真正会切到的那几首”的播放地址与歌词（单飞去重）；只解析 URL，不再用第二个
       // <audio> 预缓冲，保证 iOS 始终只有一个正在工作的媒体元素。
-      const ids = [];
-      for (const offset of [1, 2, 3]) {
-        if (offset >= state.queue.length) break;
-        const id = state.queue[(idx + offset) % state.queue.length];
-        if (id && id !== curId && !ids.includes(id)) ids.push(id);
+      const nextTracks = [];
+      if (dailyContext) {
+        const idx = state.dailyTracks.findIndex(t => t.id === curId);
+        if (idx >= 0) {
+          for (const offset of [1, 2, 3]) {
+            const t = state.dailyTracks[(idx + offset) % state.dailyTracks.length];
+            if (t && t.id !== curId && !nextTracks.some(x => x.id === t.id)) nextTracks.push(t);
+          }
+        }
+      } else {
+        const idx = state.queue.indexOf(curId);
+        if (idx >= 0) {
+          for (const offset of [1, 2, 3]) {
+            if (offset >= state.queue.length) break;
+            const t = getTrackById(state.queue[(idx + offset) % state.queue.length]);
+            if (t && t.id !== curId && !nextTracks.some(x => x.id === t.id)) nextTracks.push(t);
+          }
+        }
       }
-      ids.forEach(id => {
-        const nextTrack = getTrackById(id);
+      const nowSec = Math.floor(Date.now() / 1000);
+      nextTracks.forEach(nextTrack => {
         if (!nextTrack || !nextTrack.isRemote) return;
-        const ready = nextTrack.audioUrl && !isDeadUrl(nextTrack.audioUrl) && !isUnsupportedAudioUrl(nextTrack.audioUrl, nextTrack.qualityTag);
+        const exp = Number(nextTrack.feedExpireAt || 0);
+        const expiring = exp > 0 && exp <= nowSec + 90;
+        const ready = nextTrack.audioUrl && !isDeadUrl(nextTrack.audioUrl) && !isUnsupportedAudioUrl(nextTrack.audioUrl, nextTrack.qualityTag) && !expiring;
         const runner = ready ? Promise.resolve(nextTrack.audioUrl) : resolveTrackMedia(nextTrack, null, false).catch(() => '');
         runner.then(url => {
           if (!url) return;
@@ -2810,6 +2849,7 @@
 
   async function startAudioForTrack(track, resetTime = true, seekTarget = null, forceResolve = false) {
     const token = ++state.playToken;
+    state._startInFlight = true;
     setPlaybackAudioSessionType('playback');
     clearPlayStallTimer();
 
@@ -2823,21 +2863,19 @@
       updateProgressUI();
     }
 
-    const nowSec = Math.floor(Date.now() / 1000);
-    const feedExpired = Number(track.feedExpireAt || 0) > 0 && Number(track.feedExpireAt) <= nowSec + 20;
     const unsupportedOnIOS = isUnsupportedAudioUrl(track.audioUrl, track.qualityTag);
-    const needsResolve = track.isRemote && (forceResolve || !track.audioUrl || feedExpired || unsupportedOnIOS || isDeadUrl(track.audioUrl));
+    const hasPlayableUrl = !!track.audioUrl && !isDeadUrl(track.audioUrl) && !unsupportedOnIOS;
+    // 锁屏点下一首/上一首必须在同一个事件里同步切源并 play()：只要有可用 URL 就直接切，
+    // 不再因为 feedExpireAt 临近而过期重解析（异步 await 之后 iOS 后台会拒绝起播，表现为“点下一首没反应/不切歌”）。
+    // 若 URL 真的失效，播放出错会走 triggerSourceFailover 自动刷新换源。
+    const needsResolve = track.isRemote && (forceResolve || !hasPlayableUrl);
 
     // 切歌/重新加载前清理旧的静音暂停状态（旧元素可能还在静音播放）
     clearSilentPauseTimer();
     state._silentPauseAt = null;
-    if (activeAudio && activeAudio._silentPaused) {
-      activeAudio._silentPaused = false;
-      try { if (!activeAudio.paused) activeAudio._expectedPause = true; activeAudio.pause(); } catch (_) {}
-      try { activeAudio.volume = state.muted ? 0 : state.volume; } catch (_) {}
-    }
     // 记住正在出声的音频：解析新歌期间旧歌继续响（不再先掐断再等加载），解析完成后再切
     const prevAudio = activeAudio || bridgingAudio;
+    const prevWasSilent = !!(prevAudio && prevAudio._silentPaused);
     bridgingAudio = null;
     if (waAudio && waAudio !== prevAudio) { try { waAudio.pause(); } catch (_) {} }
 
@@ -2854,22 +2892,32 @@
       const toastTimer = setTimeout(() => {
         if (token === state.playToken) showToast(`正在为「${track.title}」优选完整版音源…`);
       }, 700);
-      await resolveTrackMedia(track, () => token === state.playToken, forceResolve || feedExpired);
+      await resolveTrackMedia(track, () => token === state.playToken, forceResolve);
       clearTimeout(toastTimer);
       if (token !== state.playToken) return;
       // 解析音源期间用户点了暂停/锁屏暂停：不要再把它自动播出来
       if (!state.isPlaying) {
         setAudioLoadingUI(false);
         bridgingAudio = null;
+        if (prevAudio && prevAudio !== activeAudio) {
+          prevAudio._silentPaused = false;
+          try { prevAudio.muted = true; if (!prevAudio.paused) { prevAudio._expectedPause = true; prevAudio.pause(); } } catch (_) {}
+        }
+        state._startInFlight = false;
+        updateMediaSession(track);
+        syncMediaSessionState(true);
+        renderTransportUI();
         return;
       }
     }
 
     if (!track.audioUrl) {
       setAudioLoadingUI(false);
-      if (prevAudio) { try { prevAudio.pause(); } catch (_) {} }
+      if (prevAudio) { try { prevAudio._silentPaused = false; prevAudio.muted = true; prevAudio.pause(); } catch (_) {} }
       bridgingAudio = null;
       state.isPlaying = false;
+      state._startInFlight = false;
+      syncMediaSessionState(true);
       renderTransportUI();
       showToast('未获取到可播放音源，请换一首或手动换源');
       return;
@@ -2886,6 +2934,12 @@
     const el = sameOrigin ? ensureWaAudio() : ensurePlainAudio();
     el._silentPaused = false;
 
+    // 若上一个音源是静音暂停态且要换到另一个元素，先静音再暂停；同一个元素则保持“未暂停”状态直接换源，
+    // 避免锁屏下先 pause 再 play 触发 WebKit 冻结。
+    if (prevAudio && prevAudio !== el && prevWasSilent) {
+      prevAudio._silentPaused = false;
+      try { prevAudio.muted = true; if (!prevAudio.paused) { prevAudio._expectedPause = true; prevAudio.pause(); } } catch (_) {}
+    }
     // 另一个元素（仅本地/远程切换时可能出现）暂停并做微淡出
     const bridgeOut = prevAudio && prevAudio !== el ? prevAudio : null;
     [waAudio, plainAudio].forEach(slot => {
@@ -2942,14 +2996,33 @@
     schedulePlaybackHealthProbe(1000);
     el.play().then(() => {
       if (token !== state.playToken) return;
+      state._startInFlight = false;
       el._loadingNewSrc = false;
       el._expectedPause = false;
       audioUnlocked = true;
       setAudioLoadingUI(false);
+      if (!state.isPlaying) {
+        // 起播过程中用户已经点了暂停：立刻进入静音暂停（不 pause 元素）或真正暂停
+        if (isIOSStandaloneMode() && !state.useWebAudio && !el.paused && !el.ended) {
+          el._silentPaused = true;
+          state._silentPauseAt = Number(el.currentTime) || Number(state.currentTime) || 0;
+          try { el.muted = true; el.volume = 0; } catch (_) {}
+          clearSilentPauseTimer();
+          silentPauseTimer = setTimeout(finalizeSilentPause, 10 * 60 * 1000);
+        } else {
+          try { el._expectedPause = true; el.pause(); } catch (_) {}
+        }
+        syncMediaSessionState(true);
+        renderTransportUI();
+        return;
+      }
+      applyVolume();
       updateMediaSession(track);
+      syncMediaSessionState(true);
       scheduleNextPreload();
     }).catch(err => {
       if (token !== state.playToken) return;
+      state._startInFlight = false;
       el._loadingNewSrc = false;
       clearPlayStallTimer();
       setAudioLoadingUI(false);
@@ -2957,6 +3030,7 @@
       if (errName === 'AbortError') return;
       if (errName === 'NotAllowedError') {
         state.isPlaying = false;
+        syncMediaSessionState(true);
         renderTransportUI();
         // 滑切触发的自动播放被拦截时不再弹出提示浮层，避免快速滑歌时顶部残留一条黑条；
         // 只有用户主动点播放被拦截才给一次轻提示。
@@ -3619,9 +3693,14 @@
     state._shouldResumeAfterInterrupt = false;
     state._audioSessionInterrupted = false;
     clearTimeout(state._interruptGuardTimer);
+    const dailyIdx = state.dailyTracks.findIndex(t => t.id === trackId);
+    if (dailyIdx >= 0) state.feedIndex = dailyIdx;
     state.currentTime = 0;
     state.duration = track.duration || 0;
     updateProgressUI();
+    // 立即更新锁屏/控制中心元数据与播放态，不等音频 play() resolve：
+    // 这样点下一首/上一首时小组件标题、封面、时长和图标会同步切换，而不是停在上一首。
+    updateMediaSession(track);
     const now = new Date();
     const tStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
     state.history = [{ id: trackId, playedAt: tStr }, ...state.history.filter(h => h.id !== trackId)].slice(0, 40);
@@ -3654,8 +3733,9 @@
     state._silentPauseAt = null;
     state.currentTime = pos;
     try { el._manualSeek = true; el.currentTime = pos; } catch (_) {}
+    try { el.muted = true; } catch (_) {}
     try { if (!el.paused) { el._expectedPause = true; el.pause(); } } catch (_) {}
-    try { el.volume = state.muted ? 0 : state.volume; } catch (_) {}
+    applyVolume();
   }
 
   // 锁屏/控制中心 action 是幂等的「设为播放 / 设为暂停」，不能像 UI 开关那样 toggle，
@@ -3719,6 +3799,12 @@
         state.currentTime = sp;
         activeAudio._manualSeek = true;
         try { activeAudio.currentTime = sp; } catch (_) {}
+      }
+      if (state.isPlaying && state._startInFlight) {
+        // 新曲目正在切源/起播中：用户又点了播放，不重复重启 startAudioForTrack，只刷新锁屏状态
+        syncMediaSessionState(true);
+        renderTransportUI();
+        return;
       }
       const live = !!(activeAudio && activeSrc === track.audioUrl && !activeAudio.paused && !activeAudio.ended);
       if (state.isPlaying && live) {
@@ -3784,7 +3870,8 @@
         state._silentPauseAt = realPos;
       }
       state.currentTime = typeof state._silentPauseAt === 'number' ? state._silentPauseAt : state.currentTime;
-      try { activeAudio.volume = 0; } catch (_) {}
+      // iOS 不认 volume=0：必须同时置 muted 才能真静音（音频元素继续走，避免 pause→play 冻结）
+      try { activeAudio.muted = true; activeAudio.volume = 0; } catch (_) {}
       clearSilentPauseTimer();
       silentPauseTimer = setTimeout(finalizeSilentPause, 10 * 60 * 1000);
       silentPausedNow = true;
@@ -3816,17 +3903,13 @@
     mediaSetPlaying(!state.isPlaying);
   }
 
-  function mediaNextTrack() {
-    if (state.queue.length > 1) { playNext(); return; }
-    if (state.dailyTracks.length > 1) { stepFeed(1, true); return; }
-    if (state.queue.length === 1) playTrack(state.queue[0]);
+  function isCurrentInDaily() {
+    if (!state.currentTrackId || !state.dailyTracks.length) return false;
+    return state.dailyTracks.some(t => t.id === state.currentTrackId);
   }
 
-  function mediaPrevTrack() {
-    if (state.queue.length > 1) { playPrev(true); return; }
-    if (state.dailyTracks.length > 1) { stepFeed(-1, true); return; }
-    if (state.queue.length === 1) playTrack(state.queue[0]);
-  }
+  function mediaNextTrack() { playNext(); }
+  function mediaPrevTrack() { playPrev(true); }
 
   function handleTrackEnd() {
     if (state.playMode === 'single') {
@@ -3842,22 +3925,41 @@
     playNext();
   }
 
-  function playNext() {
+  function playQueueNext() {
     if (!state.queue.length) return;
     if (state.playMode === 'shuffle' && state.queue.length > 1) {
       const others = state.queue.filter(id => id !== state.currentTrackId);
-      playTrack(others[Math.floor(Math.random() * others.length)]);
-      return;
+      if (others.length) { playTrack(others[Math.floor(Math.random() * others.length)]); return; }
     }
     const idx = state.queue.indexOf(state.currentTrackId);
-    playTrack(state.queue[(idx + 1) % state.queue.length]);
+    const nextIdx = idx < 0 ? 0 : (idx + 1) % state.queue.length;
+    playTrack(state.queue[nextIdx]);
   }
 
-  function playPrev(force = false) {
+  function playQueuePrev(force = false) {
     if (!state.queue.length) return;
     if (!force && state.currentTime > 4) { seekTo(0); return; }
     const idx = state.queue.indexOf(state.currentTrackId);
-    playTrack(state.queue[(idx - 1 + state.queue.length) % state.queue.length]);
+    const prevIdx = idx < 0 ? state.queue.length - 1 : (idx - 1 + state.queue.length) % state.queue.length;
+    playTrack(state.queue[prevIdx]);
+  }
+
+  // 上一首 / 下一首统一入口：正在播随听流里的歌时按 dailyTracks 顺序走
+  // （不再拿只记录了已播两三首的 queue 循环，否则下一首/上一首会在两首之间来回跳）；
+  // 播放歌单/搜索结果等其它队列时按队列顺序走。
+  function playNext() {
+    if (isCurrentInDaily() && state.dailyTracks.length > 1) { stepFeed(1, true); return; }
+    if (state.queue.length > 1) { playQueueNext(); return; }
+    if (state.dailyTracks.length > 1) { stepFeed(1, true); return; }
+    if (state.queue.length === 1 && state.currentTrackId) playTrack(state.queue[0]);
+  }
+
+  function playPrev(force = false) {
+    if (isCurrentInDaily() && state.dailyTracks.length > 1) { stepFeed(-1, true); return; }
+    if (!force && state.currentTime > 4) { seekTo(0); return; }
+    if (state.queue.length > 1) { playQueuePrev(true); return; }
+    if (state.dailyTracks.length > 1) { stepFeed(-1, true); return; }
+    if (state.queue.length === 1 && state.currentTrackId) playTrack(state.queue[0]);
   }
 
   function seekTo(sec) {
@@ -4249,6 +4351,13 @@
   }
 
   function getAdjacentFeedTrack(delta) {
+    if (!state.dailyTracks.length) return null;
+    if (!state.currentTrackId || isCurrentInDaily() || state.queue.length <= 1) {
+      const curIdx = state.dailyTracks.findIndex(t => t.id === state.currentTrackId);
+      const base = curIdx >= 0 ? curIdx : state.feedIndex;
+      const nextIdx = (base + delta + state.dailyTracks.length) % state.dailyTracks.length;
+      return state.dailyTracks[nextIdx] || null;
+    }
     if (state.queue.length > 1 && state.currentTrackId) {
       const qIdx = state.queue.indexOf(state.currentTrackId);
       if (qIdx >= 0) {
@@ -4257,35 +4366,38 @@
         if (t) return t;
       }
     }
-    if (!state.dailyTracks.length) return null;
     const nextIdx = (state.feedIndex + delta + state.dailyTracks.length) % state.dailyTracks.length;
     return state.dailyTracks[nextIdx] || null;
   }
 
   let feedStepLock = false;
+  // 随听流上下切歌（首页滑动、随听上下首按钮、锁屏/控制中心上一首/下一首在随听上下文都走这里）
   async function stepFeed(delta, autoplay = true) {
     if (feedStepLock) return;
     hideToast();
+    if (!state.dailyTracks.length) {
+      if (state.queue.length > 1) {
+        if (delta > 0) playQueueNext(); else playQueuePrev(true);
+      }
+      return;
+    }
+    // 当前播放的是随听列表里的歌时，以当前歌曲在 dailyTracks 的位置为准；
+    // 否则按当前展示的 feedIndex 走（点随听上下首按钮也能正常切到下一首）
+    const curIdx = state.dailyTracks.findIndex(t => t.id === state.currentTrackId);
+    let baseIdx = curIdx >= 0 ? curIdx : state.feedIndex;
     // 滑到本批底部：先自动拉新，再切歌（不会反复绕回这几首）
-    if (delta > 0 && state.dailyTracks.length && state.feedIndex >= state.dailyTracks.length - 1 && state.feedMode !== 'familiar') {
+    if (delta > 0 && state.dailyTracks.length && baseIdx >= state.dailyTracks.length - 1 && state.feedMode !== 'familiar') {
       feedStepLock = true;
       try { await ensureFeedMore(true); } catch (_) {}
       feedStepLock = false;
     }
-    if (state.queue.length > 1 && state.currentTrackId) {
-      if (delta > 0) playNext();
-      else playPrev();
-      maybePrefetchFeedMore();
-      prewarmFeedAhead();
-      return;
-    }
-    if (!state.dailyTracks.length) return;
-    state.feedIndex = (state.feedIndex + delta + state.dailyTracks.length) % state.dailyTracks.length;
-    const nextTrack = state.dailyTracks[state.feedIndex];
+    baseIdx = Math.max(0, Math.min(state.dailyTracks.length - 1, baseIdx));
+    const nextIdx = (baseIdx + delta + state.dailyTracks.length) % state.dailyTracks.length;
+    state.feedIndex = nextIdx;
+    const nextTrack = state.dailyTracks[nextIdx];
     if (!nextTrack) return;
-    if (!state.queue.length || state.queue.every(id => id.startsWith('daily:'))) {
-      state.queue = state.dailyTracks.map(t => t.id);
-    }
+    // 随听上下文队列与完整随听列表保持一致，队列视图和后续上一首/下一首都对得上
+    state.queue = state.dailyTracks.map(t => t.id);
     if (autoplay) {
       playTrack(nextTrack.id, { refreshQueue: true });
     } else {
@@ -6009,10 +6121,13 @@
     const sameActive = !!(activeAudio && activeSrc === track.audioUrl);
     const silentPaused = !!(sameActive && activeAudio._silentPaused);
     const live = !!(sameActive && !silentPaused && !activeAudio.paused && !activeAudio.ended);
-    if (silentPaused && state.isPlaying) {
-      // 静音暂停态不应被亮屏校准成播放
-      state.isPlaying = false;
-      stopPlaybackFrameLoop();
+    if (silentPaused) {
+      // 静音暂停态必须保持 muted（iOS volume 不可写，muted 才是真静音），且不能被亮屏校准成播放
+      try { activeAudio.muted = true; } catch (_) {}
+      if (state.isPlaying) {
+        state.isPlaying = false;
+        stopPlaybackFrameLoop();
+      }
     }
     if (live && !state.isPlaying) {
       state.isPlaying = true;
@@ -6965,10 +7080,10 @@
     $('close-player').addEventListener('click', closePlayerOverlay);
     $('dock-play').addEventListener('click', togglePlayPause);
     $('main-play').addEventListener('click', togglePlayPause);
-    $('dock-prev').addEventListener('click', playPrev);
-    $('prev-track').addEventListener('click', playPrev);
-    $('dock-next').addEventListener('click', playNext);
-    $('next-track').addEventListener('click', playNext);
+    $('dock-prev').addEventListener('click', () => playPrev(true));
+    $('prev-track').addEventListener('click', () => playPrev(true));
+    $('dock-next').addEventListener('click', () => playNext());
+    $('next-track').addEventListener('click', () => playNext());
     $('mode-button').addEventListener('click', cyclePlayMode);
     $('player-favorite')?.addEventListener('click', () => toggleFavorite(state.currentTrackId));
 
