@@ -178,6 +178,15 @@ html[data-appearance="light"] .spatial-art-wash { filter: blur(84px) saturate(1.
 html[data-appearance="light"] .spatial-art-wash.is-on { opacity: 0.3; }
 html[data-appearance="light"] body.on-home-feed .spatial-art-wash.is-on { opacity: 0.42; }
 
+/* 移动端：大模糊环境光保持静态，停止 30s 呼吸缩放动画，把 GPU 全留给滑动手势 */
+@media (max-width: 1024px), (hover: none) {
+  .spatial-art-wash {
+    filter: blur(48px) saturate(1.58) brightness(.92);
+    animation: none;
+    will-change: opacity;
+  }
+}
+
 @keyframes ambientDrift {
   0%   { transform: scale(1.16) rotate(-2deg) translate3d(-1.5%, -1%, 0); }
   100% { transform: scale(1.34) rotate(4deg) translate3d(2%, 2%, 0); }

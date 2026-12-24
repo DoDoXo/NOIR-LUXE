@@ -3,8 +3,8 @@
 
   const STORE_KEY = 'noir-luxe-ios27-v5';
   const CACHE_SCHEMA = 11;
-  const CLIENT_VERSION = '2026.12.24.30';
-  const CLIENT_BUILD = 2026122430;
+  const CLIENT_VERSION = '2026.12.24.31';
+  const CLIENT_BUILD = 2026122431;
   const PROMPTED_UPDATE_KEY = 'noir-last-prompted-update';
   const PLAYBACK_KEY = 'sonora_playback_v1';
   const IOS_INSTALL_KEY = 'sonora_ios_install_tip_v1';
@@ -5403,6 +5403,21 @@
     initFeedVerticalSwipe();
   }
 
+  // 回到前台时检查网页版本，有热更新自动刷新一次（避免主屏长期挂着旧界面）
+  let _webVerCheckAt = 0;
+  async function checkWebVersionOnReturn() {
+    try {
+      if (location.protocol === 'file:' || !navigator.onLine) return;
+      if (Date.now() - _webVerCheckAt < 15000) return;
+      _webVerCheckAt = Date.now();
+      const res = await fetch(`./version.json?t=${Date.now()}`, { cache: 'no-store' });
+      const data = await res.json();
+      if (data && data.version && data.version !== CLIENT_VERSION) location.reload();
+    } catch (_) {}
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) checkWebVersionOnReturn(); });
+  window.addEventListener('pageshow', () => { setTimeout(checkWebVersionOnReturn, 600); });
+
   function initFeedVerticalSwipe() {
     const stage = $('feed-stage');
     const card = $('feed-active-card');
@@ -5470,22 +5485,15 @@
       card.style.transform = `translate3d(0, ${cardDy}px, 0) scale(${scale.toFixed(4)})`;
       card.style.opacity = String(Math.max(0, 1 - prog * 1.05));
 
-      // 带滞回的整屏氛围切换：越过 12% 才渐入下一首，回到 4% 以内再退回，避免临界抖动
-      const nextT = getAdjacentFeedTrack(dir);
-      if (prog > 0.12 && ghostAmbientDir !== dir && nextT && nextT.coverUrl) {
-        ghostAmbientDir = dir;
-        setAmbientArt(nextT.coverUrl);
-        updateRootAmbientTone(nextT.coverUrl);
-      } else if (prog < 0.04 && ghostAmbientDir && ghostAmbientDir !== dir) {
-        restoreCurrentAmbient();
-      }
+      // 拖动期间只做卡片位移/淡入淡出，不切换整屏大模糊背景与状态栏色：
+      // 避免半途重合成两层 48px 模糊层导致掉帧或顶部出现色带；提交切歌后再用 0.95s 交叉淡入。
 
       const ghostStart = dir > 0 ? stageH : -stageH;
       ghost.classList.add('dragging');
       ghost.style.visibility = 'visible';
       // Depth parallax: incoming card starts slightly shrunken and settles to 1:1
       ghost.style.transform = `translate3d(0, ${ghostStart + dy}px, 0) scale(${(0.92 + prog * 0.08).toFixed(3)})`;
-      ghost.style.opacity = String(Math.min(1, Math.pow(prog, 1.08) * 1.06));
+      ghost.style.opacity = String(Math.min(1, Math.pow(prog, 1.0) * 1.02));
     };
 
     const start = (cx, cy, target) => {
@@ -5535,7 +5543,6 @@
         card.style.opacity = '';
         ghost.style.opacity = '0';
         ghost.style.transform = `translate3d(0, ${dy < 0 ? stageH : -stageH}px, 0)`;
-        restoreCurrentAmbient();
         setTimeout(hardResetCards, 220);
         return;
       }
