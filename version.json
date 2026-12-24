@@ -1,6 +1,6 @@
 {
-  "version": "2026.12.25.41",
-  "build": 2026122541,
+  "version": "2026.12.25.42",
+  "build": 2026122542,
   "nativeBuild": 8,
   "apkUrl": "https://api.noirluxe.dpdns.org/apk/latest.apk",
   "apkFallbackUrls": [
@@ -8,6 +8,6 @@
     "https://wget.la/https://github.com/DoDoXo/NOIR-LUXE/releases/download/latest/NOIR-LUXE-android.apk",
     "https://github.com/DoDoXo/NOIR-LUXE/releases/download/latest/NOIR-LUXE-android.apk"
   ],
-  "notes": "锁屏/控制中心/小组件与 App 深度同步修复（v41）：①以音频元素实际装载的曲目校准 App 当前曲、随听卡片与媒体会话，切歌/解锁/恢复后不再出现锁屏与 App 两首歌、两套进度；②切歌遇到音源解析时立即停旧歌，解析期锁屏如实显示新曲加载/暂停，真正出声才变播放中；③锁屏从暂停恢复改为同一次点击内硬重载当前曲并从暂停点续播；④起播真播放校验（缓冲期不误判、冻结自动硬重载一次，仍失败如实显示暂停，杜绝假播放）；⑤播放快照双写 sessionStorage/localStorage，系统回收重载后恢复最新歌曲、进度与随听队列，且修复恢复会话与随听接口返回顺序竞态，当前曲始终留在随听上下文，上一首/下一首不乱跳；⑥提前解析上一首与后 3 首音源。",
+  "notes": "修复“一点暂停锁屏就切到 QQ 音乐并自动放 QQ 音乐”的问题（v42）：①暂停时不再只是 muted 原曲，而是把同一个 <audio> 换成 1 秒全零样本 WAV 循环播放，真实占住 iOS 音频会话且绝对无声，同时写 playbackState=paused，让锁屏/控制中心继续显示声匣当前曲的暂停卡片；②暂停、起播、亮屏、解锁时无条件重写 metadata + playbackState + positionState，并在暂停后 0.12/0.45/1.1/2.4 秒重复重申，把被 QQ 音乐顶替的 Now Playing 卡片拉回声匣；③切歌音源解析期间继续用无声 WAV 占住会话，避免解析间隙被其他音乐 App 接管；④恢复播放仍硬重载当前曲并从暂停点续播，真播放校验保留；⑤保留 v41 的锁屏/多端同步、随听上下文、重载恢复等修复。",
   "apkRequired": true
 }
