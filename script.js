@@ -3,8 +3,8 @@
 
   const STORE_KEY = 'noir-luxe-ios27-v5';
   const CACHE_SCHEMA = 11;
-  const CLIENT_VERSION = '2026.12.25.42';
-  const CLIENT_BUILD = 2026122542;
+  const CLIENT_VERSION = '2026.12.25.43';
+  const CLIENT_BUILD = 2026122543;
   const PROMPTED_UPDATE_KEY = 'noir-last-prompted-update';
   const PLAYBACK_KEY = 'sonora_playback_v1';
   const IOS_INSTALL_KEY = 'sonora_ios_install_tip_v1';
@@ -454,6 +454,7 @@
     state._shouldResumeAfterInterrupt = false;
     state._startInFlight = false;
     state._silentPauseAt = null;
+    state._silentDuration = null;
     clearTimeout(state._interruptGuardTimer);
     state.currentTime = t;
     state.duration = dur;
@@ -2259,6 +2260,34 @@
   }
 
   const SILENT_WAV = 'data:audio/wav;base64,UklGRmQfAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YUAfAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==';
+
+  // ---- 等长无声 WAV：暂停保活时让 <audio> 自己的时长/进度就是真实歌曲的时长/暂停点 ----
+  // v42 用 1 秒 WAV 虽然占住了音频会话（不再被 QQ 音乐抢锁屏），但 iOS Now Playing 会直接读
+  // 正在播放元素的 duration/currentTime，于是暂停后进度在正确值（0:04/-0:56）与 WAV 的
+  // 0:00/-1:00 之间来回跳，最后停在 0:00/-1:00。这里按实际音频时长生成 8kHz/8bit/mono 全零 WAV，
+  // 并把元素 currentTime 设到暂停点；这样无论系统读 MediaSession 还是读元素本身，进度都一致。
+  const silentWavUrlCache = new Map();
+  function getSilentWavBlobUrl(durationSec) {
+    const dur = Math.max(2, Math.min(1800, Math.round(Number(durationSec) || 60)));
+    if (silentWavUrlCache.has(dur)) return silentWavUrlCache.get(dur);
+    const sr = 8000, dataLen = dur * sr, buf = new ArrayBuffer(44 + dataLen), dv = new DataView(buf);
+    const wr = (o, str) => { for (let i = 0; i < str.length; i++) dv.setUint8(o + i, str.charCodeAt(i)); };
+    wr(0, 'RIFF'); dv.setUint32(4, 36 + dataLen, true); wr(8, 'WAVE'); wr(12, 'fmt ');
+    dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true);
+    dv.setUint32(24, sr, true); dv.setUint32(28, sr, true); dv.setUint16(32, 1, true); dv.setUint16(34, 8, true);
+    wr(36, 'data'); dv.setUint32(40, dataLen, true);
+    new Uint8Array(buf, 44).fill(0x80); // 8-bit PCM 的静音样本是 0x80，体积 1 字节/秒*8000
+    let url = '';
+    try { url = URL.createObjectURL(new Blob([buf], { type: 'audio/wav' })); } catch (_) { url = SILENT_WAV; }
+    if (silentWavUrlCache.size >= 3) {
+      const oldestKey = silentWavUrlCache.keys().next().value;
+      const oldUrl = silentWavUrlCache.get(oldestKey);
+      silentWavUrlCache.delete(oldestKey);
+      try { if (oldUrl && oldUrl !== url && oldUrl !== SILENT_WAV) URL.revokeObjectURL(oldUrl); } catch (_) {}
+    }
+    silentWavUrlCache.set(dur, url);
+    return url;
+  }
   let audioUnlocked = false;
   let playStallTimer = null;
 
@@ -2435,6 +2464,17 @@
       clearPlayStallTimer();
     });
     el.addEventListener('timeupdate', () => {
+      if (el._silentPaused && el === activeAudio) {
+        // 静音暂停：元素正在播放等长无声 WAV，iOS 会拿元素的 currentTime/duration 刷新锁屏进度。
+        // 把元素时间钉在暂停点（允许 0.3s 内的墙钟漂移），避免锁屏进度自己往前走或循环回 0:00。
+        const target = typeof state._silentPauseAt === 'number' ? state._silentPauseAt : (Number(state.currentTime) || 0);
+        const cur = Number(el.currentTime) || 0;
+        if (Math.abs(cur - target) > 0.12) {
+          try { el._manualSeek = true; el.currentTime = target; } catch (_) {}
+        }
+        el._lastGoodTime = target;
+        return;
+      }
       if (!isActiveReal()) return;
       if (el._silentPaused) {
         // 静音暂停：音频元素在后台继续走（不真正 pause，绕开 iOS 26 pause→play 冻结），
@@ -3045,6 +3085,7 @@
     // 切歌/重新加载前清理旧的静音暂停状态（旧元素可能还在静音播放）
     clearSilentPauseTimer();
     state._silentPauseAt = null;
+    state._silentDuration = null;
     // 记住正在出声的音频：解析新歌期间旧歌继续响（不再先掐断再等加载），解析完成后再切
     const prevAudio = activeAudio || bridgingAudio;
     const prevWasSilent = !!(prevAudio && prevAudio._silentPaused);
@@ -3063,18 +3104,11 @@
         activeSrc = '';
         switchingSrc = false;
         if (prevWasSilentWav) {
-          // 原本就处于静音暂停：让无声 WAV 在解析期间继续循环，保持音频会话不断，
-          // 避免解析那 1-3 秒里 iOS 把锁屏卡片让给 QQ 音乐。
-          try {
-            prevAudio._silentPaused = true;
-            prevAudio.muted = false;
-            prevAudio.volume = 1;
-            prevAudio.loop = true;
-            if (prevAudio.paused) {
-              const kp = prevAudio.play();
-              if (kp && kp.catch) kp.catch(() => {});
-            }
-          } catch (_) {}
+          // 原本就处于静音暂停：解析新歌期间继续用同一个元素播无声 WAV 占住音频会话，
+          // 并把无声 WAV 的时长换成新曲时长、位置归零，避免锁屏出现“新标题 + 旧进度/旧时长”的混合进度。
+          activeAudio = prevAudio;
+          activeSrc = SILENT_WAV;
+          startSilentKeepAlive(prevAudio, 0, { duration: Number(track.duration) || Number(state.duration) || 0 });
         } else {
           prevAudio._silentPaused = false;
           try {
@@ -3099,16 +3133,12 @@
         bridgingAudio = null;
         state._startInFlight = false;
         if (prevWasSilentWav && prevAudio) {
-          // 解析途中又被暂停：回到无声 WAV 保活态（保持锁屏卡片不被 QQ 音乐接管）
+          // 解析途中又被暂停：保持/恢复无声 WAV 保活态（保持锁屏卡片不被 QQ 音乐接管）
           activeAudio = prevAudio;
           activeSrc = SILENT_WAV;
-          prevAudio._silentPaused = true;
-          prevAudio.muted = false;
-          prevAudio.volume = 1;
           state.currentTime = 0;
           state._silentPauseAt = 0;
-          clearSilentPauseTimer();
-          silentPauseTimer = setTimeout(finalizeSilentPause, 10 * 60 * 1000);
+          if (!prevAudio._silentPaused) startSilentKeepAlive(prevAudio, 0, { duration: state._silentDuration || track.duration || 60 });
         }
         updateMediaSession(track);
         syncMediaSessionState(true);
@@ -3521,7 +3551,7 @@
     } catch (_) {}
     try {
       if (typeof navigator.mediaSession.setPositionState !== 'function') return;
-      const dur = Number(state.duration || 0);
+      const dur = Number((activeAudio && activeAudio._silentPaused && state._silentDuration) || state.duration || 0);
       if (!(dur > 0) || !isFinite(dur) || !state.currentTrackId) return;
       const now = Date.now();
       if (!force && now - lastMediaPosSyncAt < 900) return;
@@ -3971,6 +4001,7 @@
     state.isPlaying = true;
     clearSilentPauseTimer();
     state._silentPauseAt = null;
+    state._silentDuration = null;
     state._resumePosition = 0;
     state._shouldResumeAfterInterrupt = false;
     state._audioSessionInterrupted = false;
@@ -3984,6 +4015,14 @@
     // 等音源就绪、真的开始出声后再切 playing；不要在旧歌还响着时显示成新歌正在播。
     const willResolveNow = !!(track.isRemote && (opts.forceResolve || !track.audioUrl || isDeadUrl(track.audioUrl) || isUnsupportedAudioUrl(track.audioUrl, track.qualityTag)));
     state._resolving = willResolveNow;
+    // 暂停态切歌：先把无声保活 WAV 换成“新曲时长 + 位置 0”再更新锁屏标题，
+    // 否则锁屏会出现一瞬间“新歌标题 + 上一首 0:06 进度 + 混合剩余时长”。
+    const prevSilentEl = (activeAudio && activeAudio._silentPaused) ? activeAudio : ((bridgingAudio && bridgingAudio._silentPaused) ? bridgingAudio : null);
+    if (prevSilentEl && !willResolveNow) {
+      activeAudio = prevSilentEl;
+      activeSrc = SILENT_WAV;
+      startSilentKeepAlive(prevSilentEl, 0, { duration: Number(track.duration) || Number(state.duration) || 0 });
+    }
     // 立即更新锁屏/控制中心元数据与播放态，不等音频 play() resolve：
     // 这样点下一首/上一首时小组件标题、封面、时长和图标会同步切换，而不是停在上一首。
     clearNowPlayingPinTimers();
@@ -4015,20 +4054,44 @@
   function clearSilentPauseTimer() {
     if (silentPauseTimer) { clearTimeout(silentPauseTimer); silentPauseTimer = null; }
   }
-  function startSilentKeepAlive(el, pos) {
+  function startSilentKeepAlive(el, pos, opts = {}) {
     if (!el) return;
     setPlaybackAudioSessionType('playback');
+    const track = getTrackById(state.currentTrackId);
+    let dur = Number(opts.duration);
+    if (!(dur > 1) && Number.isFinite(Number(el.duration)) && Number(el.duration) > 1) dur = Number(el.duration);
+    if (!(dur > 1)) dur = Number(state.duration) || Number(track && track.duration) || 60;
+    dur = Math.max(2, Math.min(1800, Math.round(dur)));
+    const rawPos = Number.isFinite(Number(pos)) ? Number(pos) : (Number(state.currentTime) || Number(el.currentTime) || 0);
+    const pausePos = Math.max(0, Math.min(dur - 0.2, rawPos));
     el._silentPaused = true;
-    state._silentPauseAt = Number.isFinite(Number(pos)) ? Number(pos) : (Number(state.currentTime) || Number(el.currentTime) || 0);
-    state.currentTime = state._silentPauseAt;
+    state._silentPauseAt = pausePos;
+    state._silentDuration = dur;
+    state.currentTime = pausePos;
     try {
       el._expectedPause = false;
       el.muted = false;
       el.volume = 1;
       el.loop = true;
       activeSrc = SILENT_WAV;
-      el.src = SILENT_WAV;
+      const url = getSilentWavBlobUrl(dur);
+      if (el.src !== url) {
+        el.src = url;
+        try { el.load(); } catch (_) {}
+      }
       el._loadingNewSrc = true;
+      const seekToPause = () => {
+        if (!el._silentPaused) return;
+        try {
+          if (Math.abs((Number(el.currentTime) || 0) - pausePos) > 0.12) {
+            el._manualSeek = true;
+            el.currentTime = pausePos;
+          }
+        } catch (_) {}
+      };
+      try { el.currentTime = pausePos; } catch (_) {}
+      if (el.readyState >= 1) seekToPause();
+      else el.addEventListener('loadedmetadata', seekToPause, { once: true });
       const p = el.play();
       if (p && p.catch) p.catch(() => {});
     } catch (_) {}
@@ -4043,6 +4106,7 @@
     const pos = typeof state._silentPauseAt === 'number' ? state._silentPauseAt : (Number(state.currentTime) || 0);
     el._silentPaused = false;
     state._silentPauseAt = null;
+    state._silentDuration = null;
     state.currentTime = pos;
     clearTimeout(window.__liveVerifyTimer);
     stopPlaybackFrameLoop();
@@ -4159,7 +4223,7 @@
     if (plainAudio && !plainAudio.paused && !(silentPausedNow && plainAudio === activeAudio)) audibleSlots.add(plainAudio);
     // 切歌解析音源期间，原元素可能仍在播放无声保活 WAV（此时 activeAudio 已置空）：
     // 用户这时点暂停必须保留它继续循环，不能把音频会话掐断让 QQ 音乐接管。
-    const keepAliveEl = [...audibleSlots].find(el => el && el._silentPaused && el.src === SILENT_WAV);
+    const keepAliveEl = [...audibleSlots].find(el => el && el._silentPaused);
     if (keepAliveEl) {
       audibleSlots.delete(keepAliveEl);
       try {
@@ -6432,14 +6496,23 @@
         stopPlaybackFrameLoop();
       }
       try {
+        const targetPos = typeof state._silentPauseAt === 'number' ? state._silentPauseAt : (Number(state.currentTime) || 0);
+        const wantDur = Number(state._silentDuration) || Number(state.duration) || 60;
         activeAudio.muted = false;
         activeAudio.volume = 1;
         activeAudio.loop = true;
-        if (activeSrc !== SILENT_WAV || activeAudio.src !== SILENT_WAV || activeAudio.paused || activeAudio.ended) {
-          activeSrc = SILENT_WAV;
-          activeAudio.src = SILENT_WAV;
-          const kp = activeAudio.play();
-          if (kp && kp.catch) kp.catch(() => {});
+        const silentEl = activeSrc === SILENT_WAV && activeAudio && activeAudio !== null;
+        const durBad = !(Number.isFinite(Number(activeAudio.duration)) && Math.abs(Number(activeAudio.duration) - Math.round(wantDur)) <= 1.2);
+        if (!silentEl || !activeAudio.src || activeAudio.paused || activeAudio.ended || durBad) {
+          startSilentKeepAlive(activeAudio, targetPos, { duration: wantDur });
+        } else {
+          if (Math.abs((Number(activeAudio.currentTime) || 0) - targetPos) > 0.15) {
+            try { activeAudio._manualSeek = true; activeAudio.currentTime = targetPos; } catch (_) {}
+          }
+          if (activeAudio.paused) {
+            const kp = activeAudio.play();
+            if (kp && kp.catch) kp.catch(() => {});
+          }
         }
       } catch (_) {}
     }
