@@ -3,8 +3,8 @@
 
   const STORE_KEY = 'noir-luxe-ios27-v5';
   const CACHE_SCHEMA = 11;
-  const CLIENT_VERSION = '2026.12.24.23';
-  const CLIENT_BUILD = 2026122423;
+  const CLIENT_VERSION = '2026.12.24.24';
+  const CLIENT_BUILD = 2026122424;
   const PROMPTED_UPDATE_KEY = 'noir-last-prompted-update';
   const PLAYBACK_KEY = 'sonora_playback_v1';
   const IOS_INSTALL_KEY = 'sonora_ios_install_tip_v1';
@@ -3976,6 +3976,7 @@
 
   // ---- iOS 独立模式：封面取色（底部条带兜底 + 顶部主题色跟随封面氛围）----
   const ROOT_TONE_KEY = 'sonora_root_tone_v2';
+  const LAST_ROOT_TONE_KEY = 'sonora_last_tone_v1';
   let _rootToneCache = null;
   let _rootToneSeq = 0;
   let _lastRootTones = null;
@@ -3988,16 +3989,23 @@
   function applyRootToneState() {
     try {
       const root = document.documentElement;
+      if (!_lastRootTones) {
+        try {
+          const lt = JSON.parse(localStorage.getItem(LAST_ROOT_TONE_KEY) || 'null');
+          if (lt && lt.top) _lastRootTones = lt;
+        } catch (_) {}
+      }
       const tone = _lastRootTones;
       if (!tone) return;
       const gap = parseFloat(root.style.getPropertyValue('--ios-vp-gap')) || 0;
-      // 只有旧安装存在底部缺口时才需要给根背景色铺底（新安装视口贴底，不需要）
-      if (gap > 0) root.style.backgroundColor = tone.bottom;
+      const isLight = root.getAttribute('data-appearance') === 'light';
+      // 新安装（默认状态栏模式）：根背景色会决定系统状态栏底色，必须同步为封面顶部氛围色；
+      // 旧安装（black-translucent 缓存）：根背景色用于填充底部缺口，用封面下沿氛围色
+      if (gap > 0) root.style.backgroundColor = isLight ? (tone.bottomLight || tone.bottom) : tone.bottom;
+      else root.style.backgroundColor = isLight ? tone.topLight : tone.top;
       const meta = document.querySelector('meta[name="theme-color"]');
-      if (meta) {
-        const isLight = root.getAttribute('data-appearance') === 'light';
-        meta.setAttribute('content', isLight ? tone.topLight : tone.top);
-      }
+      if (meta) meta.setAttribute('content', isLight ? tone.topLight : tone.top);
+      try { localStorage.setItem(LAST_ROOT_TONE_KEY, JSON.stringify(tone)); } catch (_) {}
     } catch (_) {}
   }
   function updateRootAmbientTone(coverUrl) {
@@ -4021,7 +4029,7 @@
         done = true;
         if (!tone) {
           if (!_lastRootTones) {
-            _lastRootTones = { top: 'rgb(22, 21, 19)', bottom: 'rgb(22, 21, 19)', topLight: '#eef2fc' };
+            _lastRootTones = { top: 'rgb(22, 21, 19)', bottom: 'rgb(22, 21, 19)', topLight: '#eef2fc', bottomLight: '#eef2fc' };
             applyRootToneState();
           }
           return;
@@ -4059,7 +4067,8 @@
           const tone = {
             top: mk(top, 0.52, 12),
             bottom: mk(bottom, 0.46, 12),
-            topLight: mk(top, 0.16, 242)
+            topLight: mk(top, 0.16, 242),
+            bottomLight: mk(bottom, 0.16, 242)
           };
           finish(tone);
         } catch (_) { finish(null); }

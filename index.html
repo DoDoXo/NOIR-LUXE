@@ -38,6 +38,15 @@
         d.classList.add('platform-ios');
         if (q === 'ios' || navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches) {
           d.classList.add('ios-standalone');
+          // 首帧前用上次封面氛围色设置根背景/状态栏色，避免冷启动先闪一条黑边
+          try {
+            var lt = JSON.parse(localStorage.getItem('sonora_last_tone_v1') || 'null');
+            if (lt && lt.top) {
+              d.style.backgroundColor = lt.top;
+              var tm = document.querySelector('meta[name="theme-color"]');
+              if (tm) tm.setAttribute('content', lt.top);
+            }
+          } catch (_) {}
         }
       } else if (isAndroid) {
         d.classList.add('platform-android');
@@ -119,7 +128,7 @@
       }, { passive: true });
     })();
   </script>
-  <link rel="stylesheet" href="style.css?v=2026122423" />
+  <link rel="stylesheet" href="style.css?v=2026122424" />
 </head>
 <body class="on-home-feed">
   <!-- Ambient Cross-Fading Album Art Backdrop (Apple Music & Qishui Feel) -->
@@ -974,6 +983,6 @@
 
   <div id="toast" class="toast lg-surface" role="status" aria-live="polite"></div>
 
-  <script src="script.js?v=2026122423"></script>
+  <script src="script.js?v=2026122424"></script>
 </body>
 </html>

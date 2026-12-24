@@ -1,6 +1,6 @@
 {
-  "version": "2026.12.24.23",
-  "build": 2026122423,
+  "version": "2026.12.24.24",
+  "build": 2026122424,
   "nativeBuild": 7,
   "apkUrl": "https://api.noirluxe.dpdns.org/apk/latest.apk",
   "apkFallbackUrls": [
@@ -8,6 +8,6 @@
     "https://wget.la/https://github.com/DoDoXo/NOIR-LUXE/releases/download/latest/NOIR-LUXE-android.apk",
     "https://github.com/DoDoXo/NOIR-LUXE/releases/download/latest/NOIR-LUXE-android.apk"
   ],
-  "notes": "1. 修复 iOS 独立模式底部空带的根因适配：iOS 26 已废弃 apple-mobile-web-app-status-bar-style=black-translucent，旧配置会让独立模式视口比屏幕矮一个状态栏高度；现已移除该废弃声明，状态栏交给系统自动适配（新安装到主屏即可满屏贴底，不再有底部条带）。2. 顶部状态栏/主题色与底部兜底背景改为按封面上下区域取色（8×8 缩略图，本地缓存），旧安装未重新添加主屏时底部条带也会与封面色衔接，新安装顶部同色过渡更自然。3. 若之前已添加到主屏，请删除旧图标后重新添加一次（iOS 会缓存安装时的状态栏模式）；安卓原生壳无需重装。",
+  "notes": "1. 修复重新添加到主屏后顶部出现黑色状态栏条带：iOS 独立模式默认状态栏颜色取自网页根背景色，现在把根背景色实时同步为当前封面顶部氛围色（同时更新 theme-color），顶部状态栏与页面无缝同色。2. 旧安装（black-translucent 缓存）底部条带继续用封面下沿氛围色填充；新安装视口贴底无底部条带。3. iOS 五项优化与跨端同步码不变；安卓原生壳无需重装。",
   "apkRequired": true
 }
