@@ -1,6 +1,6 @@
 {
-  "version": "2026.12.25.36",
-  "build": 2026122536,
+  "version": "2026.12.25.37",
+  "build": 2026122537,
   "nativeBuild": 8,
   "apkUrl": "https://api.noirluxe.dpdns.org/apk/latest.apk",
   "apkFallbackUrls": [
@@ -8,6 +8,6 @@
     "https://wget.la/https://github.com/DoDoXo/NOIR-LUXE/releases/download/latest/NOIR-LUXE-android.apk",
     "https://github.com/DoDoXo/NOIR-LUXE/releases/download/latest/NOIR-LUXE-android.apk"
   ],
-  "notes": "重做锁屏媒体底层：远程播放统一为单一常驻音频元素，彻底移除第二路预缓冲音频元素与槽位交换（修复 iOS 小组件绑定到旧音频元素导致“显示暂停但音乐在播、点小组件声音被按停、回 App 假播放进度不动”）；暂停事件不再被时间窗忽略并以真实音频状态对齐界面；移除静音片段解锁；锁屏手动暂停不再误触发自动续播；亮屏双向校准。",
+  "notes": "修复 iOS 锁屏暂停后再点播放“小组件进度条还在走但没声音、回 App 也没声、必须手动再暂停播放一次”的问题：加入播放冻结探针，用真实时间对比 currentTime 检测 iOS 26 WebKit 媒体元素假播放卡死，自动 pause→play 恢复声音（锁屏恢复与回前台都会触发，前台多次失败自动重载音源兜底）；暂停/恢复探针与状态同步进一步加固。",
   "apkRequired": true
 }

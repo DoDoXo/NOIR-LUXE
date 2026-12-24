@@ -3,8 +3,8 @@
 
   const STORE_KEY = 'noir-luxe-ios27-v5';
   const CACHE_SCHEMA = 11;
-  const CLIENT_VERSION = '2026.12.25.36';
-  const CLIENT_BUILD = 2026122536;
+  const CLIENT_VERSION = '2026.12.25.37';
+  const CLIENT_BUILD = 2026122537;
   const PROMPTED_UPDATE_KEY = 'noir-last-prompted-update';
   const PLAYBACK_KEY = 'sonora_playback_v1';
   const IOS_INSTALL_KEY = 'sonora_ios_install_tip_v1';
@@ -2237,8 +2237,8 @@
       if (!isActiveReal()) return;
       // 换源/load() 触发的旧暂停事件不是用户暂停，忽略
       if (el._loadingNewSrc) { el._expectedPause = false; return; }
-      // 音频已经重新 play() 时才到达的旧 pause 事件不是真实暂停
-      if (!el.paused) return;
+      // 音频已经重新 play() 时才到达的旧 pause 事件不是真实暂停（顺手清掉遗留标记）
+      if (!el.paused) { el._expectedPause = false; return; }
       // 本页主动 pause（锁屏点暂停、切歌回绕）已经更新过 UI，不重复处理
       if (el._expectedPause) { el._expectedPause = false; return; }
       if (el.ended) return;
@@ -2304,6 +2304,7 @@
         bindMediaSessionHandlers();
         syncMediaSessionState(true);
       }, 260);
+      schedulePlaybackHealthProbe(900);
       scheduleNextPreload();
       persistPlaybackSnapshot(true);
     });
@@ -2919,6 +2920,7 @@
       }, 4600);
     }
 
+    schedulePlaybackHealthProbe(1000);
     el.play().then(() => {
       if (token !== state.playToken) return;
       el._loadingNewSrc = false;
@@ -3183,6 +3185,101 @@
       const pos = Math.max(0, Math.min(dur, Number(state.currentTime) || 0));
       navigator.mediaSession.setPositionState({ duration: dur, playbackRate: state.playbackRate || 1, position: pos });
     } catch (_) {}
+  }
+
+  // ---- 播放冻结探针（iOS 26 WebKit 锁屏暂停→播放后的“假播放”卡死） ----
+  // 现象：元素 paused=false、readyState=4，play() 正常 resolve，不报错也不触发事件，
+  // 但 currentTime 永远不前进、完全没声音；系统小组件进度条只是按 PositionState 外推在走。
+  // WebKit 社区确认唯一可靠恢复：pause() 后立刻 play()。这里用“墙钟时间 vs currentTime”
+  // 检测冻结，自动做 pause→play；多次失败且在前台时整曲重载兜底。
+  let playbackHealthTimer = null;
+  function clearPlaybackHealthProbe() {
+    if (playbackHealthTimer) { clearTimeout(playbackHealthTimer); playbackHealthTimer = null; }
+  }
+  function schedulePlaybackHealthProbe(delay = 900) {
+    clearTimeout(playbackHealthTimer);
+    const el = activeAudio;
+    if (!el || !state.isPlaying || el.paused || el.ended || el.seeking) { playbackHealthTimer = null; return; }
+    if (el.readyState < 2 || el._loadingNewSrc || el._repairingFrozen) { playbackHealthTimer = null; return; }
+    const startT = Number(el.currentTime) || 0;
+    const startedAt = performance.now();
+    playbackHealthTimer = setTimeout(() => {
+      playbackHealthTimer = null;
+      if (!state.isPlaying || activeAudio !== el || el.paused || el.ended || el.seeking) return;
+      if (el._loadingNewSrc || el._repairingFrozen) return;
+      if (el.readyState < 3) { schedulePlaybackHealthProbe(700); return; }
+      const elapsed = (performance.now() - startedAt) / 1000;
+      const rate = Number(el.playbackRate) || state.playbackRate || 1;
+      const expected = elapsed * rate;
+      if (expected < 0.3) { schedulePlaybackHealthProbe(650); return; }
+      const nowT = Number(el.currentTime) || 0;
+      const moved = nowT - startT;
+      const wrappedBack = moved < -2; // loop 正常回绕或用户往回拖
+      if (wrappedBack || moved >= Math.min(0.18, expected * 0.25)) {
+        el._frozenRepairAttempts = 0; // 时间正常前进
+        return;
+      }
+      repairFrozenPlayback(el);
+    }, Math.max(200, delay));
+  }
+  function repairFrozenPlayback(el) {
+    if (!el || activeAudio !== el || !state.isPlaying || el._repairingFrozen) return;
+    const attempts = el._frozenRepairAttempts || 0;
+    if (attempts >= 3) {
+      if (document.visibilityState === 'visible') {
+        // 前台最后兜底：整曲重载当前音源并从原位置续播
+        el._frozenRepairAttempts = 0;
+        const tr = getTrackById(state.currentTrackId);
+        if (tr) {
+          const pos = Number(state.currentTime) || Number(el.currentTime) || 0;
+          startAudioForTrack(tr, false, pos > 0.5 ? pos : null);
+        }
+      } else {
+        schedulePlaybackHealthProbe(1200);
+      }
+      return;
+    }
+    el._frozenRepairAttempts = attempts + 1;
+    el._repairingFrozen = true;
+    clearPlaybackHealthProbe();
+    if (!el.paused && !el.ended) {
+      el._expectedPause = true;
+      try { el.pause(); } catch (_) {}
+    }
+    setTimeout(() => {
+      if (!state.isPlaying || activeAudio !== el) { el._repairingFrozen = false; return; }
+      if (state.useWebAudio) ensureAudioCtx();
+      applyVolume();
+      el._loadingNewSrc = false;
+      let p;
+      try { p = el.play(); } catch (_) { p = null; }
+      if (p && p.then) {
+        p.then(() => {
+          el._repairingFrozen = false;
+          if (!state.isPlaying || activeAudio !== el) return;
+          applyVolume();
+          bindMediaSessionHandlers();
+          syncMediaSessionState(true);
+          startPlaybackFrameLoop();
+          schedulePlaybackHealthProbe(900);
+        }).catch(() => {
+          el._repairingFrozen = false;
+          if (!state.isPlaying || activeAudio !== el) return;
+          if (document.visibilityState === 'visible') {
+            schedulePlaybackHealthProbe(700);
+          } else {
+            // 后台实在恢复不了就如实显示暂停，不再假播放
+            state.isPlaying = false;
+            stopPlaybackFrameLoop();
+            syncMediaSessionState(true);
+            renderTransportUI();
+          }
+        });
+      } else {
+        el._repairingFrozen = false;
+        schedulePlaybackHealthProbe(900);
+      }
+    }, 80);
   }
 
   // iOS 只在音频真正成为 Now Playing 之后才认 Media Session 按钮：
@@ -3540,6 +3637,7 @@
           const p = activeAudio.play();
           if (p && p.then) p.then(() => { if (state.isPlaying) { bindMediaSessionHandlers(); syncMediaSessionState(true); } }).catch(() => {});
         } catch (_) {}
+        schedulePlaybackHealthProbe(900);
         bindMediaSessionHandlers();
         syncMediaSessionState(true);
         renderTransportUI();
@@ -3557,6 +3655,7 @@
           syncMediaSessionState(true);
         });
         if (p && p.catch) p.catch(() => { if (state.isPlaying && state.playToken) startAudioForTrack(track, false); });
+        schedulePlaybackHealthProbe(900);
         startPlaybackFrameLoop();
         startSpectrumLoop();
       } else {
@@ -3578,6 +3677,7 @@
     }
     state.isPlaying = false;
     clearPlayStallTimer();
+    clearPlaybackHealthProbe();
     setAudioLoadingUI(false);
     stopPlaybackFrameLoop();
     clearTimeout(window.__msReassertTimer);
@@ -5815,6 +5915,9 @@
     const needMeta = (() => { try { const md = navigator.mediaSession && navigator.mediaSession.metadata; return !md || md.title !== (track.title || '声匣 · SONORA'); } catch (_) { return true; } })();
     if (needMeta) updateMediaSession(track); else syncMediaSessionState(true);
     renderTransportUI();
+    // 亮屏/回前台后 0.7s 检查一次真实进度：若媒体元素处于“paused=false 但时间不走”的
+    // iOS 26 冻结态，自动 pause→play 恢复声音，不用用户手动反复点。
+    if (state.isPlaying && activeAudio && !activeAudio.paused) schedulePlaybackHealthProbe(700);
   }
 
   let _iosAudioRecoveryBound = false;
@@ -5827,6 +5930,7 @@
     state._shouldResumeAfterInterrupt = false;
     clearTimeout(state._interruptGuardTimer);
     clearPlayStallTimer();
+    clearPlaybackHealthProbe();
     clearTimeout(preloadTimer);
     stopPlaybackFrameLoop();
     if (vizRaf) { cancelAnimationFrame(vizRaf); vizRaf = 0; }
