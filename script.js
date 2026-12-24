@@ -3,8 +3,8 @@
 
   const STORE_KEY = 'noir-luxe-ios27-v5';
   const CACHE_SCHEMA = 11;
-  const CLIENT_VERSION = '2026.12.24.17';
-  const CLIENT_BUILD = 2026122417;
+  const CLIENT_VERSION = '2026.12.24.18';
+  const CLIENT_BUILD = 2026122418;
   const PROMPTED_UPDATE_KEY = 'noir-last-prompted-update';
   const VERSION_CHECK_URL = 'https://noirluxe.dpdns.org/version.json';
   const FEED_CATALOG_URL = './feed_catalog.json';
@@ -23,6 +23,9 @@
   };
   const BAD_SOURCE_TEXT = /登录状态|重新登录|登录已过期|登录已失效|请先登录|请登录|扫码登录|授权登录|未授权|授权已过期|授权失败|账号异常|账号已过期|账号已失效/;
   const isBadSourceText = s => !!s && BAD_SOURCE_TEXT.test(String(s));
+
+  // iOS 17+：声明为 playback 音频会话 → 静音拨片不再掐断音乐、走媒体音量、锁屏/蓝牙路由正确
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (_) {}
 
   // =========================================================================
   // 1. SIX INTEGRATED SOURCES (Including GitHub guowenye/qishui-api)
@@ -1892,6 +1895,8 @@
       try { if (el.playbackRate !== (state.playbackRate || 1)) el.playbackRate = state.playbackRate || 1; } catch (_) {}
       const cur = getTrackById(state.currentTrackId);
       if (cur) cur._failoverCount = 0;
+      startPlaybackFrameLoop();
+      syncMediaSessionState(true);
       scheduleNextPreload();
     });
     el.addEventListener('canplay', () => {
@@ -2720,6 +2725,23 @@
     }
   }
 
+  let lastMediaPosSyncAt = 0;
+  // 锁屏 / 通知栏 / 控制中心的播放状态与进度（支持拖动进度条）
+  function syncMediaSessionState(force = false) {
+    if (!('mediaSession' in navigator)) return;
+    try { navigator.mediaSession.playbackState = state.isPlaying ? 'playing' : 'paused'; } catch (_) {}
+    try {
+      if (typeof navigator.mediaSession.setPositionState !== 'function') return;
+      const dur = Number(state.duration || 0);
+      if (!(dur > 0) || !isFinite(dur)) return;
+      const now = Date.now();
+      if (!force && now - lastMediaPosSyncAt < 900) return;
+      lastMediaPosSyncAt = now;
+      const pos = Math.max(0, Math.min(dur, Number(state.currentTime) || 0));
+      navigator.mediaSession.setPositionState({ duration: dur, playbackRate: state.playbackRate || 1, position: pos });
+    } catch (_) {}
+  }
+
   function updateMediaSession(track) {
     if (!('mediaSession' in navigator) || !track) return;
     try {
@@ -2733,7 +2755,22 @@
       navigator.mediaSession.setActionHandler('pause', togglePlayPause);
       navigator.mediaSession.setActionHandler('previoustrack', playPrev);
       navigator.mediaSession.setActionHandler('nexttrack', playNext);
+      try {
+        navigator.mediaSession.setActionHandler('seekto', e => {
+          if (e && typeof e.seekTime === 'number') seekTo(e.seekTime);
+        });
+      } catch (_) {}
+      try {
+        navigator.mediaSession.setActionHandler('seekbackward', e => seekTo(Math.max(0, state.currentTime - ((e && e.seekOffset) || 10))));
+      } catch (_) {}
+      try {
+        navigator.mediaSession.setActionHandler('seekforward', e => seekTo(state.currentTime + ((e && e.seekOffset) || 10)));
+      } catch (_) {}
+      try {
+        navigator.mediaSession.setActionHandler('stop', () => { if (state.isPlaying) togglePlayPause(); });
+      } catch (_) {}
     } catch (_) {}
+    syncMediaSessionState(true);
   }
 
   let cachedAccentRgb = '250, 45, 85';
@@ -3040,6 +3077,7 @@
       state.isPlaying = false;
       clearPlayStallTimer();
       setAudioLoadingUI(false);
+      stopPlaybackFrameLoop();
       if (activeAudio) try { activeAudio.pause(); } catch (_) {}
       if (bridgingAudio) { try { bridgingAudio.pause(); } catch (_) {} bridgingAudio = null; }
     } else {
@@ -3047,11 +3085,13 @@
       if (activeAudio && activeSrc === track.audioUrl) {
         applyVolume();
         activeAudio.play().catch(() => startAudioForTrack(track, false));
+        startPlaybackFrameLoop();
         startSpectrumLoop();
       } else {
         startAudioForTrack(track, false);
       }
     }
+    syncMediaSessionState(true);
     renderTransportUI();
   }
 
@@ -3171,6 +3211,7 @@
     });
     persistState();
     updateActionSheetLabels();
+    syncMediaSessionState(true);
     showToast(`播放速度：${state.playbackRate}x`);
   }
 
@@ -4226,7 +4267,20 @@
     if ($('drawer-queue-list')) $('drawer-queue-list').innerHTML = html;
   }
 
+  let perfLiteOn = false;
+  // 移动端播放中 / 系统低动效偏好：给 <html> 挂 perf-lite，降低大面积 blur 与无限动画的 GPU 开销
+  function syncPerfLite() {
+    const root = document.documentElement;
+    const mobile = window.innerWidth <= 1024 || root.classList.contains('platform-ios') || root.classList.contains('platform-android');
+    const reduce = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    const on = reduce || (mobile && state.isPlaying);
+    if (on === perfLiteOn) return;
+    perfLiteOn = on;
+    root.classList.toggle('perf-lite', on);
+  }
+
   function renderTransportUI() {
+    syncPerfLite();
     const track = getTrackById(state.currentTrackId);
     const playSvg = state.isPlaying
       ? '<rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/>'
@@ -4300,21 +4354,29 @@
     syncFeedVideo(getActiveFeedTrack());
   }
 
+  let _lastCurStr = '', _lastTotStr = '', _playFrameRaf = 0;
+
   function updateProgressUI() {
     const dur = state.duration || 1;
     const pct = Math.min(100, Math.max(0, (state.currentTime / dur) * 100));
     $('dock-progress-bar').style.width = `${pct}%`;
     const seekVal = Math.round(pct * 10);
-    if (document.activeElement !== $('player-seek')) $('player-seek').value = seekVal;
+    if ($('player-seek') && document.activeElement !== $('player-seek')) $('player-seek').value = seekVal;
     if ($('player-seek')) $('player-seek').style.setProperty('--p', pct.toFixed(2) + '%');
     if ($('feed-seek') && document.activeElement !== $('feed-seek')) $('feed-seek').value = seekVal;
     if ($('feed-seek')) $('feed-seek').style.setProperty('--p', pct.toFixed(2) + '%');
     const curStr = fmtTime(state.currentTime);
     const totStr = fmtTime(state.duration);
-    $('time-current').textContent = curStr;
-    $('time-total').textContent = totStr;
-    if ($('feed-time-cur')) $('feed-time-cur').textContent = curStr;
-    if ($('feed-time-tot')) $('feed-time-tot').textContent = totStr;
+    if (curStr !== _lastCurStr) {
+      _lastCurStr = curStr;
+      $('time-current').textContent = curStr;
+      if ($('feed-time-cur')) $('feed-time-cur').textContent = curStr;
+    }
+    if (totStr !== _lastTotStr) {
+      _lastTotStr = totStr;
+      $('time-total').textContent = totStr;
+      if ($('feed-time-tot')) $('feed-time-tot').textContent = totStr;
+    }
     const t = getTrackById(state.currentTrackId);
     if (t && state.playerOverlayOpen) {
       if (state.playerSubView === 'lyrics') {
@@ -4324,6 +4386,29 @@
         updateInlineLyrics(t);
       }
     }
+    syncMediaSessionState();
+  }
+
+  // timeupdate 只有 ~4Hz，这里播放期间按屏幕刷新率（60/120fps）插值刷新进度条与逐字歌词
+  function startPlaybackFrameLoop() {
+    if (_playFrameRaf) return;
+    const step = () => {
+      _playFrameRaf = 0;
+      if (!state.isPlaying || !activeAudio || activeAudio.paused || activeAudio.ended) return;
+      const ct = activeAudio.currentTime;
+      if (Number.isFinite(ct)) {
+        state.currentTime = ct;
+        const d = activeAudio.duration;
+        if (d && isFinite(d) && d > 0) state.duration = d;
+        updateProgressUI();
+      }
+      _playFrameRaf = requestAnimationFrame(step);
+    };
+    _playFrameRaf = requestAnimationFrame(step);
+  }
+
+  function stopPlaybackFrameLoop() {
+    if (_playFrameRaf) { cancelAnimationFrame(_playFrameRaf); _playFrameRaf = 0; }
   }
 
   function updateLyricKaraoke(track) {
@@ -5759,7 +5844,16 @@
 
   if (!isNativeApp() && 'serviceWorker' in navigator && /^https?:$/i.test(location.protocol)) {
     navigator.serviceWorker.register('./sw.js').then(reg => {
-      reg.addEventListener('updatefound', () => checkAppUpdate(false));
+      const watchWorker = worker => {
+        if (!worker) return;
+        worker.addEventListener('statechange', () => {
+          // 新版本 SW 装好并处于等待接管 → 立即触发更新检测，弹「发现新版本，立即更新」
+          if (worker.state === 'installed' && navigator.serviceWorker.controller) checkAppUpdate(false);
+        });
+      };
+      if (reg.installing) watchWorker(reg.installing);
+      if (reg.waiting && navigator.serviceWorker.controller) checkAppUpdate(false);
+      reg.addEventListener('updatefound', () => watchWorker(reg.installing));
     }).catch(() => {});
   }
   setTimeout(() => checkAppUpdate(false), 1800);

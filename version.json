@@ -1,6 +1,6 @@
 {
-  "version": "2026.12.24.17",
-  "build": 2026122417,
+  "version": "2026.12.24.18",
+  "build": 2026122418,
   "nativeBuild": 6,
   "apkUrl": "https://api.noirluxe.dpdns.org/apk/latest.apk",
   "apkFallbackUrls": [
@@ -8,6 +8,6 @@
     "https://wget.la/https://github.com/DoDoXo/NOIR-LUXE/releases/download/latest/NOIR-LUXE-android.apk",
     "https://github.com/DoDoXo/NOIR-LUXE/releases/download/latest/NOIR-LUXE-android.apk"
   ],
-  "notes": "无缝切歌加速：音源解析单飞去重不再重复请求；随听流后台预热后面 3 首并在 standby 槽位预缓冲，切歌/上下滑直接换槽 0 等待；解析新歌期间旧歌继续播放，新歌就绪后 150ms 微淡出衔接（不再掐断再等加载）；滑动手势提交延迟 200ms→110ms；提前 6 首预取下一批推荐；修复预缓冲曲目归零进度触发 seek 重载的卡顿；自检暂停/恢复、失效音源自动换源等链路。",
+  "notes": "iOS/安卓 PWA 体验优化：锁屏/控制中心媒体控制补全（可拖动进度条、±10s 快进退、播放状态同步）；iOS 17+ 音频会话声明 playback（静音拨片不再掐断音乐）；播放时按屏幕刷新率（60/120fps）平滑刷新进度条与逐字歌词；移动端播放中自动切换轻量渲染（大幅降低毛玻璃模糊与背景无限动画的 GPU 开销、支持系统「减弱动态效果」）；iOS 独立模式 100dvh 修复；SW 新版本发现即提示更新。",
   "apkRequired": false
 }

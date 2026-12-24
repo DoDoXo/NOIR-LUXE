@@ -124,11 +124,11 @@ body {
 }
 
 @media (display-mode: standalone), (display-mode: fullscreen) {
-  html.platform-ios { height: 100vh; min-height: 100vh; }
-  html.platform-ios body { position: relative; width: 100%; height: 100vh; min-height: 100vh; overflow: hidden; }
+  html.platform-ios { height: 100vh; height: 100dvh; min-height: 100vh; min-height: 100dvh; }
+  html.platform-ios body { position: relative; width: 100%; height: 100vh; height: 100dvh; min-height: 100vh; min-height: 100dvh; overflow: hidden; }
 }
-html.platform-ios.ios-standalone { height: 100vh; min-height: 100vh; }
-html.platform-ios.ios-standalone body { position: relative; width: 100%; height: 100vh; min-height: 100vh; overflow: hidden; }
+html.platform-ios.ios-standalone { height: 100vh; height: 100dvh; min-height: 100vh; min-height: 100dvh; }
+html.platform-ios.ios-standalone body { position: relative; width: 100%; height: 100vh; height: 100dvh; min-height: 100vh; min-height: 100dvh; overflow: hidden; }
 
 button, input, select, textarea { font: inherit; color: inherit; }
 button { background: none; border: 0; padding: 0; cursor: pointer; touch-action: manipulation; }
@@ -1614,3 +1614,34 @@ html.screen-landscape-mobile .feed-rail { position: absolute; right: 6px; top: 5
 html.screen-landscape-mobile .feed-rail-btn { width: 42px; padding: 4px 0; font-size: 9.5px; }
 html.screen-landscape-mobile .feed-rail-btn svg { width: 19px; height: 19px; }
 html.screen-landscape-mobile .feed-art-frame.paused { filter: none; background: transparent; }
+
+/* --------------------------------------------------------------------------
+   17. Perf-Lite — 移动端播放中 / 系统「减弱动态效果」：压低大面积 blur 与无限动画的 GPU 开销
+   -------------------------------------------------------------------------- */
+html.perf-lite .spatial-art-wash {
+  animation: none !important;
+  filter: blur(42px) saturate(1.45) brightness(0.92) !important;
+}
+html.perf-lite .player-art-bg::before,
+html.perf-lite .player-art-bg::after {
+  animation: none !important;
+  filter: blur(52px) saturate(1.6) brightness(0.62) !important;
+}
+html.perf-lite .feed-hero-wrap::before { animation: none !important; filter: blur(26px) saturate(1.5) !important; }
+html.perf-lite .np-art::before { filter: blur(26px) saturate(1.5) !important; }
+html.perf-lite .pl-screen__bg { filter: blur(46px) saturate(1.5) brightness(0.55) !important; }
+html.perf-lite .lg-surface,
+html.perf-lite .mini-pill,
+html.perf-lite .mini-pill.lg-surface,
+html.perf-lite .toast,
+html.perf-lite .toast.lg-surface,
+html.perf-lite .drawer.lg-surface {
+  -webkit-backdrop-filter: blur(10px) saturate(150%) !important;
+  backdrop-filter: blur(10px) saturate(150%) !important;
+}
+html.perf-lite .np-full-lyrics { -webkit-backdrop-filter: blur(10px) !important; backdrop-filter: blur(10px) !important; }
+html.perf-lite .feed-mv-badge { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  .spatial-art-wash, .player-art-bg::before, .player-art-bg::after,
+  .feed-hero-wrap::before, #feed-active-card, #feed-ghost-card { animation: none !important; }
+}
