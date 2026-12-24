@@ -1,6 +1,6 @@
 {
-  "version": "2026.12.25.35",
-  "build": 2026122535,
+  "version": "2026.12.25.36",
+  "build": 2026122536,
   "nativeBuild": 8,
   "apkUrl": "https://api.noirluxe.dpdns.org/apk/latest.apk",
   "apkFallbackUrls": [
@@ -8,6 +8,6 @@
     "https://wget.la/https://github.com/DoDoXo/NOIR-LUXE/releases/download/latest/NOIR-LUXE-android.apk",
     "https://github.com/DoDoXo/NOIR-LUXE/releases/download/latest/NOIR-LUXE-android.apk"
   ],
-  "notes": "修复息屏/锁屏媒体控制状态错乱：强制每次同步锁屏播放状态（修复小组件显示暂停但音乐在播放）、亮屏时以音频真实播放状态对齐界面与小组件、恢复播放后重新校准状态与音量、暂停只停正在发声的槽位不再动预缓冲、锁屏播放动作重复触发也能稳定响应，解决暂停后无声/进度条在动没声音/需要点几次才有反应。",
+  "notes": "重做锁屏媒体底层：远程播放统一为单一常驻音频元素，彻底移除第二路预缓冲音频元素与槽位交换（修复 iOS 小组件绑定到旧音频元素导致“显示暂停但音乐在播、点小组件声音被按停、回 App 假播放进度不动”）；暂停事件不再被时间窗忽略并以真实音频状态对齐界面；移除静音片段解锁；锁屏手动暂停不再误触发自动续播；亮屏双向校准。",
   "apkRequired": true
 }
