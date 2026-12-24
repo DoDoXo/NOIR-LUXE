@@ -1726,15 +1726,42 @@ html[data-appearance="light"] .ios-install-step { background: rgba(60, 60, 67, 0
 #sync-code-box { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; word-break: break-all; }
 html.perf-lite .ios-install-tip { -webkit-backdrop-filter: blur(10px) !important; backdrop-filter: blur(10px) !important; }
 
-/* iOS 独立模式：页面顶部用与系统状态栏（根背景色）相同的氛围色渐隐衔接，避免状态栏与页面色差 */
+/* iOS 26 独立模式真正适配顶部：用全宽不透明 fixed 顶栏盖住屏幕顶边，
+   WebKit 会跳过系统磨砂层并把该元素颜色直接铺到状态栏后方；页面旧顶栏改为它预留等高空间。
+   顶栏颜色 = 封面顶部氛围色，下面用同一颜色实色延续再渐隐到页面背景，接缝为零。 */
 html.platform-ios.ios-standalone .spatial-bg::after {
   content: "";
-  position: absolute; left: 0; right: 0; top: 0; height: 76px;
-  background: linear-gradient(180deg, var(--root-top-tone, transparent) 0%, color-mix(in srgb, var(--root-top-tone, transparent) 55%, transparent) 38%, transparent 100%);
+  position: absolute; left: 0; right: 0; top: 0; height: calc(140px + var(--ios-top, 0px));
+  background: linear-gradient(180deg,
+    var(--root-top-tone, #0a0a0c) 0,
+    var(--root-top-tone, #0a0a0c) calc(54px + var(--ios-top, 0px)),
+    color-mix(in srgb, var(--root-top-tone, #0a0a0c) 55%, transparent) calc(92px + var(--ios-top, 0px)),
+    transparent 100%);
   pointer-events: none;
 }
 @supports not (background: color-mix(in srgb, red 50%, transparent)) {
   html.platform-ios.ios-standalone .spatial-bg::after {
-    background: linear-gradient(180deg, var(--root-top-tone, transparent) 0%, transparent 100%);
+    background: linear-gradient(180deg, var(--root-top-tone, #0a0a0c) 0%, transparent 100%);
+  }
+}
+@media (max-width: 1024px) {
+  html.platform-ios.ios-standalone .app-shell { padding-top: 0; }
+  html.platform-ios.ios-standalone .main-wrap { padding-top: calc(54px + var(--ios-top)); }
+  html.platform-ios.ios-standalone .topbar,
+  html.platform-ios.ios-standalone .topbar.lg-surface {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 44;
+    height: calc(54px + var(--ios-top));
+    padding: calc(8px + var(--ios-top)) max(16px, calc(env(safe-area-inset-right, 0px) + 12px)) 8px max(16px, calc(env(safe-area-inset-left, 0px) + 12px));
+    margin: 0;
+    background: var(--root-top-tone, #0a0a0c) !important;
+    -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+    border: 0; border-radius: 0; box-shadow: none;
+    transition: background-color .45s ease;
+  }
+  html.platform-ios.ios-standalone .topbar .lg-orb { background: rgba(255, 255, 255, 0.10); }
+  html.platform-ios.ios-standalone[data-appearance="light"] .topbar .lg-orb { background: rgba(0, 0, 0, 0.06); }
+  html.platform-ios.ios-standalone .topbar .count-dot {
+    top: -4px; right: -4px; min-width: 16px; height: 16px;
+    box-shadow: 0 0 0 2px var(--root-top-tone, #0a0a0c);
   }
 }
