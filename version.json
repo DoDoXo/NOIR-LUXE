@@ -1,6 +1,6 @@
 {
-  "version": "2026.12.24.21",
-  "build": 2026122421,
+  "version": "2026.12.24.22",
+  "build": 2026122422,
   "nativeBuild": 7,
   "apkUrl": "https://api.noirluxe.dpdns.org/apk/latest.apk",
   "apkFallbackUrls": [
@@ -8,6 +8,6 @@
     "https://wget.la/https://github.com/DoDoXo/NOIR-LUXE/releases/download/latest/NOIR-LUXE-android.apk",
     "https://github.com/DoDoXo/NOIR-LUXE/releases/download/latest/NOIR-LUXE-android.apk"
   ],
-  "notes": "1. 修复 iOS 26 添加到主屏（独立模式）底部出现一条纯黑色空带、底栏/迷你条整体偏上的问题：自动检测 visualViewport 与屏幕高度差，修正底部安全区重复留白，并让根背景跟随当前封面氛围色延伸铺满整块物理屏（WebKit 已知限制）。2. 同步码、iOS 五项优化（打断恢复 / 主屏引导 / 启动图 / 触控细节 / 播放进度持久化）沿用 2026.12.24.20；网页热更新，安卓原生壳无需重装。",
+  "notes": "1. 修复 iOS 26 添加到主屏后底部仍有一条纯黑空带：实测该条带不在 WebKit 可视视口内、背景图无法铺进去，只有根背景色能填充；现在会取当前封面的低分辨率缩略图计算平均色（结果本地缓存），把根背景色同步为与封面氛围一致的深色调，条带与页面无缝衔接；底栏位置修正沿用上一版（现在 8px 贴视口底）。2. iOS 五项优化、跨端同步码保持不变；安卓原生壳无需重装。",
   "apkRequired": true
 }

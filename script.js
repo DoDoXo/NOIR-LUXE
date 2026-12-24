@@ -3,8 +3,8 @@
 
   const STORE_KEY = 'noir-luxe-ios27-v5';
   const CACHE_SCHEMA = 11;
-  const CLIENT_VERSION = '2026.12.24.21';
-  const CLIENT_BUILD = 2026122421;
+  const CLIENT_VERSION = '2026.12.24.22';
+  const CLIENT_BUILD = 2026122422;
   const PROMPTED_UPDATE_KEY = 'noir-last-prompted-update';
   const PLAYBACK_KEY = 'sonora_playback_v1';
   const IOS_INSTALL_KEY = 'sonora_ios_install_tip_v1';
@@ -3974,6 +3974,67 @@
     status.classList.add('hidden');
   }
 
+  // ---- iOS 26 独立模式底部条带：根背景色跟随封面氛围（WebKit 限制下只有背景色能铺进条带）----
+  const ROOT_TONE_KEY = 'sonora_root_tone_v1';
+  let _rootToneCache = null;
+  let _rootToneSeq = 0;
+  function readRootToneCache() {
+    if (_rootToneCache) return _rootToneCache;
+    try { _rootToneCache = JSON.parse(localStorage.getItem(ROOT_TONE_KEY) || '{}') || {}; }
+    catch (_) { _rootToneCache = {}; }
+    return _rootToneCache;
+  }
+  function applyRootAmbientTone(color) {
+    if (!color) return;
+    try { document.documentElement.style.backgroundColor = color; } catch (_) {}
+  }
+  function updateRootAmbientTone(coverUrl) {
+    try {
+      const root = document.documentElement;
+      if (!root.classList.contains('ios-standalone') || !coverUrl) return;
+      const cache = readRootToneCache();
+      if (cache[coverUrl]) { applyRootAmbientTone(cache[coverUrl]); return; }
+      const seq = ++_rootToneSeq;
+      const probe = `https://wsrv.nl/?url=${encodeURIComponent(coverUrl)}&w=4&h=4&fit=cover&output=jpg&q=50`;
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.referrerPolicy = 'no-referrer';
+      let done = false;
+      const finish = color => {
+        if (done) return;
+        done = true;
+        if (!color) {
+          try { if (!document.documentElement.style.backgroundColor) applyRootAmbientTone('rgb(22, 21, 19)'); } catch (_) {}
+          return;
+        }
+        cache[coverUrl] = color;
+        const keys = Object.keys(cache);
+        if (keys.length > 48) keys.slice(0, keys.length - 48).forEach(k => { delete cache[k]; });
+        try { localStorage.setItem(ROOT_TONE_KEY, JSON.stringify(cache)); } catch (_) {}
+        if (seq === _rootToneSeq) applyRootAmbientTone(color);
+      };
+      img.onload = () => {
+        try {
+          const cv = document.createElement('canvas'); cv.width = 4; cv.height = 4;
+          const ctx = cv.getContext('2d', { willReadFrequently: true });
+          ctx.drawImage(img, 0, 0, 4, 4);
+          const data = ctx.getImageData(0, 0, 4, 4).data;
+          let r = 0, g = 0, b = 0, n = 0;
+          for (let i = 0; i < data.length; i += 4) {
+            if (data[i + 3] < 8) continue;
+            r += data[i]; g += data[i + 1]; b += data[i + 2]; n++;
+          }
+          if (!n) return finish(null);
+          r /= n; g /= n; b /= n;
+          const mix = v => Math.max(8, Math.min(84, Math.round(v * 0.27 + 8 * 0.73)));
+          finish(`rgb(${mix(r)}, ${mix(g)}, ${mix(b)})`);
+        } catch (_) { finish(null); }
+      };
+      img.onerror = () => finish(null);
+      img.src = probe;
+    } catch (_) {}
+  }
+
   function renderFeedCard() {
     renderFeedStatus();
     const track = getActiveFeedTrack();
@@ -4015,6 +4076,7 @@
     if (state.view === 'home' && track.coverUrl) {
       document.documentElement.style.setProperty('--art-bg', `url("${track.coverUrl}")`);
     }
+    updateRootAmbientTone(track.coverUrl);
     const isCur = state.currentTrackId === track.id;
     const displayDur = isCur ? (state.duration || track.duration || 0) : (track.duration || 0);
     const displayCur = isCur ? (state.currentTime || 0) : 0;
@@ -4707,6 +4769,7 @@
     if ($('player-seek')) $('player-seek').style.setProperty('--p', '0%');
     updateInlineLyrics(track, false);
     document.documentElement.style.setProperty('--art-bg', track.coverUrl ? `url("${track.coverUrl}")` : 'none');
+    updateRootAmbientTone(track.coverUrl);
     // Retrigger the platter cross-fade only when the track actually changes
     const artKey = `${track.id}|${track.coverUrl || ''}`;
     const playerEl = $('player-screen');

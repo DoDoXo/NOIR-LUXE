@@ -137,18 +137,6 @@ html.platform-ios.ios-standalone {
   --ios-vp-gap: 0px;
   --safe-bottom: max(0px, calc(env(safe-area-inset-bottom, 0px) - var(--ios-vp-gap)));
   --ios-bottom: max(0px, calc(env(safe-area-inset-bottom, 0px) - var(--ios-vp-gap)));
-  /* 根背景覆盖整块物理屏（含 iOS 26 独立模式底部无法布局的 ~状态栏高度条带），
-     用封面 + 深色遮罩延续环境光，不再露出纯黑底 */
-  background-image:
-    linear-gradient(var(--root-veil), var(--root-veil)),
-    var(--art-bg),
-    radial-gradient(60vmax 50vmax at 12% 0%, var(--mesh-1), transparent 68%),
-    radial-gradient(64vmax 54vmax at 96% 10%, var(--mesh-2), transparent 70%),
-    radial-gradient(56vmax 48vmax at 50% 100%, var(--mesh-3), transparent 72%),
-    linear-gradient(165deg, var(--bg), var(--bg-2) 60%, var(--bg));
-  background-size: cover, cover, auto, auto, auto, cover;
-  background-position: center, center, center, center, center, center;
-  background-repeat: no-repeat;
 }
 
 button, input, select, textarea { font: inherit; color: inherit; }
