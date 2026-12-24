@@ -12,6 +12,17 @@
   <link rel="preconnect" href="https://api.vkeys.cn" crossorigin />
   <link rel="manifest" href="manifest.webmanifest?v=2" />
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=2" />
+  <!-- iOS 独立模式启动图（与深色启动页同色，从主屏冷启动不白屏） -->
+  <link rel="apple-touch-startup-image" href="icons/splash/splash-440x956@3x.png?v=1" media="screen and (device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" />
+  <link rel="apple-touch-startup-image" href="icons/splash/splash-402x874@3x.png?v=1" media="screen and (device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" />
+  <link rel="apple-touch-startup-image" href="icons/splash/splash-430x932@3x.png?v=1" media="screen and (device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" />
+  <link rel="apple-touch-startup-image" href="icons/splash/splash-393x852@3x.png?v=1" media="screen and (device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" />
+  <link rel="apple-touch-startup-image" href="icons/splash/splash-428x926@3x.png?v=1" media="screen and (device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" />
+  <link rel="apple-touch-startup-image" href="icons/splash/splash-390x844@3x.png?v=1" media="screen and (device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" />
+  <link rel="apple-touch-startup-image" href="icons/splash/splash-375x812@3x.png?v=1" media="screen and (device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" />
+  <link rel="apple-touch-startup-image" href="icons/splash/splash-414x896@3x.png?v=1" media="screen and (device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" />
+  <link rel="apple-touch-startup-image" href="icons/splash/splash-414x896@2x.png?v=1" media="screen and (device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" />
+  <link rel="apple-touch-startup-image" href="icons/splash/splash-375x667@2x.png?v=1" media="screen and (device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" />
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=2" />
   <title>声匣 · SONORA — 高定液态玻璃音乐空间</title>
   <script>
@@ -94,7 +105,7 @@
       }, { passive: true });
     })();
   </script>
-  <link rel="stylesheet" href="style.css?v=2026122419" />
+  <link rel="stylesheet" href="style.css?v=2026122420" />
 </head>
 <body class="on-home-feed">
   <!-- Ambient Cross-Fading Album Art Backdrop (Apple Music & Qishui Feel) -->
@@ -717,6 +728,16 @@
           </button>
         </div>
 
+        <div class="appearance-row" style="padding:10px 14px">
+          <span>跨端同步 · 同步码</span>
+          <button type="button" id="open-sync-modal-btn" class="lg-btn lg-btn--sm">导出 / 导入</button>
+        </div>
+
+        <div class="appearance-row hidden" id="settings-ios-home-row" style="padding:10px 14px">
+          <span>添加到主屏幕（iOS 全屏沉浸）</span>
+          <button type="button" id="settings-add-home-btn" class="lg-btn lg-btn--sm">查看步骤</button>
+        </div>
+
         <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px">
           <span style="font-size:13px;font-weight:700">内置 5 大精选音源（去芜存菁 · 自动护航）</span>
           <button type="button" id="test-all-sources-btn" class="lg-btn lg-btn--primary lg-btn--sm">立即自检</button>
@@ -870,8 +891,75 @@
     </div>
   </div>
 
+  <!-- SYNC CODE MODAL -->
+  <div id="sync-modal" class="modal-wrap hidden">
+    <div class="modal-card lg-surface" style="width:min(520px,100%)">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+        <h3 style="margin:0;font-size:18px;font-weight:800">跨端同步 · 同步码</h3>
+        <button id="close-sync-modal" class="lg-orb" style="width:32px;height:32px" aria-label="关闭">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div style="font-size:12.5px;color:var(--muted);line-height:1.65;margin-bottom:12px">
+        把<b>歌单、喜爱、最近播放与当前播放进度</b>打包成一段同步码，在 iPhone / 安卓 / 电脑任一端粘贴导入即可合并；<b>不上传服务器、不需要账号</b>。
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+        <button type="button" id="sync-export-btn" class="lg-btn lg-btn--primary lg-btn--sm">生成我的同步码</button>
+        <button type="button" id="sync-copy-btn" class="lg-btn lg-btn--sm">复制同步码</button>
+        <button type="button" id="sync-share-btn" class="lg-btn lg-btn--sm">分享给另一台设备</button>
+        <button type="button" id="sync-paste-btn" class="lg-btn lg-btn--sm">粘贴并导入</button>
+      </div>
+      <textarea id="sync-code-box" class="textarea-glass" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" style="min-height:132px;font-size:12px;line-height:1.5" placeholder="点「生成我的同步码」得到 SONORA1:… / SONORA2:… 代码；或在另一台设备复制同步码后在此长按粘贴，再点下方「导入合并」"></textarea>
+      <div id="sync-status" style="font-size:12px;color:var(--muted);min-height:18px;margin-top:8px"></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px">
+        <button type="button" id="sync-import-btn" class="lg-btn lg-btn--primary lg-btn--sm">导入合并</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- iOS ADD TO HOME SCREEN GUIDE -->
+  <div id="ios-install-tip" class="ios-install-tip hidden" role="dialog" aria-label="添加到主屏幕">
+    <img src="icons/apple-touch-icon.png?v=2" alt="" class="ios-install-tip__icon" />
+    <div class="ios-install-tip__body">
+      <div class="ios-install-tip__title">把「声匣」添加到主屏幕</div>
+      <div class="ios-install-tip__desc">全屏沉浸 · 锁屏控制 · 启动不白屏</div>
+    </div>
+    <button type="button" id="ios-install-tip-close" class="lg-orb ios-install-tip__close" aria-label="不再提示">×</button>
+    <div class="ios-install-tip__actions">
+      <button type="button" id="ios-install-tip-later" class="lg-btn lg-btn--sm">稍后</button>
+      <button type="button" id="ios-install-tip-open" class="lg-btn lg-btn--primary lg-btn--sm">怎么添加</button>
+    </div>
+  </div>
+
+  <div id="ios-install-modal" class="modal-wrap hidden">
+    <div class="modal-card lg-surface" style="width:min(430px,100%)">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <h3 style="margin:0;font-size:18px;font-weight:800">添加到主屏幕</h3>
+        <button id="close-ios-install-modal" class="lg-orb" style="width:32px;height:32px" aria-label="关闭">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="ios-install-steps">
+        <div class="ios-install-step">
+          <span class="n">1</span>
+          <div><b>点 Safari 工具栏的「分享」按钮</b><small>屏幕底部（iPad 在右上角）带向上箭头的方框图标</small></div>
+        </div>
+        <div class="ios-install-step">
+          <span class="n">2</span>
+          <div><b>在菜单里下滑找到「添加到主屏幕」</b><small>若没看到，滑到列表底部点「编辑操作」把它加回来</small></div>
+        </div>
+        <div class="ios-install-step">
+          <span class="n">3</span>
+          <div><b>点右上角「添加」</b><small>之后从主屏幕的「声匣」图标打开：全屏、锁屏控制、启动图、断网兜底都在</small></div>
+        </div>
+      </div>
+      <div class="ios-install-note">提示：必须用系统自带 Safari 打开本页面才能添加；在微信 / QQ 等内置浏览器里请先点右上角「在 Safari 中打开」。</div>
+      <button type="button" id="ios-install-modal-ok" class="lg-btn lg-btn--primary" style="width:100%;margin-top:14px">我知道了</button>
+    </div>
+  </div>
+
   <div id="toast" class="toast lg-surface" role="status" aria-live="polite"></div>
 
-  <script src="script.js?v=2026122419"></script>
+  <script src="script.js?v=2026122420"></script>
 </body>
 </html>

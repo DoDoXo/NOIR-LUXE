@@ -1,5 +1,5 @@
 /* 声匣 · SONORA PWA Service Worker：HTML/CSS/JS 网络优先自动热更，图标/曲库静态资源缓存优先 */
-const CACHE = 'sonora-shell-v22';
+const CACHE = 'sonora-shell-v23';
 const SHELL = [
   './',
   './index.html',
@@ -77,4 +77,32 @@ self.addEventListener('fetch', event => {
       });
     })
   );
+});
+
+// Web Push：接收通知与点击聚焦（当前推送服务端未部署，先把客户端接收链路就位）
+self.addEventListener('push', event => {
+  let data = {};
+  try { data = event.data ? event.data.json() : {}; } catch (_) { data = { title: '声匣 · SONORA', body: event.data ? event.data.text() : '' }; }
+  const title = data.title || '声匣 · SONORA';
+  const options = {
+    body: data.body || '有新内容更新了',
+    icon: './icons/icon-192.png',
+    badge: './icons/icon-192.png',
+    data: { url: data.url || './' },
+    tag: data.tag || 'sonora-update',
+    renotify: true
+  };
+  event.waitUntil(self.registration.showNotification(title, options));
+});
+
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  const target = (event.notification.data && event.notification.data.url) || './';
+  event.waitUntil((async () => {
+    const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const c of all) {
+      if ('focus' in c) { try { await c.focus(); return; } catch (_) {} }
+    }
+    if (self.clients.openWindow) await self.clients.openWindow(target);
+  })());
 });

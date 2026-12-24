@@ -12,7 +12,7 @@
 - **音质档位**：Hi-Res 母带 · 无损 FLAC · 极高 320k · 标准 128k，以及原声均衡 / 暖黑胶 / 空间爵士 / 深夜低音 4 档 EQ
 - **同步歌词**：汽水 → 网易云（Meting / Worker）→ QQ → JOOX → LRCLIB 瀑布流匹配，点击任意歌词行跳转
 - **我的音乐**：喜爱、歌单（点击卡片进入**全屏展开详情页**：马赛克封面、播放全部/随机播放/切模式，**歌单名点击或 ✎ 即可改名**；支持导入网易云 / QQ / 汽水歌单）、最近播放、本地无损音频导入（IndexedDB）
-- **PWA + 安卓端**：`sw.js` 离线壳、`manifest.webmanifest` 安装、`android/` 纯 Kotlin 原生 WebView 壳（无 Capacitor；启动闪屏、离线兜底页、系统返回手势、应用内 APK 自更新、版本检查）
+- **PWA + 安卓端**：`sw.js` 离线壳、`manifest.webmanifest` 安装、`android/` 纯 Kotlin 原生 WebView 壳（无 Capacitor；启动闪屏、离线兜底页、系统返回手势、应用内 APK 自更新、版本检查）；iOS 支持添加到主屏引导与 10 张深色启动图、打断后自动续播、触控细节优化、播放进度持久化；设置内「跨端同步」可生成/导入同步码，零后端同步喜爱、歌单、最近播放与播放进度
 - **其他**：全局快捷键、深浅色与主题色、Media Session 锁屏控制、音频播放 6.5s 卡顿看门狗 + 自动换源
 
 ## 目录结构
@@ -20,7 +20,7 @@
 ├── index.html              页面结构
 ├── style.css               液态玻璃视觉主题
 ├── script.js               播放引擎、音源适配、歌词、搜索、收藏、歌单与本地音乐
-├── sw.js                   Service Worker（HTML/CSS/JS 网络优先，静态资源缓存优先）
+├── sw.js                   Service Worker（HTML/CSS/JS 网络优先，静态资源缓存优先；含 Web Push 接收处理器）
 ├── manifest.webmanifest    PWA 清单
 ├── offline.html            离线提示页
 ├── version.json            版本检查（version / build / nativeBuild / apkUrl / notes）

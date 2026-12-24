@@ -3,9 +3,13 @@
 
   const STORE_KEY = 'noir-luxe-ios27-v5';
   const CACHE_SCHEMA = 11;
-  const CLIENT_VERSION = '2026.12.24.19';
-  const CLIENT_BUILD = 2026122419;
+  const CLIENT_VERSION = '2026.12.24.20';
+  const CLIENT_BUILD = 2026122420;
   const PROMPTED_UPDATE_KEY = 'noir-last-prompted-update';
+  const PLAYBACK_KEY = 'sonora_playback_v1';
+  const IOS_INSTALL_KEY = 'sonora_ios_install_tip_v1';
+  const SYNC_PREFIX_PLAIN = 'SONORA1:';
+  const SYNC_PREFIX_GZIP = 'SONORA2:';
   const VERSION_CHECK_URL = 'https://noirluxe.dpdns.org/version.json';
   const FEED_CATALOG_URL = './feed_catalog.json';
   const DEFAULT_APK_URL = 'https://api.noirluxe.dpdns.org/apk/latest.apk';
@@ -315,6 +319,328 @@
         sources: state.sources
       }));
     } catch (_) {}
+  }
+
+  // =========================================================================
+  // 3b. 播放会话持久化（iOS 后台回收恢复）+ 跨端同步码（零后端）
+  // =========================================================================
+  let _playbackPersistAt = 0;
+
+  function currentPlaybackSnapshot() {
+    if (!state.currentTrackId) return null;
+    const cur = getTrackById(state.currentTrackId);
+    if (!cur) return null;
+    let t = state.currentTime || 0;
+    if (typeof activeAudio !== 'undefined' && activeAudio && Number.isFinite(activeAudio.currentTime)) t = activeAudio.currentTime;
+    return {
+      trackId: state.currentTrackId,
+      time: Math.max(0, Math.round(t * 10) / 10),
+      duration: Math.round(Number(state.duration) || Number(cur.duration) || 0),
+      queue: state.queue.slice(0, 120),
+      savedAt: Date.now()
+    };
+  }
+
+  function persistPlaybackSnapshot(force = false) {
+    if (!state.currentTrackId) return;
+    const now = Date.now();
+    if (!force && now - _playbackPersistAt < 4000) return;
+    const snap = currentPlaybackSnapshot();
+    if (!snap) return;
+    _playbackPersistAt = now;
+    try { localStorage.setItem(PLAYBACK_KEY, JSON.stringify(Object.assign({ v: 1 }, snap))); } catch (_) {}
+  }
+
+  // 恢复上次播放（不自动出声：等用户轻点播放/锁屏播放，从上次进度续播）
+  function applyRestoredPlayback(saved) {
+    if (!saved || typeof saved !== 'object' || !saved.trackId) return false;
+    const track = getTrackById(saved.trackId);
+    if (!track) return false;
+    const q = Array.isArray(saved.queue) ? saved.queue.filter(id => typeof id === 'string' && id && getTrackById(id)) : [];
+    const uniq = [];
+    const seen = new Set();
+    [track.id, ...q].forEach(id => {
+      if (!seen.has(id) && (id === track.id || getTrackById(id))) { seen.add(id); uniq.push(id); }
+    });
+    state.queue = uniq.slice(0, 120);
+    const dur = Number(saved.duration) || Number(track.duration) || 0;
+    let t = Math.max(0, Number(saved.time) || 0);
+    if (dur > 0) t = Math.min(t, Math.max(0, dur - 1.5));
+    state.currentTrackId = track.id;
+    state.isPlaying = false;
+    state._shouldResumeAfterInterrupt = false;
+    clearTimeout(state._interruptGuardTimer);
+    state.currentTime = t;
+    state.duration = dur;
+    state._resumePosition = t > 1 ? t : 0;
+    const idx = state.dailyTracks.findIndex(x => x.id === track.id);
+    if (idx >= 0) state.feedIndex = idx;
+    renderTransportUI();
+    renderQueueLists();
+    updateProgressUI();
+    updateMediaSession(track);
+    syncMediaSessionState(true);
+    if (track.isRemote) fetchLyricsForTrack(track);
+    return true;
+  }
+
+  function restorePlaybackSession() {
+    if (state.currentTrackId) return false;
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem(PLAYBACK_KEY) || 'null'); } catch (_) {}
+    if (!saved || !saved.trackId) return false;
+    if (saved.savedAt && Date.now() - saved.savedAt > 30 * 24 * 3600 * 1000) return false;
+    const ok = applyRestoredPlayback(saved);
+    if (ok) {
+      setTimeout(() => {
+        if (state.currentTrackId === saved.trackId && !state.isPlaying) {
+          showToast(`已恢复上次播放进度 ${fmtTime(state.currentTime)}，轻点播放继续`);
+        }
+      }, 1400);
+    }
+    return ok;
+  }
+
+  // ---- 同步码：base64url + 可选 gzip（CompressionStream） ----
+  function bytesToB64Url(bytes) {
+    let bin = '';
+    const chunk = 0x8000;
+    for (let i = 0; i < bytes.length; i += chunk) {
+      bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+    }
+    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+  }
+
+  function b64UrlToBytes(str) {
+    const clean = String(str).replace(/-/g, '+').replace(/_/g, '/');
+    const pad = clean + '='.repeat((4 - (clean.length % 4)) % 4);
+    const bin = atob(pad);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+
+  function compactTrackForSync(t) {
+    if (!t || !t.id) return null;
+    const out = {
+      id: t.id,
+      title: t.title || '未知曲目',
+      artist: t.artist || '未知歌手',
+      album: t.album || '',
+      coverUrl: t.coverUrl || '',
+      duration: Number(t.duration) || 0,
+      tag: t.tag || t.subtitle || '',
+      subtitle: t.subtitle || '',
+      isRemote: true,
+      source: t.source || '',
+      sourceName: t.sourceName || '',
+      mvUrl: t.mvUrl || ''
+    };
+    const cands = [];
+    if (Array.isArray(t.candidates)) {
+      t.candidates.forEach(c => {
+        if (!c || !c.source) return;
+        const cc = {
+          source: c.source,
+          sourceId: String(c.sourceId || ''),
+          title: c.title || t.title || '',
+          artist: c.artist || t.artist || '',
+          album: c.album || '',
+          coverUrl: c.coverUrl || '',
+          duration: Number(c.duration) || 0,
+          audioUrl: ''
+        };
+        if (c.meta && typeof c.meta === 'object') {
+          const meta = {};
+          Object.keys(c.meta).forEach(k => {
+            if (k === 'feedExpireAt') return;
+            const v = c.meta[k];
+            if (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') meta[k] = v;
+          });
+          if (Object.keys(meta).length) cc.meta = meta;
+        }
+        if (c.qualityTag) cc.qualityTag = c.qualityTag;
+        cands.push(cc);
+      });
+    }
+    if (!cands.length && t.source && t.source !== 'auto') {
+      cands.push({
+        source: t.source,
+        sourceId: String(t.sourceId || ''),
+        title: t.title || '', artist: t.artist || '', album: t.album || '',
+        coverUrl: t.coverUrl || '', duration: Number(t.duration) || 0, audioUrl: ''
+      });
+    }
+    if (cands.length) out.candidates = cands;
+    return out;
+  }
+
+  function buildSyncPlaybackLease(track) {
+    if (!track || track.isLocal) return null;
+    try {
+      const liveSrc = (typeof activeAudio !== 'undefined' && activeAudio && /^https?:\/\//i.test(activeAudio.src || '')) ? activeAudio.src : '';
+      const trackSrc = /^https?:\/\//i.test(track.audioUrl || '') ? track.audioUrl : '';
+      const url = liveSrc || trackSrc;
+      if (!url) return null;
+      const cand = Array.isArray(track.candidates) ? track.candidates[track.activeCandidateIndex || 0] : null;
+      const exp = Number((cand && cand.meta && cand.meta.feedExpireAt) || track.feedExpireAt || track.expireAt || 0);
+      if (exp && exp <= Math.floor(Date.now() / 1000) + 90) return null;
+      return {
+        audioUrl: url,
+        expireAt: exp,
+        source: track.source || '',
+        sourceName: track.sourceName || '',
+        qualityTag: (cand && cand.qualityTag) || track.qualityTag || ''
+      };
+    } catch (_) { return null; }
+  }
+
+  function buildSyncPayload() {
+    const ids = new Set();
+    (state.favorites || []).forEach(id => id && ids.add(id));
+    (state.history || []).forEach(h => h && h.id && ids.add(h.id));
+    (state.playlists || []).forEach(p => (p.tracks || []).forEach(id => id && ids.add(id)));
+    const pb = currentPlaybackSnapshot();
+    if (pb) {
+      ids.add(pb.trackId);
+      (pb.queue || []).forEach(id => id && ids.add(id));
+    }
+    const tracks = {};
+    ids.forEach(id => {
+      if (REMOVED_ORIGINAL_IDS.has(id)) return;
+      const t = getTrackById(id);
+      if (!t || t.isLocal) return;
+      const c = compactTrackForSync(t);
+      if (c) tracks[id] = c;
+    });
+    if (pb && pb.trackId) {
+      const lease = buildSyncPlaybackLease(getTrackById(pb.trackId));
+      if (lease) pb.audio = lease;
+    }
+    return {
+      app: 'sonora',
+      v: 1,
+      exportedAt: Date.now(),
+      favorites: (state.favorites || []).filter(id => !!tracks[id] || !!getTrackById(id)),
+      playlists: (state.playlists || []).map(p => ({
+        id: p.id,
+        name: p.name,
+        tracks: (p.tracks || []).filter(id => !!tracks[id] || getTrackById(id)?.isLocal)
+      })),
+      history: (state.history || []).slice(0, 40),
+      tracks,
+      playback: pb
+    };
+  }
+
+  async function encodeSyncCode(payload) {
+    const json = JSON.stringify(payload);
+    try {
+      if (typeof CompressionStream !== 'undefined' && typeof Response !== 'undefined' && typeof Blob !== 'undefined') {
+        const stream = new Blob([json]).stream().pipeThrough(new CompressionStream('gzip'));
+        const buf = await new Response(stream).arrayBuffer();
+        return SYNC_PREFIX_GZIP + bytesToB64Url(new Uint8Array(buf));
+      }
+    } catch (_) {}
+    return SYNC_PREFIX_PLAIN + bytesToB64Url(new TextEncoder().encode(json));
+  }
+
+  async function decodeSyncCode(raw) {
+    const code = String(raw || '').replace(/\s+/g, '');
+    if (!code) throw new Error('请先粘贴同步码');
+    if (code.startsWith(SYNC_PREFIX_GZIP)) {
+      if (typeof DecompressionStream === 'undefined') throw new Error('当前系统版本不支持压缩同步码，请升级系统后再试');
+      let buf;
+      try { buf = b64UrlToBytes(code.slice(SYNC_PREFIX_GZIP.length)); } catch (_) { throw new Error('同步码内容损坏（base64 解码失败）'); }
+      const stream = new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'));
+      const json = await new Response(stream).text();
+      return JSON.parse(json);
+    }
+    if (code.startsWith(SYNC_PREFIX_PLAIN)) {
+      let buf;
+      try { buf = b64UrlToBytes(code.slice(SYNC_PREFIX_PLAIN.length)); } catch (_) { throw new Error('同步码内容损坏（base64 解码失败）'); }
+      return JSON.parse(new TextDecoder().decode(buf));
+    }
+    throw new Error('同步码格式不对，应以 SONORA1: 或 SONORA2: 开头');
+  }
+
+  function mergeSyncPayload(payload) {
+    if (!payload || typeof payload !== 'object' || !payload.tracks || typeof payload.tracks !== 'object') {
+      throw new Error('同步码内容无效或已损坏');
+    }
+    const stats = { tracks: 0, favorites: 0, playlists: 0, history: 0, playback: false };
+    Object.keys(payload.tracks).forEach(id => {
+      const t = payload.tracks[id];
+      if (!t || typeof t !== 'object' || REMOVED_ORIGINAL_IDS.has(id)) return;
+      if (state.remote[id] || state.localTracks.some(x => x.id === id)) return;
+      const copy = Object.assign({}, t, { id, isRemote: true });
+      delete copy.lyrics; delete copy.audioUrl; delete copy._resolvePromise;
+      copy.lyricsState = '';
+      if (Array.isArray(copy.candidates)) {
+        copy.candidates = copy.candidates.map(c => Object.assign({}, c, { audioUrl: '', _bad: false }));
+      }
+      copy.activeCandidateIndex = 0;
+      copy._expanded = false;
+      state.remote[id] = copy;
+      stats.tracks++;
+    });
+    const hasTrack = id => !!getTrackById(id);
+    (Array.isArray(payload.favorites) ? payload.favorites : []).forEach(id => {
+      if (typeof id !== 'string' || !id || REMOVED_ORIGINAL_IDS.has(id) || !hasTrack(id)) return;
+      if (!state.favorites.includes(id)) { state.favorites.push(id); stats.favorites++; }
+    });
+    (Array.isArray(payload.playlists) ? payload.playlists : []).forEach(incoming => {
+      if (!incoming || typeof incoming.name !== 'string' || !incoming.name.trim()) return;
+      const name = incoming.name.trim().slice(0, 40);
+      const ids = (Array.isArray(incoming.tracks) ? incoming.tracks : []).filter(id => typeof id === 'string' && hasTrack(id));
+      if (!ids.length) return;
+      let target = state.playlists.find(p => p.name === name) || (incoming.id && state.playlists.find(p => p.id === incoming.id));
+      if (target) {
+        target.tracks = target.tracks || [];
+        ids.forEach(id => { if (!target.tracks.includes(id)) target.tracks.push(id); });
+      } else {
+        let newId = (typeof incoming.id === 'string' && incoming.id) ? incoming.id : ('pl-' + Date.now() + '-' + Math.floor(Math.random() * 10000));
+        if (state.playlists.some(p => p.id === newId)) newId = 'pl-' + Date.now() + '-' + Math.floor(Math.random() * 10000);
+        state.playlists.push({ id: newId, name, tracks: Array.from(new Set(ids)) });
+      }
+      stats.playlists++;
+    });
+    (Array.isArray(payload.history) ? payload.history : []).forEach(h => {
+      if (!h || typeof h.id !== 'string' || !hasTrack(h.id)) return;
+      if (!state.history.some(x => x.id === h.id)) {
+        state.history.push({ id: h.id, playedAt: h.playedAt || '' });
+        stats.history++;
+      }
+    });
+    state.history = state.history.slice(0, 40);
+    const pbIn = payload.playback;
+    if (pbIn && typeof pbIn === 'object' && pbIn.trackId && pbIn.audio && typeof pbIn.audio.audioUrl === 'string' && /^https?:\/\//i.test(pbIn.audio.audioUrl)) {
+      const target = getTrackById(pbIn.trackId);
+      const exp = Number(pbIn.audio.expireAt || 0);
+      const leaseFresh = !exp || exp > Math.floor(Date.now() / 1000) + 60;
+      if (target && target.isRemote && leaseFresh && !target.audioUrl) {
+        target.audioUrl = pbIn.audio.audioUrl;
+        target.expireAt = exp;
+        target.feedExpireAt = exp;
+        target._resolvedAt = Date.now();
+        if (!target.source && pbIn.audio.source) target.source = pbIn.audio.source;
+        if (!target.sourceName && pbIn.audio.sourceName) target.sourceName = pbIn.audio.sourceName;
+        if (Array.isArray(target.candidates)) {
+          const c0 = target.candidates[Math.max(0, target.activeCandidateIndex || 0)];
+          if (c0) {
+            c0.audioUrl = pbIn.audio.audioUrl;
+            if (pbIn.audio.qualityTag) c0.qualityTag = pbIn.audio.qualityTag;
+            if (exp && c0.meta && typeof c0.meta === 'object') c0.meta.feedExpireAt = exp;
+          }
+        }
+      }
+    }
+    if (pbIn && typeof pbIn === 'object' && pbIn.trackId && hasTrack(pbIn.trackId) && !state.isPlaying) {
+      stats.playback = applyRestoredPlayback(pbIn);
+    }
+    persistState();
+    renderAll();
+    return stats;
   }
 
   function registerRemote(track) {
@@ -1690,9 +2016,11 @@
       buildFallbackFeed();
       return;
     }
-    state.feedIndex = 0;
-    if (state.queue.length === 0 || state.queue.every(id => id.startsWith('daily:'))) {
+    if (!state.currentTrackId) state.feedIndex = 0;
+    if (state.queue.length === 0 || (state.queue.every(id => id.startsWith('daily:')) && !state.currentTrackId)) {
       state.queue = state.dailyTracks.map(t => t.id);
+    } else if (state.currentTrackId && !state.queue.includes(state.currentTrackId)) {
+      state.queue.unshift(state.currentTrackId);
     }
     renderFeedCard();
     if (mode === 'default' && state.dailyTracks.length) applyMvInjectionAfterBuild(seq);
@@ -1888,9 +2216,34 @@
   function bindAudioEvents(el) {
     const isActiveReal = () => !switchingSrc && el === activeAudio && activeSrc && activeSrc !== SILENT_WAV;
     el.addEventListener('ended', () => { if (isActiveReal()) handleTrackEnd(); });
+    el.addEventListener('pause', () => {
+      if (!isActiveReal()) return;
+      if (!state.isPlaying || el.ended) return;
+      if (Date.now() - (state._lastUserPauseToggleAt || 0) < 1500) return;
+      // 非用户主动暂停：来电 / 闹钟 / Siri 打断，或拔出耳机等外部路由变化
+      state.isPlaying = false;
+      state._shouldResumeAfterInterrupt = true;
+      stopPlaybackFrameLoop();
+      persistPlaybackSnapshot(true);
+      syncMediaSessionState(true);
+      renderTransportUI();
+      clearTimeout(state._interruptGuardTimer);
+      state._interruptGuardTimer = setTimeout(() => {
+        let sessState = '';
+        try { sessState = (navigator.audioSession && navigator.audioSession.state) || ''; } catch (_) {}
+        // 既没进入 interrupted、页面也没被切后台 → 多半是拔耳机/外放路由变化：不再自动续播，避免突然外放
+        if (sessState !== 'interrupted' && document.visibilityState === 'visible') {
+          state._shouldResumeAfterInterrupt = false;
+        }
+      }, 900);
+    });
     el.addEventListener('playing', () => {
       if (!isActiveReal()) return;
       audioUnlocked = true;
+      state._resumePosition = 0;
+      state._shouldResumeAfterInterrupt = false;
+      clearTimeout(state._interruptGuardTimer);
+      $('ios-install-tip')?.classList.add('hidden');
       clearPlayStallTimer();
       try { if (el.playbackRate !== (state.playbackRate || 1)) el.playbackRate = state.playbackRate || 1; } catch (_) {}
       const cur = getTrackById(state.currentTrackId);
@@ -1898,6 +2251,7 @@
       startPlaybackFrameLoop();
       syncMediaSessionState(true);
       scheduleNextPreload();
+      persistPlaybackSnapshot(true);
     });
     el.addEventListener('canplay', () => {
       if (!isActiveReal()) return;
@@ -1913,6 +2267,7 @@
         if (cur && el.duration > 62) cur.duration = Math.floor(el.duration);
       }
       updateProgressUI();
+      persistPlaybackSnapshot();
     });
     el.addEventListener('loadedmetadata', () => {
       if (!isActiveReal()) return;
@@ -1925,7 +2280,8 @@
           const expected = Number(cur._expectedDuration || cur.duration || 0);
           const isShortClip = el.duration >= 18 && el.duration <= 62 && (!expected || expected >= 75 || (el.duration >= 25 && el.duration <= 48));
           if (isShortClip) {
-            upgradeShortPreviewTrack(cur, Math.round(el.duration));
+            const keepPos = state.currentTime > 1 && state.currentTime < el.duration - 0.8 ? state.currentTime : 0;
+            upgradeShortPreviewTrack(cur, Math.round(el.duration), keepPos);
             return;
           }
         }
@@ -1958,7 +2314,7 @@
     });
   }
 
-  async function upgradeShortPreviewTrack(track, actualSec) {
+  async function upgradeShortPreviewTrack(track, actualSec, resumePos = 0) {
     if (!track || track._upgradingShortPreview || track._fullUpgradeExhausted) return;
     track._upgradingShortPreview = true;
     const token = state.playToken;
@@ -1985,7 +2341,8 @@
       if (fullUrl && fullUrl !== savedPreview.url) {
         const nextLabel = SOURCE_LABELS[track.source] || track.sourceName || '备用源';
         showToast(`原源为 ${actualSec}s 试听，已自动切至 ${nextLabel} 完整版`);
-        startAudioForTrack(track, true, null, false);
+        const keepPos = resumePos > 1 ? resumePos : null;
+        startAudioForTrack(track, true, keepPos, false);
         return;
       }
       // All platforms only have preview: restore smoothly without infinite retry
@@ -2388,12 +2745,13 @@
     clearPlayStallTimer();
     ensureAudioCtx();
 
-    if (resetTime) {
+    if (resetTime && typeof seekTarget !== 'number') {
       state.currentTime = 0;
       state.duration = track.duration || 0;
       updateProgressUI();
     } else if (typeof seekTarget === 'number') {
       state.currentTime = seekTarget;
+      if (!state.duration) state.duration = track.duration || 0;
       updateProgressUI();
     }
 
@@ -2469,10 +2827,15 @@
       setAudioLoadingUI(false);
     }
     switchingSrc = false;
-    if (resetTime) { try { if (el.currentTime > 0.05) el.currentTime = 0; } catch (_) {} }
-    else if (typeof seekTarget === 'number' && seekTarget > 0) {
-      const restorePos = () => { try { el.currentTime = seekTarget; } catch (_) {} };
-      el.addEventListener('loadedmetadata', restorePos, { once: true });
+    if (typeof seekTarget === 'number' && seekTarget > 0) {
+      const wantPos = seekTarget;
+      const restorePos = () => {
+        try {
+          if (Math.abs((el.currentTime || 0) - wantPos) > 1) el.currentTime = wantPos;
+        } catch (_) {}
+      };
+      if (el.readyState >= 1) restorePos();
+      else el.addEventListener('loadedmetadata', restorePos, { once: true });
     }
     applyVolume();
     if (bridgeOut) fadeOutAndPause(bridgeOut, 150);
@@ -2511,6 +2874,7 @@
     fetchLyricsForTrack(track);
     renderTransportUI();
     startSpectrumLoop();
+    if (token === state.playToken) persistPlaybackSnapshot(true);
   }
 
   function setAudioQuality(q) {
@@ -3045,6 +3409,9 @@
     if (queueAdded) state.queue.push(trackId);
     state.currentTrackId = trackId;
     state.isPlaying = true;
+    state._resumePosition = 0;
+    state._shouldResumeAfterInterrupt = false;
+    clearTimeout(state._interruptGuardTimer);
     state.currentTime = 0;
     state.duration = track.duration || 0;
     updateProgressUI();
@@ -3064,6 +3431,9 @@
   }
 
   function togglePlayPause() {
+    state._lastUserPauseToggleAt = Date.now();
+    clearTimeout(state._interruptGuardTimer);
+    state._shouldResumeAfterInterrupt = false;
     unlockMobileAudio();
     if (!state.currentTrackId) {
       const firstId = state.queue[0] || state.dailyTracks[0]?.id;
@@ -3080,6 +3450,7 @@
       stopPlaybackFrameLoop();
       if (activeAudio) try { activeAudio.pause(); } catch (_) {}
       if (bridgingAudio) { try { bridgingAudio.pause(); } catch (_) {} bridgingAudio = null; }
+      persistPlaybackSnapshot(true);
     } else {
       state.isPlaying = true;
       if (activeAudio && activeSrc === track.audioUrl) {
@@ -3088,7 +3459,12 @@
         startPlaybackFrameLoop();
         startSpectrumLoop();
       } else {
-        startAudioForTrack(track, false);
+        // 从上次进度续播（iOS 后台回收恢复 / 跨端同步码恢复）
+        let resumeAt = state._resumePosition > 0 ? state._resumePosition : (state.currentTime || 0);
+        const dur = state.duration || track.duration || 0;
+        if (dur > 0 && resumeAt >= dur - 2) resumeAt = 0;
+        state._resumePosition = 0;
+        startAudioForTrack(track, false, resumeAt > 0.5 ? resumeAt : null);
       }
     }
     syncMediaSessionState(true);
@@ -4401,6 +4777,7 @@
         const d = activeAudio.duration;
         if (d && isFinite(d) && d > 0) state.duration = d;
         updateProgressUI();
+        if (Date.now() - _playbackPersistAt > 4000) persistPlaybackSnapshot(true);
       }
       _playFrameRaf = requestAnimationFrame(step);
     };
@@ -4977,8 +5354,173 @@
     }, { passive: false });
   }
 
+  // ---- iOS 打断恢复：来电/闹钟/Siri 打断结束后自动续播；拔耳机/外放路由变化不自动外放 ----
+  function tryResumeAfterInterrupt(reason) {
+    if (!state._shouldResumeAfterInterrupt) return;
+    if (document.visibilityState === 'hidden') return;
+    const track = getTrackById(state.currentTrackId);
+    if (!track) { state._shouldResumeAfterInterrupt = false; return; }
+    state._shouldResumeAfterInterrupt = false;
+    clearTimeout(state._interruptGuardTimer);
+    state.isPlaying = true;
+    renderTransportUI();
+    syncMediaSessionState(true);
+    if (activeAudio && activeSrc === track.audioUrl && activeAudio.readyState >= 2) {
+      startPlaybackFrameLoop();
+      const p = activeAudio.play();
+      if (p && p.catch) p.catch(() => {
+        state.isPlaying = false;
+        stopPlaybackFrameLoop();
+        renderTransportUI();
+        syncMediaSessionState(true);
+      });
+    } else {
+      const pos = state.currentTime || 0;
+      startAudioForTrack(track, false, pos > 0.5 ? pos : null);
+    }
+  }
+
+  let _iosAudioRecoveryBound = false;
+  function setupIOSAudioRecovery() {
+    if (_iosAudioRecoveryBound) return;
+    _iosAudioRecoveryBound = true;
+    try {
+      const sess = navigator.audioSession;
+      if (sess && typeof sess.addEventListener === 'function') {
+        sess.addEventListener('statechange', () => {
+          let st = '';
+          try { st = sess.state || ''; } catch (_) {}
+          if (st === 'interrupted') {
+            if (state.isPlaying || state._shouldResumeAfterInterrupt) state._shouldResumeAfterInterrupt = true;
+          } else if (st === 'active') {
+            setTimeout(() => tryResumeAfterInterrupt('audio-session'), 120);
+          }
+        });
+      }
+    } catch (_) {}
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') {
+        state._hiddenAt = Date.now();
+        persistPlaybackSnapshot(true);
+      } else if (state._shouldResumeAfterInterrupt && state._hiddenAt) {
+        setTimeout(() => tryResumeAfterInterrupt('visible'), 380);
+      }
+    });
+    window.addEventListener('pageshow', () => {
+      if (state._shouldResumeAfterInterrupt) setTimeout(() => tryResumeAfterInterrupt('pageshow'), 260);
+    });
+    window.addEventListener('pagehide', () => persistPlaybackSnapshot(true));
+  }
+
+  // ---- iOS 添加到主屏幕引导 ----
+  function isIOSStandaloneMode() {
+    const root = document.documentElement;
+    if (root.classList.contains('ios-standalone')) return true;
+    try { if (window.navigator.standalone === true) return true; } catch (_) {}
+    try {
+      if (window.matchMedia && (window.matchMedia('(display-mode: standalone)').matches || window.matchMedia('(display-mode: fullscreen)').matches)) return true;
+    } catch (_) {}
+    return false;
+  }
+
+  function isIOSSafariBrowser() {
+    const ua = navigator.userAgent || '';
+    const isIOS = document.documentElement.classList.contains('platform-ios') || /iP(hone|ad|od)/.test(ua);
+    if (!isIOS) return false;
+    if (/CriOS|FxiOS|EdgiOS|OPiOS|DuckDuckGo|MicroMessenger|QQ\/|MQQBrowser|Weibo|DingTalk|Alipay|Douyin|Bytedance|Lark|Feishu|Baidu|UCBrowser|Quark/i.test(ua)) return false;
+    return /Safari\//.test(ua);
+  }
+
+  function iosInstallTipState() {
+    try { return JSON.parse(localStorage.getItem(IOS_INSTALL_KEY) || '{}') || {}; } catch (_) { return {}; }
+  }
+  function saveIOSInstallTipState(st) {
+    try { localStorage.setItem(IOS_INSTALL_KEY, JSON.stringify(st || {})); } catch (_) {}
+  }
+  function updateIOSInstallUI() {
+    const isIOS = document.documentElement.classList.contains('platform-ios');
+    const row = $('settings-ios-home-row');
+    if (row) row.classList.toggle('hidden', !(isIOS && !isIOSStandaloneMode()));
+  }
+  function openIOSInstallModal() {
+    $('ios-install-modal')?.classList.remove('hidden');
+  }
+  function closeIOSInstallModal() {
+    $('ios-install-modal')?.classList.add('hidden');
+  }
+  function dismissIOSInstallTip(mode) {
+    const tip = $('ios-install-tip');
+    if (tip) tip.classList.add('hidden');
+    const st = iosInstallTipState();
+    if (mode === 'never') st.never = true;
+    else if (mode === 'later') {
+      st.lastDismissedAt = Date.now();
+      st.laterCount = (st.laterCount || 0) + 1;
+      if (st.laterCount >= 3) st.never = true;
+    }
+    saveIOSInstallTipState(st);
+  }
+  function maybeShowIOSInstallTip() {
+    if (!isIOSSafariBrowser() || isIOSStandaloneMode() || state.isPlaying) return;
+    const st = iosInstallTipState();
+    if (st.never) return;
+    const laterCount = st.laterCount || 0;
+    if (st.lastDismissedAt) {
+      const cooldown = laterCount >= 2 ? 72 * 3600 * 1000 : 24 * 3600 * 1000;
+      if (Date.now() - st.lastDismissedAt < cooldown) return;
+    }
+    $('ios-install-tip')?.classList.remove('hidden');
+  }
+
+  // ---- 跨端同步码弹窗 ----
+  function openSyncModal() {
+    const status = $('sync-status');
+    if (status && !$('sync-code-box')?.value) status.textContent = '「生成 → 复制/分享 → 另一台设备粘贴 → 导入合并」，数据不上传服务器';
+    $('sync-modal')?.classList.remove('hidden');
+  }
+  function closeSyncModal() {
+    $('sync-modal')?.classList.add('hidden');
+  }
+  async function runSyncExport() {
+    const status = $('sync-status'), box = $('sync-code-box');
+    if (status) status.textContent = '正在打包歌单与播放进度…';
+    try {
+      const payload = buildSyncPayload();
+      const code = await encodeSyncCode(payload);
+      if (box) box.value = code;
+      const count = Object.keys(payload.tracks || {}).length;
+      if (status) status.textContent = `已生成：${count} 首歌曲 · ${(payload.favorites || []).length} 首喜爱 · ${(payload.playlists || []).length} 个歌单 · ${code.length} 字符`;
+      return code;
+    } catch (e) {
+      if (status) status.textContent = '生成失败：' + ((e && e.message) || '未知错误');
+      return '';
+    }
+  }
+  async function runSyncImport() {
+    const box = $('sync-code-box'), status = $('sync-status');
+    const raw = box ? box.value.trim() : '';
+    if (!raw) { if (status) status.textContent = '请先粘贴另一台设备的同步码'; return; }
+    if (status) status.textContent = '正在解析并合并…';
+    try {
+      const payload = await decodeSyncCode(raw);
+      const stats = mergeSyncPayload(payload);
+      const parts = [];
+      if (stats.tracks) parts.push(`新增 ${stats.tracks} 首歌曲`);
+      if (stats.favorites) parts.push(`新增 ${stats.favorites} 首喜爱`);
+      if (stats.playlists) parts.push(`合并 ${stats.playlists} 个歌单`);
+      if (stats.history) parts.push(`新增 ${stats.history} 条最近播放`);
+      if (stats.playback) parts.push('已同步播放进度');
+      const msg = parts.length ? '已合并：' + parts.join('、') : '已是最新，没有需要合并的新内容';
+      if (status) status.textContent = msg;
+      showToast(msg);
+    } catch (e) {
+      if (status) status.textContent = '导入失败：' + ((e && e.message) || '同步码无法解析');
+    }
+  }
+
   function initPlatformRuntime() {
     if (document.documentElement.classList.contains('platform-ios')) {
+      setupIOSAudioRecovery();
       const resetScroll = () => {
         const tag = (document.activeElement && document.activeElement.tagName) || '';
         if (tag !== 'INPUT' && tag !== 'TEXTAREA' && (window.scrollY || window.scrollX)) {
@@ -4990,6 +5532,8 @@
     }
     if (document.documentElement.classList.contains('platform-android')) {
       const handleAndroidBack = () => {
+        if (!$('sync-modal')?.classList.contains('hidden')) { $('sync-modal').classList.add('hidden'); return true; }
+        if (!$('ios-install-modal')?.classList.contains('hidden')) { $('ios-install-modal').classList.add('hidden'); return true; }
         if (!$('picker-modal')?.classList.contains('hidden')) { $('picker-modal').classList.add('hidden'); return true; }
         if (!$('update-modal')?.classList.contains('hidden')) { $('update-modal').classList.add('hidden'); return true; }
         if (!$('settings-modal')?.classList.contains('hidden')) { $('settings-modal').classList.add('hidden'); return true; }
@@ -5584,12 +6128,66 @@
     // Settings modal & Audio quality / EQ sync
     const openSettingsModal = () => {
       renderSourcesConfig();
+      updateIOSInstallUI();
       $('settings-modal')?.classList.remove('hidden');
     };
     const closeSettingsModal = () => $('settings-modal')?.classList.add('hidden');
     $('open-settings-btn')?.addEventListener('click', openSettingsModal);
     $('close-settings-modal')?.addEventListener('click', closeSettingsModal);
     $('settings-modal')?.addEventListener('click', e => { if (e.target.id === 'settings-modal') closeSettingsModal(); });
+
+    // iOS 添加到主屏引导 & 跨端同步码
+    $('ios-install-tip-open')?.addEventListener('click', openIOSInstallModal);
+    $('ios-install-tip-later')?.addEventListener('click', () => dismissIOSInstallTip('later'));
+    $('ios-install-tip-close')?.addEventListener('click', () => dismissIOSInstallTip('never'));
+    $('settings-add-home-btn')?.addEventListener('click', openIOSInstallModal);
+    $('close-ios-install-modal')?.addEventListener('click', closeIOSInstallModal);
+    $('ios-install-modal-ok')?.addEventListener('click', closeIOSInstallModal);
+    $('ios-install-modal')?.addEventListener('click', e => { if (e.target.id === 'ios-install-modal') closeIOSInstallModal(); });
+    $('open-sync-modal-btn')?.addEventListener('click', () => { $('settings-modal')?.classList.add('hidden'); openSyncModal(); });
+    $('close-sync-modal')?.addEventListener('click', closeSyncModal);
+    $('sync-modal')?.addEventListener('click', e => { if (e.target.id === 'sync-modal') closeSyncModal(); });
+    $('sync-export-btn')?.addEventListener('click', runSyncExport);
+    $('sync-copy-btn')?.addEventListener('click', async () => {
+      const box = $('sync-code-box'), status = $('sync-status');
+      let code = box ? box.value.trim() : '';
+      if (!code) code = await runSyncExport();
+      if (!code) return;
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) await navigator.clipboard.writeText(code);
+        else { box.focus(); box.select(); document.execCommand('copy'); }
+        showToast('同步码已复制，发到另一台设备粘贴即可');
+        if (status) status.textContent = '已复制到剪贴板';
+      } catch (_) {
+        if (box) { box.focus(); box.select(); }
+        showToast('已选中同步码，请长按复制');
+      }
+    });
+    $('sync-share-btn')?.addEventListener('click', async () => {
+      const box = $('sync-code-box');
+      let code = box ? box.value.trim() : '';
+      if (!code) code = await runSyncExport();
+      if (!code) return;
+      try {
+        if (navigator.share) await navigator.share({ title: '声匣 · SONORA 同步码', text: code });
+        else if (navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(code); showToast('已复制同步码'); }
+        else showToast('请先点「复制同步码」');
+      } catch (_) {}
+    });
+    $('sync-paste-btn')?.addEventListener('click', async () => {
+      const box = $('sync-code-box');
+      if (!box) return;
+      try {
+        if (navigator.clipboard && navigator.clipboard.readText) {
+          const txt = await navigator.clipboard.readText();
+          if (txt && txt.trim()) { box.value = txt.trim(); showToast('已粘贴同步码，点「导入合并」即可'); return; }
+        }
+      } catch (_) {}
+      box.focus();
+      try { document.execCommand('paste'); } catch (_) {}
+      showToast('请长按输入框粘贴同步码');
+    });
+    $('sync-import-btn')?.addEventListener('click', runSyncImport);
 
     const useGlassPicker = () => window.innerWidth <= 1024 || isAndroidClient() || document.documentElement.classList.contains('platform-ios');
     const interceptGlassSelect = (el, openFn) => {
@@ -5823,6 +6421,8 @@
         $('playlist-modal').classList.add('hidden');
         $('import-playlist-modal')?.classList.add('hidden');
         $('shortcuts-modal').classList.add('hidden');
+        $('sync-modal')?.classList.add('hidden');
+        $('ios-install-modal')?.classList.add('hidden');
       }
     });
   }
@@ -5841,6 +6441,9 @@
   renderAll();
   renderUpdateUI();
   loadLocalTracks();
+  restorePlaybackSession();
+  updateIOSInstallUI();
+  setTimeout(maybeShowIOSInstallTip, 5200);
 
   if (!isNativeApp() && 'serviceWorker' in navigator && /^https?:$/i.test(location.protocol)) {
     navigator.serviceWorker.register('./sw.js').then(reg => {

@@ -1645,3 +1645,74 @@ html.perf-lite .feed-mv-badge { -webkit-backdrop-filter: none !important; backdr
   .spatial-art-wash, .player-art-bg::before, .player-art-bg::after,
   .feed-hero-wrap::before, #feed-active-card, #feed-ghost-card { animation: none !important; }
 }
+
+/* --------------------------------------------------------------------------
+   19. iOS PWA 体验细节 — 触控反馈 / 防聚焦放大 / 添加到主屏引导 / 同步码
+   -------------------------------------------------------------------------- */
+button, a, summary, select, label, [role="button"] { -webkit-tap-highlight-color: transparent; }
+html.platform-ios { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+html.platform-ios img { -webkit-touch-callout: none; }
+@media (hover: none) and (pointer: coarse) {
+  button, .lg-btn, .lg-orb, .dock-item, .feed-pill, .seg-tab, .chip, .nav-item, summary {
+    touch-action: manipulation;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+  .track-row, .lyric-line, .np-full-lyrics { -webkit-touch-callout: none; }
+}
+/* iOS Safari 输入框字号 <16px 聚焦会自动放大页面：统一 16px 防放大 */
+html.platform-ios input, html.platform-ios textarea, html.platform-ios select { font-size: 16px; }
+html.platform-ios .input-glass { min-height: 36px; }
+html.platform-ios.ios-standalone body { overscroll-behavior: none; }
+
+/* 添加到主屏幕引导条 */
+.ios-install-tip {
+  position: fixed; left: 50%; bottom: calc(84px + var(--safe-bottom));
+  width: min(432px, calc(100vw - 24px)); z-index: 67;
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr) 26px;
+  grid-template-areas: "icon body close" "actions actions actions";
+  gap: 8px 10px; align-items: center;
+  padding: 12px 12px 10px 13px; border-radius: 22px;
+  background: rgba(30, 30, 34, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 20px 56px rgba(0, 0, 0, 0.55);
+  -webkit-backdrop-filter: blur(24px) saturate(160%); backdrop-filter: blur(24px) saturate(160%);
+  animation: iosTipIn 0.5s var(--ease-spring) both;
+  pointer-events: none; /* 不挡住下方播放控件；仅按钮可点 */
+}
+.ios-install-tip button { pointer-events: auto; }
+html[data-appearance="light"] .ios-install-tip {
+  background: rgba(255, 255, 255, 0.96);
+  border-color: rgba(60, 60, 67, 0.12);
+  box-shadow: 0 18px 48px rgba(20, 24, 40, 0.22);
+}
+@keyframes iosTipIn { from { opacity: 0; transform: translate(-50%, 14px) scale(0.97); } to { opacity: 1; transform: translate(-50%, 0) scale(1); } }
+.ios-install-tip__icon { grid-area: icon; width: 38px; height: 38px; border-radius: 10px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35); }
+.ios-install-tip__body { grid-area: body; min-width: 0; }
+.ios-install-tip__title { font-size: 13.5px; font-weight: 800; line-height: 1.25; }
+.ios-install-tip__desc { font-size: 11px; color: var(--muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ios-install-tip__close { grid-area: close; width: 26px !important; height: 26px !important; font-size: 15px; line-height: 1; }
+.ios-install-tip__actions { grid-area: actions; display: flex; justify-content: flex-end; gap: 8px; }
+
+/* 添加到主屏步骤弹窗 */
+.ios-install-steps { display: flex; flex-direction: column; gap: 10px; margin: 6px 0 12px; }
+.ios-install-step {
+  display: flex; gap: 10px; align-items: flex-start;
+  padding: 10px 12px; border-radius: 14px;
+  background: rgba(128, 140, 170, 0.12);
+  font-size: 12.5px; line-height: 1.55;
+}
+html[data-appearance="light"] .ios-install-step { background: rgba(60, 60, 67, 0.07); }
+.ios-install-step .n {
+  flex: 0 0 auto; width: 22px; height: 22px; border-radius: 50%;
+  background: var(--accent); color: #fff; font-size: 12px; font-weight: 800;
+  display: flex; align-items: center; justify-content: center; margin-top: 1px;
+}
+.ios-install-step b { display: block; font-size: 13px; margin-bottom: 1px; }
+.ios-install-step small { color: var(--muted); font-size: 11.5px; line-height: 1.5; display: block; }
+.ios-install-note { font-size: 11.5px; color: var(--muted); line-height: 1.6; }
+
+#sync-code-box { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; word-break: break-all; }
+html.perf-lite .ios-install-tip { -webkit-backdrop-filter: blur(10px) !important; backdrop-filter: blur(10px) !important; }
