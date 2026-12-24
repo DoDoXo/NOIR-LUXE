@@ -3,8 +3,8 @@
 
   const STORE_KEY = 'noir-luxe-ios27-v5';
   const CACHE_SCHEMA = 11;
-  const CLIENT_VERSION = '2026.12.24.34';
-  const CLIENT_BUILD = 2026122434;
+  const CLIENT_VERSION = '2026.12.25.35';
+  const CLIENT_BUILD = 2026122535;
   const PROMPTED_UPDATE_KEY = 'noir-last-prompted-update';
   const PLAYBACK_KEY = 'sonora_playback_v1';
   const IOS_INSTALL_KEY = 'sonora_ios_install_tip_v1';
@@ -2278,6 +2278,11 @@
     el.addEventListener('playing', () => {
       if (!isActiveReal()) return;
       audioUnlocked = true;
+      // 只要音频真的开始/恢复出声，state 必须以实际播放为准（防止 state=false 而音乐在播、小组件卡在暂停）
+      if (!state.isPlaying) {
+        state.isPlaying = true;
+        renderTransportUI();
+      }
       state._resumePosition = 0;
       state._shouldResumeAfterInterrupt = false;
       clearTimeout(state._interruptGuardTimer);
@@ -2286,10 +2291,25 @@
       try { if (el.playbackRate !== (state.playbackRate || 1)) el.playbackRate = state.playbackRate || 1; } catch (_) {}
       const cur = getTrackById(state.currentTrackId);
       if (cur) cur._failoverCount = 0;
+      applyVolume();
       startPlaybackFrameLoop();
       bindMediaSessionHandlers();
-      if (cur) updateMediaSession(cur);
+      if (cur) {
+        let needMeta = true;
+        try {
+          const md = navigator.mediaSession && navigator.mediaSession.metadata;
+          if (md && md.title === (cur.title || '声匣 · SONORA')) needMeta = false;
+        } catch (_) {}
+        if (needMeta) updateMediaSession(cur);
+      }
       syncMediaSessionState(true);
+      // 系统锁屏/小组件状态偶尔滞后：开始出声后 260ms 再强制对齐一次
+      clearTimeout(window.__msReassertTimer);
+      window.__msReassertTimer = setTimeout(() => {
+        if (!state.isPlaying) return;
+        bindMediaSessionHandlers();
+        syncMediaSessionState(true);
+      }, 260);
       scheduleNextPreload();
       persistPlaybackSnapshot(true);
     });
@@ -2776,6 +2796,7 @@
       if (done) return;
       done = true;
       if (el === activeAudio) return;
+      try { el.volume = state.muted ? 0 : state.volume; } catch (_) {}
       try { el.pause(); } catch (_) {}
     };
     try {
@@ -3157,8 +3178,9 @@
   function syncMediaSessionState(force = false) {
     if (!('mediaSession' in navigator)) return;
     try {
-      const ps = !state.currentTrackId ? 'none' : (state.isPlaying ? 'playing' : 'paused');
-      if (navigator.mediaSession.playbackState !== ps) navigator.mediaSession.playbackState = ps;
+      // 每次都强制写入：iOS 的 JS 属性值可能已是 playing，但锁屏小组件仍停在 paused；
+      // 跳过同值赋值会让小组件一直显示暂停。
+      navigator.mediaSession.playbackState = !state.currentTrackId ? 'none' : (state.isPlaying ? 'playing' : 'paused');
     } catch (_) {}
     try {
       if (typeof navigator.mediaSession.setPositionState !== 'function') return;
@@ -3520,6 +3542,13 @@
       if (!track) return;
       const live = !!(activeAudio && activeSrc === track.audioUrl && !activeAudio.paused && !activeAudio.ended);
       if (state.isPlaying && live) {
+        // 音频实际在播但小组件显示暂停：重新 applyVolume + play() 轻推，并强制重写 playbackState
+        if (state.useWebAudio) ensureAudioCtx();
+        applyVolume();
+        try {
+          const p = activeAudio.play();
+          if (p && p.then) p.then(() => { if (state.isPlaying) { bindMediaSessionHandlers(); syncMediaSessionState(true); } }).catch(() => {});
+        } catch (_) {}
         bindMediaSessionHandlers();
         syncMediaSessionState(true);
         renderTransportUI();
@@ -3530,6 +3559,12 @@
         if (state.useWebAudio) ensureAudioCtx();
         applyVolume();
         const p = activeAudio.play();
+        if (p && p.then) p.then(() => {
+          if (!state.isPlaying) return;
+          applyVolume();
+          bindMediaSessionHandlers();
+          syncMediaSessionState(true);
+        });
         if (p && p.catch) p.catch(() => { if (state.isPlaying && state.playToken) startAudioForTrack(track, false); });
         startPlaybackFrameLoop();
         startSpectrumLoop();
@@ -3554,11 +3589,14 @@
     clearPlayStallTimer();
     setAudioLoadingUI(false);
     stopPlaybackFrameLoop();
-    [activeAudio, bridgingAudio, waAudio, plainAudio, standbyAudio].forEach(el => {
-      if (el) { try { el.pause(); } catch (_) {} }
-    });
+    clearTimeout(window.__msReassertTimer);
+    const audibleSlots = new Set([activeAudio, bridgingAudio]);
+    if (waAudio && !waAudio.paused) audibleSlots.add(waAudio);
+    if (plainAudio && !plainAudio.paused) audibleSlots.add(plainAudio);
+    audibleSlots.forEach(el => { if (el) { try { el.pause(); } catch (_) {} } });
     bridgingAudio = null;
-    if (audioCtx && audioCtx.state === 'running') { try { audioCtx.suspend().catch(() => {}); } catch (_) {} }
+    // 不暂停 standbyAudio 预缓冲槽，避免 iOS 多 audio 元素 pause 把音频会话/Now Playing 搅乱
+    if (state.useWebAudio && audioCtx && audioCtx.state === 'running') { try { audioCtx.suspend().catch(() => {}); } catch (_) {} }
     persistPlaybackSnapshot(true);
     syncMediaSessionState(true);
     renderTransportUI();
@@ -5737,7 +5775,13 @@
     syncMediaSessionState(true);
     if (activeAudio && activeSrc === track.audioUrl && activeAudio.readyState >= 2) {
       startPlaybackFrameLoop();
+      applyVolume();
       const p = activeAudio.play();
+      if (p && p.then) p.then(() => {
+        if (!state.isPlaying) return;
+        bindMediaSessionHandlers();
+        syncMediaSessionState(true);
+      });
       if (p && p.catch) p.catch(() => {
         state.isPlaying = false;
         stopPlaybackFrameLoop();
@@ -5748,6 +5792,25 @@
       const pos = state.currentTime || 0;
       startAudioForTrack(track, false, pos > 0.5 ? pos : null);
     }
+  }
+
+  // 亮屏/回到前台时以音频元素真实状态为准，对齐 state 与锁屏小组件（避免“小组件暂停、实际在播”）
+  function reconcilePlaybackStateOnWake() {
+    if (!state.currentTrackId) { bindMediaSessionHandlers(); syncMediaSessionState(true); return; }
+    const track = getTrackById(state.currentTrackId);
+    if (!track) return;
+    const live = !!(activeAudio && activeSrc === track.audioUrl && !activeAudio.paused && !activeAudio.ended);
+    if (live && !state.isPlaying) {
+      state.isPlaying = true;
+      state._shouldResumeAfterInterrupt = false;
+      clearTimeout(state._interruptGuardTimer);
+      applyVolume();
+      startPlaybackFrameLoop();
+    }
+    bindMediaSessionHandlers();
+    const needMeta = (() => { try { const md = navigator.mediaSession && navigator.mediaSession.metadata; return !md || md.title !== (track.title || '声匣 · SONORA'); } catch (_) { return true; } })();
+    if (needMeta) updateMediaSession(track); else syncMediaSessionState(true);
+    renderTransportUI();
   }
 
   let _iosAudioRecoveryBound = false;
@@ -5794,18 +5857,13 @@
       if (_pageExited) {
         _pageExited = false;
         setPlaybackAudioSessionType('playback');
-        bindMediaSessionHandlers();
-        const t = getTrackById(state.currentTrackId);
-        if (t) updateMediaSession(t);
-        renderTransportUI();
+        reconcilePlaybackStateOnWake();
       }
     });
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') {
-        // 回到前台时补注册，锁定/后台期间系统可能清掉了 action handlers
-        bindMediaSessionHandlers();
-        const t = getTrackById(state.currentTrackId);
-        if (t) updateMediaSession(t);
+        // 回到前台先按真实音频状态对齐，再补注册 handlers（锁定期间系统可能清掉）
+        reconcilePlaybackStateOnWake();
       }
     });
   }
@@ -5822,7 +5880,10 @@
           if (st === 'interrupted') {
             if (state.isPlaying || state._shouldResumeAfterInterrupt) state._shouldResumeAfterInterrupt = true;
           } else if (st === 'active') {
-            setTimeout(() => tryResumeAfterInterrupt('audio-session'), 120);
+            setTimeout(() => {
+              reconcilePlaybackStateOnWake();
+              tryResumeAfterInterrupt('audio-session');
+            }, 140);
           }
         });
       }

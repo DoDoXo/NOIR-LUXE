@@ -1,6 +1,6 @@
 {
-  "version": "2026.12.24.34",
-  "build": 2026122434,
+  "version": "2026.12.25.35",
+  "build": 2026122535,
   "nativeBuild": 8,
   "apkUrl": "https://api.noirluxe.dpdns.org/apk/latest.apk",
   "apkFallbackUrls": [
@@ -8,6 +8,6 @@
     "https://wget.la/https://github.com/DoDoXo/NOIR-LUXE/releases/download/latest/NOIR-LUXE-android.apk",
     "https://github.com/DoDoXo/NOIR-LUXE/releases/download/latest/NOIR-LUXE-android.apk"
   ],
-  "notes": "锁屏媒体控制与后台生命周期修复：锁屏/控制中心上一首下一首固定映射（移除被 iOS 误显示为 ±10 秒的快进快退）、播放/暂停改为幂等 set 语义防止按反或没反应、每次 playing 重新注册 Now Playing handlers；所有模式音频保持 loop 防 iOS 后台曲终关闭音频会话，回绕时同事件切下一首；切歌旧音频淡出加定时器兜底，退出/关闭页面暂停并释放全部音频槽位与音频会话，后台划掉不再残留播放。",
+  "notes": "修复息屏/锁屏媒体控制状态错乱：强制每次同步锁屏播放状态（修复小组件显示暂停但音乐在播放）、亮屏时以音频真实播放状态对齐界面与小组件、恢复播放后重新校准状态与音量、暂停只停正在发声的槽位不再动预缓冲、锁屏播放动作重复触发也能稳定响应，解决暂停后无声/进度条在动没声音/需要点几次才有反应。",
   "apkRequired": true
 }
