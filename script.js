@@ -3,8 +3,8 @@
 
   const STORE_KEY = 'noir-luxe-ios27-v5';
   const CACHE_SCHEMA = 11;
-  const CLIENT_VERSION = '2026.12.24.28';
-  const CLIENT_BUILD = 2026122428;
+  const CLIENT_VERSION = '2026.12.24.29';
+  const CLIENT_BUILD = 2026122429;
   const PROMPTED_UPDATE_KEY = 'noir-last-prompted-update';
   const PLAYBACK_KEY = 'sonora_playback_v1';
   const IOS_INSTALL_KEY = 'sonora_ios_install_tip_v1';
@@ -3976,7 +3976,7 @@
   }
 
   // ---- iOS 独立模式：封面取色（底部条带兜底 + 顶部主题色跟随封面氛围）----
-  const ROOT_TONE_KEY = 'sonora_root_tone_v3';
+  const ROOT_TONE_KEY = 'sonora_root_tone_v4';
   const LAST_ROOT_TONE_KEY = 'sonora_last_tone_v1';
   let _rootToneCache = null;
   let _rootToneSeq = 0;
@@ -4099,20 +4099,22 @@
               }
               return n ? [r / n, g / n, b / n] : [120, 110, 100];
             };
-            const top = avgRows(0, 2), bottom = avgRows(6, 8), all = avgRows(0, 8);
+            const all = avgRows(0, 8);
             const mk = (arr, k, base) => {
               const v = arr.map(c => Math.max(8, Math.min(240, Math.round(c * k + base * (1 - k)))));
               return `rgb(${v[0]}, ${v[1]}, ${v[2]})`;
             };
+            // 按整张封面的平均色合成环境光（与 CSS wash: brightness .9 × opacity .46 叠加底色近似），
+            // 不再只看封面顶部几行——避免深色上沿封面把状态栏压成黑色而页面却是彩色渐变。
             finish({
-              top: mk(top, 0.46, 12),
-              bottom: mk(bottom, 0.46, 12),
-              topLight: mk(top, 0.16, 242),
-              bottomLight: mk(bottom, 0.16, 242),
-              calm: mk(all, 0.20, 10),
-              calmLight: mk(all, 0.08, 242),
-              bottomCalm: mk(bottom, 0.22, 10),
-              bottomCalmLight: mk(bottom, 0.08, 242)
+              top: mk(all, 0.42, 25),
+              bottom: mk(all, 0.36, 24),
+              topLight: mk(all, 0.42, 242),
+              bottomLight: mk(all, 0.34, 242),
+              calm: mk(all, 0.20, 24),
+              calmLight: mk(all, 0.32, 242),
+              bottomCalm: mk(all, 0.30, 22),
+              bottomCalmLight: mk(all, 0.28, 242)
             });
           } catch (_) { finish(null); }
         };
@@ -5205,6 +5207,7 @@
       x0 = clientX;
       y0 = clientY;
       t0 = Date.now();
+      stage.classList.add('is-swiping');
       return true;
     };
 
@@ -5404,6 +5407,7 @@
     };
 
     const hardResetCards = () => {
+      stage.classList.remove('is-swiping');
       card.classList.add('dragging');
       ghost.classList.add('dragging');
       card.style.transform = '';
@@ -5446,8 +5450,11 @@
       const prog = Math.min(1, Math.abs(dy) / Math.max(1, stageH));
       const scale = 1 - prog * 0.04;
       card.classList.add('dragging');
-      card.style.transform = `translate3d(0, ${dy}px, 0) scale(${scale.toFixed(4)})`;
-      card.style.opacity = String(Math.max(0, 1 - prog * 0.72));
+      // 视差阻尼：当前卡片只走 55% 位移，下一张完整跟随手指滑入，
+      // 既保留「下一张慢慢滑出来」的层次感，也让封面不会过早撞到顶栏下沿被裁切。
+      const cardDy = dy * 0.55;
+      card.style.transform = `translate3d(0, ${cardDy}px, 0) scale(${scale.toFixed(4)})`;
+      card.style.opacity = String(Math.max(0, 1 - prog * 1.05));
 
       // 带滞回的整屏氛围切换：越过 12% 才渐入下一首，回到 4% 以内再退回，避免临界抖动
       const nextT = getAdjacentFeedTrack(dir);
@@ -5464,7 +5471,7 @@
       ghost.style.visibility = 'visible';
       // Depth parallax: incoming card starts slightly shrunken and settles to 1:1
       ghost.style.transform = `translate3d(0, ${ghostStart + dy}px, 0) scale(${(0.92 + prog * 0.08).toFixed(3)})`;
-      ghost.style.opacity = String(Math.min(1, prog * 0.95));
+      ghost.style.opacity = String(Math.min(1, Math.pow(prog, 1.08) * 1.06));
     };
 
     const start = (cx, cy, target) => {
@@ -5477,6 +5484,7 @@
       x0 = cx;
       y0 = cy;
       t0 = Date.now();
+      stage.classList.add('is-swiping');
       return true;
     };
 
@@ -5499,7 +5507,7 @@
       if (!active) return;
       active = false;
       if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
-      if (axis !== 'y') return;
+      if (axis !== 'y') { stage.classList.remove('is-swiping'); return; }
 
       dockSuppressClickUntil = Date.now() + 220;
       const dt = Math.max(1, Date.now() - t0);
