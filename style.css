@@ -1725,3 +1725,16 @@ html[data-appearance="light"] .ios-install-step { background: rgba(60, 60, 67, 0
 
 #sync-code-box { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; word-break: break-all; }
 html.perf-lite .ios-install-tip { -webkit-backdrop-filter: blur(10px) !important; backdrop-filter: blur(10px) !important; }
+
+/* iOS 独立模式：页面顶部用与系统状态栏（根背景色）相同的氛围色渐隐衔接，避免状态栏与页面色差 */
+html.platform-ios.ios-standalone .spatial-bg::after {
+  content: "";
+  position: absolute; left: 0; right: 0; top: 0; height: 76px;
+  background: linear-gradient(180deg, var(--root-top-tone, transparent) 0%, color-mix(in srgb, var(--root-top-tone, transparent) 55%, transparent) 38%, transparent 100%);
+  pointer-events: none;
+}
+@supports not (background: color-mix(in srgb, red 50%, transparent)) {
+  html.platform-ios.ios-standalone .spatial-bg::after {
+    background: linear-gradient(180deg, var(--root-top-tone, transparent) 0%, transparent 100%);
+  }
+}

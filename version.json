@@ -1,6 +1,6 @@
 {
-  "version": "2026.12.24.24",
-  "build": 2026122424,
+  "version": "2026.12.24.25",
+  "build": 2026122425,
   "nativeBuild": 7,
   "apkUrl": "https://api.noirluxe.dpdns.org/apk/latest.apk",
   "apkFallbackUrls": [
@@ -8,6 +8,6 @@
     "https://wget.la/https://github.com/DoDoXo/NOIR-LUXE/releases/download/latest/NOIR-LUXE-android.apk",
     "https://github.com/DoDoXo/NOIR-LUXE/releases/download/latest/NOIR-LUXE-android.apk"
   ],
-  "notes": "1. 修复重新添加到主屏后顶部出现黑色状态栏条带：iOS 独立模式默认状态栏颜色取自网页根背景色，现在把根背景色实时同步为当前封面顶部氛围色（同时更新 theme-color），顶部状态栏与页面无缝同色。2. 旧安装（black-translucent 缓存）底部条带继续用封面下沿氛围色填充；新安装视口贴底无底部条带。3. iOS 五项优化与跨端同步码不变；安卓原生壳无需重装。",
+  "notes": "1. 修复 iOS 独立模式顶部状态栏与页面之间的色差：状态栏颜色与封面顶部氛围色联动的同时，页面顶部 76px 用同一颜色平滑渐隐衔接，彻底消除分界线（首页/我的/播放页均生效）。2. 顶部取色系数微调更贴近实际环境光；底部旧安装兜底取色、默认模式贴底适配、iOS 五项优化与同步码保持不变；安卓原生壳无需重装。",
   "apkRequired": true
 }

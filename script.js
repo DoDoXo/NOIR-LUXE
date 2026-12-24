@@ -3,8 +3,8 @@
 
   const STORE_KEY = 'noir-luxe-ios27-v5';
   const CACHE_SCHEMA = 11;
-  const CLIENT_VERSION = '2026.12.24.24';
-  const CLIENT_BUILD = 2026122424;
+  const CLIENT_VERSION = '2026.12.24.25';
+  const CLIENT_BUILD = 2026122425;
   const PROMPTED_UPDATE_KEY = 'noir-last-prompted-update';
   const PLAYBACK_KEY = 'sonora_playback_v1';
   const IOS_INSTALL_KEY = 'sonora_ios_install_tip_v1';
@@ -4001,10 +4001,12 @@
       const isLight = root.getAttribute('data-appearance') === 'light';
       // 新安装（默认状态栏模式）：根背景色会决定系统状态栏底色，必须同步为封面顶部氛围色；
       // 旧安装（black-translucent 缓存）：根背景色用于填充底部缺口，用封面下沿氛围色
+      const topTone = isLight ? tone.topLight : tone.top;
+      root.style.setProperty('--root-top-tone', topTone);
       if (gap > 0) root.style.backgroundColor = isLight ? (tone.bottomLight || tone.bottom) : tone.bottom;
-      else root.style.backgroundColor = isLight ? tone.topLight : tone.top;
+      else root.style.backgroundColor = topTone;
       const meta = document.querySelector('meta[name="theme-color"]');
-      if (meta) meta.setAttribute('content', isLight ? tone.topLight : tone.top);
+      if (meta) meta.setAttribute('content', topTone);
       try { localStorage.setItem(LAST_ROOT_TONE_KEY, JSON.stringify(tone)); } catch (_) {}
     } catch (_) {}
   }
@@ -4065,7 +4067,7 @@
           };
           // 页面顶部环境光约 0.52 封面 + 0.48 深底；底部（封面下沿 + 深色渐变）约 0.46 + 0.54
           const tone = {
-            top: mk(top, 0.52, 12),
+            top: mk(top, 0.46, 12),
             bottom: mk(bottom, 0.46, 12),
             topLight: mk(top, 0.16, 242),
             bottomLight: mk(bottom, 0.16, 242)
