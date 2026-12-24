@@ -1,5 +1,5 @@
 /* 声匣 · SONORA PWA Service Worker：HTML/CSS/JS 网络优先自动热更，图标/曲库静态资源缓存优先 */
-const CACHE = 'sonora-shell-v30';
+const CACHE = 'sonora-shell-v31';
 const SHELL = [
   './',
   './index.html',
@@ -24,7 +24,7 @@ self.addEventListener('install', event => {
 self.addEventListener('activate', event => {
   event.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k))))
+      .then(keys => Promise.all(keys.filter(k => k !== CACHE && !k.startsWith('sonora-img-')).map(k => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -39,6 +39,23 @@ self.addEventListener('fetch', event => {
   const req = event.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
+  // 跨域封面/头像：运行时图片缓存（最多 160 张，命中直接秒开；opaque 响应同样可缓存）
+  if (req.destination === 'image') {
+    event.respondWith((async () => {
+      const cache = await caches.open('sonora-img-v1');
+      const hit = await cache.match(req);
+      if (hit) return hit;
+      const res = await fetch(req);
+      try {
+        if (res && (res.ok || res.type === 'opaque')) {
+          cache.put(req, res.clone()).catch(() => {});
+          cache.keys().then(keys => { if (keys.length > 160) keys.slice(0, keys.length - 160).forEach(k => cache.delete(k)); }).catch(() => {});
+        }
+      } catch (_) {}
+      return res;
+    })().catch(() => fetch(req)));
+    return;
+  }
   if (url.origin !== self.location.origin) return;
   // 动态封面视频直接走网络（带 Range 的 206 分段响应不写入缓存，避免缓存到截断文件）
   if (/\/mv\//.test(url.pathname)) return;

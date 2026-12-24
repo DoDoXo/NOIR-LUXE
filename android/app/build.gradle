@@ -11,8 +11,8 @@ android {
         applicationId "com.dodoxo.noirluxe"
         minSdk 22
         targetSdk 34
-        versionCode 7
-        versionName "2026.12.24.19"
+        versionCode 8
+        versionName "2026.12.24.28"
     }
 
     signingConfigs {

@@ -3,8 +3,8 @@
 
   const STORE_KEY = 'noir-luxe-ios27-v5';
   const CACHE_SCHEMA = 11;
-  const CLIENT_VERSION = '2026.12.24.27';
-  const CLIENT_BUILD = 2026122427;
+  const CLIENT_VERSION = '2026.12.24.28';
+  const CLIENT_BUILD = 2026122428;
   const PROMPTED_UPDATE_KEY = 'noir-last-prompted-update';
   const PLAYBACK_KEY = 'sonora_playback_v1';
   const IOS_INSTALL_KEY = 'sonora_ios_install_tip_v1';
@@ -2667,7 +2667,7 @@
       if (t.audioUrl && !isDeadUrl(t.audioUrl)) return;
       setTimeout(() => {
         resolveTrackMedia(t, null, false).catch(() => {});
-      }, 60 + idx * 80);
+      }, idx * 35);
     });
   }
 
@@ -2677,7 +2677,8 @@
     const curIdx = state.dailyTracks.findIndex(t => t.id === state.currentTrackId);
     const from = curIdx >= 0 ? curIdx : Math.max(0, state.feedIndex || 0);
     const list = [];
-    for (let k = 1; k <= 3; k++) {
+    // 当前展示的第一首也立即解析：点播放秒出声；后面 3 首并行预解析保证切歌 0 等待
+    for (let k = 0; k <= 3; k++) {
       const t = state.dailyTracks[from + k];
       if (t && t.isRemote) list.push(t);
     }
@@ -2718,7 +2719,7 @@
           fetchLyricsForTrack(nextTrack);
         }).catch(() => {});
       });
-    }, 120);
+    }, 45);
   }
 
   let bridgingAudio = null; // 切歌解析期间仍在出声的上一首：让音乐不断流，解析完成后再微淡出切换
@@ -3975,7 +3976,7 @@
   }
 
   // ---- iOS 独立模式：封面取色（底部条带兜底 + 顶部主题色跟随封面氛围）----
-  const ROOT_TONE_KEY = 'sonora_root_tone_v2';
+  const ROOT_TONE_KEY = 'sonora_root_tone_v3';
   const LAST_ROOT_TONE_KEY = 'sonora_last_tone_v1';
   let _rootToneCache = null;
   let _rootToneSeq = 0;
@@ -4016,6 +4017,13 @@
     _artWashActive = next;
   }
 
+  let _lastAndroidBarPair = '';
+  function androidNativeBarColor() {
+    try {
+      return document.documentElement.classList.contains('platform-android') &&
+        window.NoirAndroid && typeof window.NoirAndroid.setSystemBarsColor === 'function';
+    } catch (_) { return false; }
+  }
   function applyRootToneState() {
     try {
       const root = document.documentElement;
@@ -4031,12 +4039,27 @@
       const isLight = root.getAttribute('data-appearance') === 'light';
       // 新安装（默认状态栏模式）：根背景色会决定系统状态栏底色，必须同步为封面顶部氛围色；
       // 旧安装（black-translucent 缓存）：根背景色用于填充底部缺口，用封面下沿氛围色
-      const topTone = isLight ? tone.topLight : tone.top;
+      // 随听首页 wash 不透明度 .46，状态栏底色跟随封面顶部氛围；
+      // 其他页面 wash 更淡（.22），根底色同步换成更沉的同源色，避免状态栏比页面亮出一截。
+      const onFeed = document.body.classList.contains('on-home-feed');
+      let topTone;
+      if (isLight) topTone = onFeed ? tone.topLight : (tone.calmLight || tone.topLight);
+      else topTone = onFeed ? tone.top : (tone.calm || tone.top);
       root.style.setProperty('--root-top-tone', topTone);
       if (gap > 0) root.style.backgroundColor = isLight ? (tone.bottomLight || tone.bottom) : tone.bottom;
-      else root.style.backgroundColor = topTone;
+      else if (root.classList.contains('ios-standalone')) root.style.backgroundColor = topTone;
       const meta = document.querySelector('meta[name="theme-color"]');
       if (meta) meta.setAttribute('content', topTone);
+      // 安卓原生壳：状态栏跟随当前页顶部氛围色、导航栏跟随页面底部沉色，整屏无系统栏色块
+      if (androidNativeBarColor()) {
+        const bottomTone = isLight ? (tone.bottomCalmLight || tone.calmLight || tone.bottomLight || topTone)
+                                   : (tone.bottomCalm || tone.calm || tone.bottom || topTone);
+        const pair = topTone + '|' + bottomTone;
+        if (pair !== _lastAndroidBarPair) {
+          _lastAndroidBarPair = pair;
+          try { window.NoirAndroid.setSystemBarsColor(topTone, bottomTone); } catch (_) {}
+        }
+      }
       try { localStorage.setItem(LAST_ROOT_TONE_KEY, JSON.stringify(tone)); } catch (_) {}
     } catch (_) {}
   }
@@ -4076,7 +4099,7 @@
               }
               return n ? [r / n, g / n, b / n] : [120, 110, 100];
             };
-            const top = avgRows(0, 2), bottom = avgRows(6, 8);
+            const top = avgRows(0, 2), bottom = avgRows(6, 8), all = avgRows(0, 8);
             const mk = (arr, k, base) => {
               const v = arr.map(c => Math.max(8, Math.min(240, Math.round(c * k + base * (1 - k)))));
               return `rgb(${v[0]}, ${v[1]}, ${v[2]})`;
@@ -4085,7 +4108,11 @@
               top: mk(top, 0.46, 12),
               bottom: mk(bottom, 0.46, 12),
               topLight: mk(top, 0.16, 242),
-              bottomLight: mk(bottom, 0.16, 242)
+              bottomLight: mk(bottom, 0.16, 242),
+              calm: mk(all, 0.20, 10),
+              calmLight: mk(all, 0.08, 242),
+              bottomCalm: mk(bottom, 0.22, 10),
+              bottomCalmLight: mk(bottom, 0.08, 242)
             });
           } catch (_) { finish(null); }
         };
@@ -4098,14 +4125,15 @@
   }
   function warmRootTone(coverUrl) {
     try {
-      if (!document.documentElement.classList.contains('ios-standalone') || !coverUrl) return;
+      const enabled = document.documentElement.classList.contains('ios-standalone') || androidNativeBarColor();
+      if (!enabled || !coverUrl) return;
       ensureRootTone(coverUrl);
     } catch (_) {}
   }
   function updateRootAmbientTone(coverUrl) {
     try {
       const root = document.documentElement;
-      if (!root.classList.contains('ios-standalone') || !coverUrl) return;
+      if (!(root.classList.contains('ios-standalone') || androidNativeBarColor()) || !coverUrl) return;
       const cache = readRootToneCache();
       if (cache[coverUrl] && typeof cache[coverUrl] === 'object') {
         _lastRootTones = cache[coverUrl];
@@ -4119,7 +4147,7 @@
           _lastRootTones = tone;
           applyRootToneState();
         } else if (!_lastRootTones) {
-          _lastRootTones = { top: 'rgb(22, 21, 19)', bottom: 'rgb(22, 21, 19)', topLight: '#eef2fc', bottomLight: '#eef2fc' };
+          _lastRootTones = { top: 'rgb(22, 21, 19)', bottom: 'rgb(22, 21, 19)', calm: 'rgb(18, 18, 17)', bottomCalm: 'rgb(18, 18, 17)', topLight: '#eef2fc', bottomLight: '#eef2fc', calmLight: '#f2f4f7', bottomCalmLight: '#f2f4f7' };
           applyRootToneState();
         }
       });
@@ -5003,6 +5031,7 @@
     if (libTab && ['playlists', 'favorites', 'history', 'local'].includes(libTab)) state.libTab = libTab;
 
     document.body.classList.toggle('on-home-feed', view === 'home');
+    applyRootToneState();
 
     const targetIdx = VIEW_ORDER.indexOf(view);
     VIEW_ORDER.forEach((v, idx) => {
@@ -5418,22 +5447,24 @@
       const scale = 1 - prog * 0.04;
       card.classList.add('dragging');
       card.style.transform = `translate3d(0, ${dy}px, 0) scale(${scale.toFixed(4)})`;
-      card.style.opacity = String(Math.max(0, 1 - prog * 0.5));
+      card.style.opacity = String(Math.max(0, 1 - prog * 0.72));
 
-      // 拖动一开始就让整屏背景与顶栏氛围色跟随下一首平滑过渡（取消时柔和回退）
+      // 带滞回的整屏氛围切换：越过 12% 才渐入下一首，回到 4% 以内再退回，避免临界抖动
       const nextT = getAdjacentFeedTrack(dir);
-      if (prog > 0.06 && ghostAmbientDir !== dir && nextT && nextT.coverUrl) {
+      if (prog > 0.12 && ghostAmbientDir !== dir && nextT && nextT.coverUrl) {
         ghostAmbientDir = dir;
         setAmbientArt(nextT.coverUrl);
         updateRootAmbientTone(nextT.coverUrl);
+      } else if (prog < 0.04 && ghostAmbientDir && ghostAmbientDir !== dir) {
+        restoreCurrentAmbient();
       }
 
       const ghostStart = dir > 0 ? stageH : -stageH;
       ghost.classList.add('dragging');
       ghost.style.visibility = 'visible';
       // Depth parallax: incoming card starts slightly shrunken and settles to 1:1
-      ghost.style.transform = `translate3d(0, ${ghostStart + dy}px, 0) scale(${(0.93 + prog * 0.07).toFixed(3)})`;
-      ghost.style.opacity = String(Math.min(1, 0.55 + prog * 0.5));
+      ghost.style.transform = `translate3d(0, ${ghostStart + dy}px, 0) scale(${(0.92 + prog * 0.08).toFixed(3)})`;
+      ghost.style.opacity = String(Math.min(1, prog * 0.95));
     };
 
     const start = (cx, cy, target) => {

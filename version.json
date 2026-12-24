@@ -1,13 +1,13 @@
 {
-  "version": "2026.12.24.27",
-  "build": 2026122427,
-  "nativeBuild": 7,
+  "version": "2026.12.24.28",
+  "build": 2026122428,
+  "nativeBuild": 8,
   "apkUrl": "https://api.noirluxe.dpdns.org/apk/latest.apk",
   "apkFallbackUrls": [
     "https://gh-proxy.com/https://github.com/DoDoXo/NOIR-LUXE/releases/download/latest/NOIR-LUXE-android.apk",
     "https://wget.la/https://github.com/DoDoXo/NOIR-LUXE/releases/download/latest/NOIR-LUXE-android.apk",
     "https://github.com/DoDoXo/NOIR-LUXE/releases/download/latest/NOIR-LUXE-android.apk"
   ],
-  "notes": "1. iOS 整屏一体化适配：移除独立的纯色顶栏色块，顶部改用与状态栏同源的氛围色平滑渐隐到整屏环境光，从状态栏到页面底部是一条连续渐变，不再有横向分界线；页面背景与顶栏合为一体。2. 换歌/切换时整屏背景改双层交叉淡入淡出（0.95s），顶部氛围色与状态栏同步 0.85s 平滑过渡，并预取相邻歌曲取色，过渡更流畅。3. 重画「不想听」按钮图标为标准清晰的踩/拇指向下线框图标，风格与喜欢心形一致。4. 底部贴底、旧安装兼容、同步码等保持不变；安卓原生壳无需重装。",
+  "notes": "iOS / 安卓双端整屏一体适配：移除顶部纯色遮罩与卡片内裁切光晕（消除拖动时的矩形边界与顶部横向割裂线），全屏只保留连续封面环境光，状态栏/底部导航栏随封面与页面自动同色渐变；拖动切歌整屏背景带滞回提前渐入、卡片前后景柔和交叉淡入，动画更循序渐进；播放提速（当前曲目秒解析 + 后续 3 首并行预热 + 下一首预缓冲）；封面运行时缓存与静态资源预连接；安卓端新增原生系统栏动态取色并优化模糊开销。安卓需覆盖安装 Build 8 APK，iOS 主屏直接刷新即可。",
   "apkRequired": true
 }

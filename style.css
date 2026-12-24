@@ -502,13 +502,11 @@ html[data-appearance="light"] .feed-mode-pills::before { box-shadow: 0 1px 4px r
 .feed-hero-wrap { position: relative; flex: 1; min-height: 0; display: grid; place-items: center; padding: 10px 0; }
 /* 封面背后随专辑主色呼吸的光晕 */
 .feed-hero-wrap::before {
-  content: ""; position: absolute; width: calc(var(--feed-art-size, 270px) * 1.28); height: calc(var(--feed-art-size, 270px) * 1.28);
-  border-radius: 42%; background: var(--art-bg) center / cover;
-  filter: blur(58px) saturate(1.7); opacity: 0.42;
-  transform: scale(1.02); transition: opacity .8s ease;
-  animation: glowPulse 6.4s ease-in-out infinite alternate;
-  pointer-events: none; z-index: 0;
+  /* 不再在卡片内部裁切大模糊光晕：避免拖动/透明度过渡时露出矩形明暗边界；
+     整屏氛围由全屏 .spatial-art-wash 统一提供，跨端更流畅、也更省 GPU。 */
+  display: none;
 }
+
 @keyframes glowPulse {
   0%   { opacity: 0.32; transform: scale(0.96); }
   100% { opacity: 0.56; transform: scale(1.08); }
@@ -1180,6 +1178,7 @@ html.platform-ios .drawer.lg-surface { -webkit-backdrop-filter: blur(28px) satur
 }
 
 html.platform-android { --and-top: env(safe-area-inset-top, 0px); --and-bottom: env(safe-area-inset-bottom, 0px); }
+html.platform-android .spatial-art-wash { filter: blur(56px) saturate(1.55) brightness(0.92); }
 /* Android WebView：只对弹层 / 迷你条 / 底栏关掉实时模糊（纯色兜底），页面头部保持透明 */
 html.platform-android .mini-pill.lg-surface,
 html.platform-android .dock__inner.lg-surface,
@@ -1733,21 +1732,10 @@ html.perf-lite .ios-install-tip { -webkit-backdrop-filter: blur(10px) !important
    1) 背景层顶部铺一层根氛围色，并用 mask 实色覆盖顶栏高度后平滑渐隐到整屏环境光；
       状态栏由系统取 html 根背景色，与本层颜色一致，整屏从状态栏到页面是一条连续渐变。
    2) 换歌时 wash 双层交叉淡入淡出，顶氛围色同步 0.85s 过渡，整屏颜色流畅过渡。 */
-.spatial-top-veil {
-  display: none;
-  position: absolute; top: 0; left: 0; right: 0;
-  height: calc(200px + var(--ios-top, 0px));
-  background: var(--root-top-tone, #0a0a0c);
-  -webkit-mask-image: linear-gradient(180deg, #000 0, #000 calc(48px + var(--ios-top, 0px)), rgba(0, 0, 0, 0.46) calc(104px + var(--ios-top, 0px)), transparent 100%);
-  mask-image: linear-gradient(180deg, #000 0, #000 calc(48px + var(--ios-top, 0px)), rgba(0, 0, 0, 0.46) calc(104px + var(--ios-top, 0px)), transparent 100%);
-  pointer-events: none;
-  transition: background-color 0.85s cubic-bezier(.4, 0, .2, 1);
-  will-change: background-color;
-}
-html.platform-ios.ios-standalone .spatial-top-veil { display: block; }
-html.platform-ios.ios-standalone { transition: background-color 0.85s cubic-bezier(.4, 0, .2, 1); }
+/* iOS 独立模式：整屏只保留一层全屏环境光（封面模糊 wash + 底色渐变），
+   页面顶部不再叠任何纯色色块/遮罩，状态栏颜色由根背景同步封面主色，
+   整屏从状态栏到页面底部天然连续、无横向硬边。 */
 @media (max-width: 1024px) {
-  /* 顶栏保持透明浮在连续氛围背景上，不再使用不透明色块顶栏 */
   html.platform-ios.ios-standalone .topbar,
   html.platform-ios.ios-standalone .topbar.lg-surface {
     background: transparent !important;

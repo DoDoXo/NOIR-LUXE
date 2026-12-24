@@ -486,6 +486,28 @@ button{margin-top:12px;padding:12px 30px;border-radius:999px;border:0;background
     /** 与旧版 Capacitor 壳完全同名的 JS 桥：网页里的自更新/清缓存/版本检测代码零改动即可工作 */
     inner class NoirAndroidBridge {
         @JavascriptInterface
+        fun setSystemBarsColor(topColor: String?, bottomColor: String?) {
+            runOnUiThread {
+                try {
+                    val topStr = topColor ?: "#07080f"
+                    val bottomStr = bottomColor ?: topStr
+                    val top = Color.parseColor(topStr)
+                    val bottom = try { Color.parseColor(bottomStr) } catch (_: Throwable) { top }
+                    window.statusBarColor = top
+                    window.navigationBarColor = bottom
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                        window.navigationBarDividerColor = bottom
+                    }
+                    val lum = { c: Int -> (0.299 * Color.red(c) + 0.587 * Color.green(c) + 0.114 * Color.blue(c)) / 255.0 }
+                    WindowCompat.getInsetsController(window, window.decorView).apply {
+                        isAppearanceLightStatusBars = lum(top) > 0.62
+                        isAppearanceLightNavigationBars = lum(bottom) > 0.62
+                    }
+                } catch (_: Throwable) {}
+            }
+        }
+
+        @JavascriptInterface
         fun getNativeVersionCode(): Long {
             return try {
                 val info: PackageInfo = packageManager.getPackageInfo(packageName, 0)
