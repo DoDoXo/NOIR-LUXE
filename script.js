@@ -3,8 +3,8 @@
 
   const STORE_KEY = 'noir-luxe-ios27-v5';
   const CACHE_SCHEMA = 11;
-  const CLIENT_VERSION = '2026.12.25.40';
-  const CLIENT_BUILD = 2026122540;
+  const CLIENT_VERSION = '2026.12.25.41';
+  const CLIENT_BUILD = 2026122541;
   const PROMPTED_UPDATE_KEY = 'noir-last-prompted-update';
   const PLAYBACK_KEY = 'sonora_playback_v1';
   const IOS_INSTALL_KEY = 'sonora_ios_install_tip_v1';
@@ -400,6 +400,22 @@
     return null;
   }
 
+  // 当前曲必须存在于随听列表里，否则上一首/下一首会退回旧队列乱跳（或恢复到旧歌）
+  function ensureCurrentInDailyContext() {
+    if (!state.currentTrackId || !state.dailyTracks.length) return false;
+    const idx = state.dailyTracks.findIndex(t => t.id === state.currentTrackId);
+    if (idx >= 0) {
+      state.feedIndex = idx;
+      return true;
+    }
+    const cur = getTrackById(state.currentTrackId);
+    if (!cur) return false;
+    state.dailyTracks.unshift(cur);
+    state.feedIndex = 0;
+    state.queue = state.dailyTracks.map(t => t.id);
+    return true;
+  }
+
   // 把主状态/随听下标/队列/时长对齐到音频元素实际装载的曲目，避免“锁屏是一首、App 还是旧一首”
   function syncTrackIdentityFromAudio() {
     const at = getAudioTrack();
@@ -408,16 +424,7 @@
     const changed = state.currentTrackId !== at.id;
     if (changed) {
       state.currentTrackId = at.id;
-      const idx = state.dailyTracks.findIndex(t => t.id === at.id);
-      if (idx >= 0) {
-        state.feedIndex = idx;
-        state.queue = state.dailyTracks.map(t => t.id);
-      } else if (state.dailyTracks.length) {
-        // 当前曲不在新一批随听里（例如跨刷新恢复出来的歌）：放到队首，保证上一首/下一首有正常邻居
-        state.dailyTracks.unshift(at);
-        state.feedIndex = 0;
-        state.queue = state.dailyTracks.map(t => t.id);
-      }
+      if (state.dailyTracks.length) ensureCurrentInDailyContext();
       if (at.duration) state.duration = Number(at.duration) || state.duration || 0;
       if (at.isRemote) registerRemote(at);
     }
@@ -453,6 +460,11 @@
     state._resumePosition = t > 1 ? t : 0;
     const idx = state.dailyTracks.findIndex(x => x.id === track.id);
     if (idx >= 0) state.feedIndex = idx;
+    // 随听接口可能比恢复会话更早返回：此时也要把恢复曲插回列表，保证切歌上下文一致
+    if (state.dailyTracks.length) {
+      ensureCurrentInDailyContext();
+      state.queue = state.dailyTracks.map(x => x.id);
+    }
     renderTransportUI();
     renderQueueLists();
     updateProgressUI();
@@ -2102,15 +2114,16 @@
     state.feedLoading = false;
     if (list.length) {
       state.dailyTracks = list;
-      // 恢复会话时如果当前曲不在新拉的这批随听里，把它放回队首并重建队列，
-      // 避免上一首/下一首跳到无关列表或回到旧歌。
-      if (state._restoredTrackId) {
-        const restored = getTrackById(state._restoredTrackId);
-        if (restored && !state.dailyTracks.some(t => t.id === restored.id)) state.dailyTracks.unshift(restored);
+      // 当前曲（恢复出来的/切歌中的/用户刚点的）必须留在随听上下文里；
+      // 不论恢复会话和随听接口谁先返回，都把队列对齐到新每日列表，避免上一首/下一首乱跳回旧歌。
+      if (state.currentTrackId) {
+        const curIdx = state.dailyTracks.findIndex(t => t.id === state.currentTrackId);
+        const fromOldDaily = state._restoredTrackId === state.currentTrackId
+          || state.queue.every(id => id === state.currentTrackId || state.dailyTracks.some(t => t.id === id));
+        if (curIdx < 0 && fromOldDaily) ensureCurrentInDailyContext();
+        else if (curIdx >= 0) state.feedIndex = curIdx;
+        if (fromOldDaily) state.queue = state.dailyTracks.map(t => t.id);
         state._restoredTrackId = null;
-        const ri = state.dailyTracks.findIndex(t => t.id === state.currentTrackId);
-        if (ri >= 0) state.feedIndex = ri;
-        state.queue = state.dailyTracks.map(t => t.id);
       }
     } else if (mode === 'familiar') {
       state.dailyTracks = [];
@@ -2970,17 +2983,30 @@
       syncMediaSessionState(true);
       renderTransportUI();
     };
-    window.__liveVerifyTimer = setTimeout(() => {
-      if (token !== state.playToken || activeAudio !== el || !state.isPlaying || el._silentPaused) return;
-      if (el.paused || el.ended || el.muted || el.readyState < 2) { fail(); return; }
-      const t0 = Number(el.currentTime) || 0;
+    // 网络慢时 readyState<2 只是缓冲中，不能 700ms 就判失败反复硬重载（反而永远起不来）；
+    // 给足 7s 缓冲期，但一旦已就绪而 0.55s 内进度完全不动/被暂停/被静音，就立刻判假播放并硬重载一次。
+    const deadline = Date.now() + 7000;
+    let sampleT = null, sampleAt = 0;
+    const tick = () => {
       window.__liveVerifyTimer = setTimeout(() => {
         if (token !== state.playToken || activeAudio !== el || !state.isPlaying || el._silentPaused) return;
-        const moved = (Number(el.currentTime) || 0) - t0;
-        if (el.paused || el.ended || el.muted || el.readyState < 2 || (!el.seeking && moved < 0.08)) { fail(); return; }
+        if (el.paused || el.ended || el.muted) { fail(); return; }
+        if (el.readyState < 2 || el.seeking) {
+          if (Date.now() < deadline) { tick(); return; }
+          fail(); return;
+        }
+        const t = Number(el.currentTime) || 0;
+        if (sampleT === null) {
+          sampleT = t; sampleAt = Date.now();
+          tick(); return;
+        }
+        if (Date.now() - sampleAt < 550) { tick(); return; }
+        const moved = t - sampleT;
+        if (moved < 0.08) { fail(); return; }
         if (state._liveFailTrackId === track.id) state._liveFailCount = 0;
-      }, 520);
-    }, 700);
+      }, 250);
+    };
+    tick();
   }
 
   async function startAudioForTrack(track, resetTime = true, seekTarget = null, forceResolve = false, opts = {}) {
