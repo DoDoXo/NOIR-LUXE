@@ -1,6 +1,6 @@
 {
-  "version": "2026.12.24.33",
-  "build": 2026122433,
+  "version": "2026.12.24.34",
+  "build": 2026122434,
   "nativeBuild": 8,
   "apkUrl": "https://api.noirluxe.dpdns.org/apk/latest.apk",
   "apkFallbackUrls": [
@@ -8,6 +8,6 @@
     "https://wget.la/https://github.com/DoDoXo/NOIR-LUXE/releases/download/latest/NOIR-LUXE-android.apk",
     "https://github.com/DoDoXo/NOIR-LUXE/releases/download/latest/NOIR-LUXE-android.apk"
   ],
-  "notes": "彻底消除顶部横线闪烁：iOS 主屏状态栏底色改为固定中性深色（浅色模式固定浅底），顶部桥接层改为纯 CSS 静态连续渐变，切歌/滑切期间不再改写根背景、theme-color 或桥接层，顶部像素完全静止；背景环境光双层交叉淡入照常，播放与图片缓存、安卓原生动态系统栏保留。",
+  "notes": "锁屏媒体控制与后台生命周期修复：锁屏/控制中心上一首下一首固定映射（移除被 iOS 误显示为 ±10 秒的快进快退）、播放/暂停改为幂等 set 语义防止按反或没反应、每次 playing 重新注册 Now Playing handlers；所有模式音频保持 loop 防 iOS 后台曲终关闭音频会话，回绕时同事件切下一首；切歌旧音频淡出加定时器兜底，退出/关闭页面暂停并释放全部音频槽位与音频会话，后台划掉不再残留播放。",
   "apkRequired": true
 }
