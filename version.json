@@ -1,13 +1,13 @@
 {
-  "version": "2026.12.24.18",
-  "build": 2026122418,
-  "nativeBuild": 6,
+  "version": "2026.12.24.19",
+  "build": 2026122419,
+  "nativeBuild": 7,
   "apkUrl": "https://api.noirluxe.dpdns.org/apk/latest.apk",
   "apkFallbackUrls": [
     "https://gh-proxy.com/https://github.com/DoDoXo/NOIR-LUXE/releases/download/latest/NOIR-LUXE-android.apk",
     "https://wget.la/https://github.com/DoDoXo/NOIR-LUXE/releases/download/latest/NOIR-LUXE-android.apk",
     "https://github.com/DoDoXo/NOIR-LUXE/releases/download/latest/NOIR-LUXE-android.apk"
   ],
-  "notes": "iOS/安卓 PWA 体验优化：锁屏/控制中心媒体控制补全（可拖动进度条、±10s 快进退、播放状态同步）；iOS 17+ 音频会话声明 playback（静音拨片不再掐断音乐）；播放时按屏幕刷新率（60/120fps）平滑刷新进度条与逐字歌词；移动端播放中自动切换轻量渲染（大幅降低毛玻璃模糊与背景无限动画的 GPU 开销、支持系统「减弱动态效果」）；iOS 独立模式 100dvh 修复；SW 新版本发现即提示更新。",
-  "apkRequired": false
+  "notes": "1. 安卓原生壳 v1（纯 Kotlin WebView，去掉 Capacitor 框架）：启动更快、包体更小、启动闪屏防白闪、离线兜底页、系统返回手势、站外链接交系统浏览器、禁明文/禁备份安全基线，保留应用内 APK 自更新；旧版安卓壳可在应用内一键下载覆盖安装（同签名保留歌单与登录数据）。2. PWA 体验优化：锁屏/控制中心媒体控制补全（可拖进度条、±10s 快进退、播放状态同步）；iOS 17+ 播放音频会话声明（静音拨片不再掐断音乐）；播放时按屏幕刷新率平滑刷新进度条与逐字歌词；移动端播放中自动轻量渲染（降毛玻璃/背景动画 GPU 开销）；100dvh 修复与 SW 新版本即时提示。",
+  "apkRequired": true
 }

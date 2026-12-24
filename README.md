@@ -12,7 +12,7 @@
 - **音质档位**：Hi-Res 母带 · 无损 FLAC · 极高 320k · 标准 128k，以及原声均衡 / 暖黑胶 / 空间爵士 / 深夜低音 4 档 EQ
 - **同步歌词**：汽水 → 网易云（Meting / Worker）→ QQ → JOOX → LRCLIB 瀑布流匹配，点击任意歌词行跳转
 - **我的音乐**：喜爱、歌单（点击卡片进入**全屏展开详情页**：马赛克封面、播放全部/随机播放/切模式，**歌单名点击或 ✎ 即可改名**；支持导入网易云 / QQ / 汽水歌单）、最近播放、本地无损音频导入（IndexedDB）
-- **PWA + 安卓端**：`sw.js` 离线壳、`manifest.webmanifest` 安装、`android/` Capacitor 壳（应用内 APK 更新、版本检查）
+- **PWA + 安卓端**：`sw.js` 离线壳、`manifest.webmanifest` 安装、`android/` 纯 Kotlin 原生 WebView 壳（无 Capacitor；启动闪屏、离线兜底页、系统返回手势、应用内 APK 自更新、版本检查）
 - **其他**：全局快捷键、深浅色与主题色、Media Session 锁屏控制、音频播放 6.5s 卡顿看门狗 + 自动换源
 
 ## 目录结构
@@ -31,9 +31,9 @@
 ├── assets/                 内置原创纯音乐与封面
 ├── scripts/
 │   ├── refresh-feed.mjs    生成 feed_catalog.json
-│   └── sync-www.mjs        同步静态资源到 android 的 www/
+│   └── sync-www.mjs        旧版 Capacitor 时代的资源同步脚本（已不再被原生壳使用）
 ├── worker/                 Cloudflare Worker（api.noirluxe.dpdns.org）：HTTPS 音频代理、汽水/网易云/酷狗/苹果接口、APK 下载
-├── android/                Capacitor 安卓工程
+├── android/                原生 Kotlin WebView 安卓壳（Gradle 工程，无第三方壳框架）
 └── .github/workflows/      refresh-feed.yml（每 4 小时刷新快照）、android-apk.yml（构建 APK 并发布 latest）
 ```
 
