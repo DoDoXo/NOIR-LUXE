@@ -3,8 +3,8 @@
 
   const STORE_KEY = 'noir-luxe-ios27-v5';
   const CACHE_SCHEMA = 11;
-  const CLIENT_VERSION = '2026.12.24.31';
-  const CLIENT_BUILD = 2026122431;
+  const CLIENT_VERSION = '2026.12.24.32';
+  const CLIENT_BUILD = 2026122432;
   const PROMPTED_UPDATE_KEY = 'noir-last-prompted-update';
   const PLAYBACK_KEY = 'sonora_playback_v1';
   const IOS_INSTALL_KEY = 'sonora_ios_install_tip_v1';
@@ -875,12 +875,25 @@
   }
 
   let toastTimer = null;
-  function showToast(msg) {
+  let toastSeq = 0;
+  function hideToast() {
+    toastSeq++;
+    clearTimeout(toastTimer);
+    toastTimer = null;
     const el = $('toast');
+    if (el) el.classList.remove('show');
+  }
+  function showToast(msg, duration = 2200) {
+    const el = $('toast');
+    if (!el) return;
+    const seq = ++toastSeq;
     el.textContent = msg;
     el.classList.add('show');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
+    toastTimer = setTimeout(() => {
+      if (seq !== toastSeq) return;
+      el.classList.remove('show');
+    }, duration);
   }
 
   async function fetchJSON(url, timeout = 8000, headers = null) {
@@ -2866,7 +2879,10 @@
       if (errName === 'NotAllowedError') {
         state.isPlaying = false;
         renderTransportUI();
-        showToast('轻点播放按钮开始出声');
+        // 滑切触发的自动播放被拦截时不再弹出提示浮层，避免快速滑歌时顶部残留一条黑条；
+        // 只有用户主动点播放被拦截才给一次轻提示。
+        const fromSwipe = Date.now() < (window.__swipeAutoplayUntil || 0);
+        if (!fromSwipe) showToast('轻点播放按钮开始出声', 1800);
         return;
       }
       triggerSourceFailover(track, '当前格式不支持');
@@ -3399,6 +3415,7 @@
   }
 
   function playTrack(trackId, opts = {}) {
+    hideToast();
     const track = getTrackById(trackId);
     if (!track) return;
     const nowSec = Math.floor(Date.now() / 1000);
@@ -3905,6 +3922,7 @@
   let feedStepLock = false;
   async function stepFeed(delta, autoplay = true) {
     if (feedStepLock) return;
+    hideToast();
     // 滑到本批底部：先自动拉新，再切歌（不会反复绕回这几首）
     if (delta > 0 && state.dailyTracks.length && state.feedIndex >= state.dailyTracks.length - 1 && state.feedMode !== 'familiar') {
       feedStepLock = true;
@@ -5520,6 +5538,7 @@
         else { axis = 'x'; active = false; return; }
       }
       if (axis === 'y') {
+        hideToast();
         dy = my;
         if (!rafId) rafId = requestAnimationFrame(paint);
       }
@@ -5558,6 +5577,7 @@
       ghost.style.opacity = '1';
 
       pendingDir = dir;
+      window.__swipeAutoplayUntil = Date.now() + 2000;
       commitTimer = setTimeout(() => {
         commitTimer = null;
         const d = pendingDir;
@@ -5581,7 +5601,9 @@
       if (state.view !== 'home' || state.playerOverlayOpen) return;
       if (Math.abs(e.deltaY) < 24 || Date.now() < wheelLock) return;
       e.preventDefault();
+      hideToast();
       wheelLock = Date.now() + 420;
+      window.__swipeAutoplayUntil = Date.now() + 2000;
       stepFeed(e.deltaY > 0 ? 1 : -1, true);
     }, { passive: false });
   }

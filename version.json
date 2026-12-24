@@ -1,6 +1,6 @@
 {
-  "version": "2026.12.24.31",
-  "build": 2026122431,
+  "version": "2026.12.24.32",
+  "build": 2026122432,
   "nativeBuild": 8,
   "apkUrl": "https://api.noirluxe.dpdns.org/apk/latest.apk",
   "apkFallbackUrls": [
@@ -8,6 +8,6 @@
     "https://wget.la/https://github.com/DoDoXo/NOIR-LUXE/releases/download/latest/NOIR-LUXE-android.apk",
     "https://github.com/DoDoXo/NOIR-LUXE/releases/download/latest/NOIR-LUXE-android.apk"
   ],
-  "notes": "顶部状态栏横线 + 滑动跟手专项：① 拖动过程中不再切换整屏大模糊背景和状态栏色，只动画两张卡片（保证 120fps 跟手，顶部不再闪出色带）；松手提交后再 0.95s 整屏环境光交叉淡入；② 移动端环境光层改为静态 48px 模糊，停掉 30s 呼吸重绘，释放 GPU；③ 回到前台自动检测并刷新热更新版本，避免主屏一直显示旧界面。iOS 刷新/重开即生效，安卓 Build 8 热更新。",
+  "notes": "彻底清理滑切时的顶部黑色提示条：竖向滑动手势一触发就立即收起浮动提示，所有切歌入口清空旧提示定时器；滑切自动播放被系统拦截时不再弹出「轻点播放按钮开始出声」，仅用户主动点播放被拦截时提示一次；提示显示带序列号防旧定时器回写。iOS 刷新/重开或切回前台自动热更，安卓 Build 8 热更新。",
   "apkRequired": true
 }
