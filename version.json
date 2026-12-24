@@ -1,6 +1,6 @@
 {
-  "version": "2026.12.24.20",
-  "build": 2026122420,
+  "version": "2026.12.24.21",
+  "build": 2026122421,
   "nativeBuild": 7,
   "apkUrl": "https://api.noirluxe.dpdns.org/apk/latest.apk",
   "apkFallbackUrls": [
@@ -8,6 +8,6 @@
     "https://wget.la/https://github.com/DoDoXo/NOIR-LUXE/releases/download/latest/NOIR-LUXE-android.apk",
     "https://github.com/DoDoXo/NOIR-LUXE/releases/download/latest/NOIR-LUXE-android.apk"
   ],
-  "notes": "1. iOS PWA 五项优化：来电/静音键等打断后自动续播恢复（audioSession 状态监听 + 900ms 拔耳机防外放守卫）；首次访问底部「添加到主屏幕」引导与三步教程（稍后 1/3 天冷却，3 次或关闭不再提示）；10 张 iPhone 深色启动图（apple-touch-startup-image）；触控细节优化（去点击高亮/防双击缩放/输入框 16px 防聚焦放大）；播放进度与队列本地持久化，重开自动续播。2. 跨端同步码（零后端）：设置 → 跨端同步，生成 SONORA2:/SONORA1: 同步码，可复制/系统分享/粘贴导入，合并歌单、喜爱、最近播放，并同步当前播放进度与音源（同网络/有效期内对方轻点即可续播）。3. Web Push 客户端接收链路已内置（sw.js push/notificationclick），服务端订阅接口待部署。",
+  "notes": "1. 修复 iOS 26 添加到主屏（独立模式）底部出现一条纯黑色空带、底栏/迷你条整体偏上的问题：自动检测 visualViewport 与屏幕高度差，修正底部安全区重复留白，并让根背景跟随当前封面氛围色延伸铺满整块物理屏（WebKit 已知限制）。2. 同步码、iOS 五项优化（打断恢复 / 主屏引导 / 启动图 / 触控细节 / 播放进度持久化）沿用 2026.12.24.20；网页热更新，安卓原生壳无需重装。",
   "apkRequired": true
 }

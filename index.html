@@ -60,6 +60,16 @@
         d.classList.toggle('kb-open', kbOpen);
 
         var vh = kbOpen ? baseH : Math.min(winH, vvh || winH);
+        // iOS 26 独立模式（添加到主屏）visualViewport 会比屏幕矮一个状态栏高度，
+        // 底部会露出无法布局的空白条：记录差值用于绘制根背景 + 修正底部安全区重复留白
+        if (d.classList.contains('ios-standalone') && !kbOpen) {
+          var scrH = Math.max((window.screen && window.screen.height) || 0, (window.screen && window.screen.width) || 0);
+          var vpGap = Math.round(scrH - (vvh || winH));
+          if (vpGap >= 20 && vpGap <= 120) d.style.setProperty('--ios-vp-gap', vpGap + 'px');
+          else d.style.removeProperty('--ios-vp-gap');
+        } else if (!d.classList.contains('ios-standalone')) {
+          d.style.removeProperty('--ios-vp-gap');
+        }
         var ratio = vh / Math.max(1, vw);
         var isLandscapeMob = vh <= 520 && vw > vh * 1.15;
         d.classList.toggle('screen-landscape-mobile', isLandscapeMob);
@@ -105,7 +115,7 @@
       }, { passive: true });
     })();
   </script>
-  <link rel="stylesheet" href="style.css?v=2026122420" />
+  <link rel="stylesheet" href="style.css?v=2026122421" />
 </head>
 <body class="on-home-feed">
   <!-- Ambient Cross-Fading Album Art Backdrop (Apple Music & Qishui Feel) -->
@@ -960,6 +970,6 @@
 
   <div id="toast" class="toast lg-surface" role="status" aria-live="polite"></div>
 
-  <script src="script.js?v=2026122420"></script>
+  <script src="script.js?v=2026122421"></script>
 </body>
 </html>
