@@ -6,7 +6,7 @@
   <meta name="referrer" content="no-referrer" />
   <meta name="theme-color" content="#07080f" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <!-- iOS 26 起 black-translucent 已废弃（会导致独立模式视口底部少一截）；不再声明，交给系统自动适配状态栏 -->
   <meta name="apple-mobile-web-app-title" content="声匣" />
   <link rel="preconnect" href="https://api.noirluxe.dpdns.org" crossorigin />
   <link rel="preconnect" href="https://api.vkeys.cn" crossorigin />
@@ -62,12 +62,16 @@
         var vh = kbOpen ? baseH : Math.min(winH, vvh || winH);
         // iOS 26 独立模式（添加到主屏）visualViewport 会比屏幕矮一个状态栏高度，
         // 底部会露出无法布局的空白条：记录差值用于绘制根背景 + 修正底部安全区重复留白
-        if (d.classList.contains('ios-standalone') && !kbOpen) {
+        // 仅旧安装（仍带已废弃的 black-translucent：页面顶部伸进状态栏，safe-top>0）才可能有
+        // 底部缺口；新安装使用系统默认状态栏模式，视口贴底，不能再做安全区修正
+        var topSafe = 0;
+        try { topSafe = parseFloat(getComputedStyle(d).getPropertyValue('--safe-top')) || 0; } catch (_) {}
+        if (d.classList.contains('ios-standalone') && !kbOpen && topSafe >= 10) {
           var scrH = Math.max((window.screen && window.screen.height) || 0, (window.screen && window.screen.width) || 0);
           var vpGap = Math.round(scrH - (vvh || winH));
           if (vpGap >= 20 && vpGap <= 120) d.style.setProperty('--ios-vp-gap', vpGap + 'px');
           else d.style.removeProperty('--ios-vp-gap');
-        } else if (!d.classList.contains('ios-standalone')) {
+        } else {
           d.style.removeProperty('--ios-vp-gap');
         }
         var ratio = vh / Math.max(1, vw);
@@ -115,7 +119,7 @@
       }, { passive: true });
     })();
   </script>
-  <link rel="stylesheet" href="style.css?v=2026122422" />
+  <link rel="stylesheet" href="style.css?v=2026122423" />
 </head>
 <body class="on-home-feed">
   <!-- Ambient Cross-Fading Album Art Backdrop (Apple Music & Qishui Feel) -->
@@ -970,6 +974,6 @@
 
   <div id="toast" class="toast lg-surface" role="status" aria-live="polite"></div>
 
-  <script src="script.js?v=2026122422"></script>
+  <script src="script.js?v=2026122423"></script>
 </body>
 </html>

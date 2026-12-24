@@ -3,8 +3,8 @@
 
   const STORE_KEY = 'noir-luxe-ios27-v5';
   const CACHE_SCHEMA = 11;
-  const CLIENT_VERSION = '2026.12.24.22';
-  const CLIENT_BUILD = 2026122422;
+  const CLIENT_VERSION = '2026.12.24.23';
+  const CLIENT_BUILD = 2026122423;
   const PROMPTED_UPDATE_KEY = 'noir-last-prompted-update';
   const PLAYBACK_KEY = 'sonora_playback_v1';
   const IOS_INSTALL_KEY = 'sonora_ios_install_tip_v1';
@@ -3974,60 +3974,94 @@
     status.classList.add('hidden');
   }
 
-  // ---- iOS 26 独立模式底部条带：根背景色跟随封面氛围（WebKit 限制下只有背景色能铺进条带）----
-  const ROOT_TONE_KEY = 'sonora_root_tone_v1';
+  // ---- iOS 独立模式：封面取色（底部条带兜底 + 顶部主题色跟随封面氛围）----
+  const ROOT_TONE_KEY = 'sonora_root_tone_v2';
   let _rootToneCache = null;
   let _rootToneSeq = 0;
+  let _lastRootTones = null;
   function readRootToneCache() {
     if (_rootToneCache) return _rootToneCache;
     try { _rootToneCache = JSON.parse(localStorage.getItem(ROOT_TONE_KEY) || '{}') || {}; }
     catch (_) { _rootToneCache = {}; }
     return _rootToneCache;
   }
-  function applyRootAmbientTone(color) {
-    if (!color) return;
-    try { document.documentElement.style.backgroundColor = color; } catch (_) {}
+  function applyRootToneState() {
+    try {
+      const root = document.documentElement;
+      const tone = _lastRootTones;
+      if (!tone) return;
+      const gap = parseFloat(root.style.getPropertyValue('--ios-vp-gap')) || 0;
+      // 只有旧安装存在底部缺口时才需要给根背景色铺底（新安装视口贴底，不需要）
+      if (gap > 0) root.style.backgroundColor = tone.bottom;
+      const meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) {
+        const isLight = root.getAttribute('data-appearance') === 'light';
+        meta.setAttribute('content', isLight ? tone.topLight : tone.top);
+      }
+    } catch (_) {}
   }
   function updateRootAmbientTone(coverUrl) {
     try {
       const root = document.documentElement;
       if (!root.classList.contains('ios-standalone') || !coverUrl) return;
       const cache = readRootToneCache();
-      if (cache[coverUrl]) { applyRootAmbientTone(cache[coverUrl]); return; }
+      if (cache[coverUrl] && typeof cache[coverUrl] === 'object') {
+        _lastRootTones = cache[coverUrl];
+        applyRootToneState();
+        return;
+      }
       const seq = ++_rootToneSeq;
-      const probe = `https://wsrv.nl/?url=${encodeURIComponent(coverUrl)}&w=4&h=4&fit=cover&output=jpg&q=50`;
+      const probe = `https://wsrv.nl/?url=${encodeURIComponent(coverUrl)}&w=8&h=8&fit=cover&output=jpg&q=50`;
       const img = new Image();
       img.crossOrigin = 'anonymous';
       img.referrerPolicy = 'no-referrer';
       let done = false;
-      const finish = color => {
+      const finish = tone => {
         if (done) return;
         done = true;
-        if (!color) {
-          try { if (!document.documentElement.style.backgroundColor) applyRootAmbientTone('rgb(22, 21, 19)'); } catch (_) {}
+        if (!tone) {
+          if (!_lastRootTones) {
+            _lastRootTones = { top: 'rgb(22, 21, 19)', bottom: 'rgb(22, 21, 19)', topLight: '#eef2fc' };
+            applyRootToneState();
+          }
           return;
         }
-        cache[coverUrl] = color;
+        cache[coverUrl] = tone;
         const keys = Object.keys(cache);
         if (keys.length > 48) keys.slice(0, keys.length - 48).forEach(k => { delete cache[k]; });
         try { localStorage.setItem(ROOT_TONE_KEY, JSON.stringify(cache)); } catch (_) {}
-        if (seq === _rootToneSeq) applyRootAmbientTone(color);
+        if (seq === _rootToneSeq) {
+          _lastRootTones = tone;
+          applyRootToneState();
+        }
       };
       img.onload = () => {
         try {
-          const cv = document.createElement('canvas'); cv.width = 4; cv.height = 4;
+          const cv = document.createElement('canvas'); cv.width = 8; cv.height = 8;
           const ctx = cv.getContext('2d', { willReadFrequently: true });
-          ctx.drawImage(img, 0, 0, 4, 4);
-          const data = ctx.getImageData(0, 0, 4, 4).data;
-          let r = 0, g = 0, b = 0, n = 0;
-          for (let i = 0; i < data.length; i += 4) {
-            if (data[i + 3] < 8) continue;
-            r += data[i]; g += data[i + 1]; b += data[i + 2]; n++;
-          }
-          if (!n) return finish(null);
-          r /= n; g /= n; b /= n;
-          const mix = v => Math.max(8, Math.min(84, Math.round(v * 0.27 + 8 * 0.73)));
-          finish(`rgb(${mix(r)}, ${mix(g)}, ${mix(b)})`);
+          ctx.drawImage(img, 0, 0, 8, 8);
+          const data = ctx.getImageData(0, 0, 8, 8).data;
+          const avgRows = (y0, y1) => {
+            let r = 0, g = 0, b = 0, n = 0;
+            for (let y = y0; y < y1; y++) for (let x = 0; x < 8; x++) {
+              const i = (y * 8 + x) * 4;
+              if (data[i + 3] < 8) continue;
+              r += data[i]; g += data[i + 1]; b += data[i + 2]; n++;
+            }
+            return n ? [r / n, g / n, b / n] : [120, 110, 100];
+          };
+          const top = avgRows(0, 2), bottom = avgRows(6, 8);
+          const mk = (arr, k, base) => {
+            const v = arr.map(c => Math.max(8, Math.min(240, Math.round(c * k + base * (1 - k)))));
+            return `rgb(${v[0]}, ${v[1]}, ${v[2]})`;
+          };
+          // 页面顶部环境光约 0.52 封面 + 0.48 深底；底部（封面下沿 + 深色渐变）约 0.46 + 0.54
+          const tone = {
+            top: mk(top, 0.52, 12),
+            bottom: mk(bottom, 0.46, 12),
+            topLight: mk(top, 0.16, 242)
+          };
+          finish(tone);
         } catch (_) { finish(null); }
       };
       img.onerror = () => finish(null);
@@ -4890,6 +4924,7 @@
     document.documentElement.setAttribute('data-appearance', state.appearance);
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) metaTheme.setAttribute('content', state.appearance === 'light' ? '#eef2fc' : '#07080f');
+    if (typeof applyRootToneState === 'function') applyRootToneState();
     if ($('appearance-icon')) {
       $('appearance-icon').innerHTML = state.appearance === 'light'
         ? '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z"/>'
