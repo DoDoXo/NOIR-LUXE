@@ -3,8 +3,8 @@
 
   const STORE_KEY = 'noir-luxe-ios27-v5';
   const CACHE_SCHEMA = 11;
-  const CLIENT_VERSION = '2026.12.24.32';
-  const CLIENT_BUILD = 2026122432;
+  const CLIENT_VERSION = '2026.12.24.33';
+  const CLIENT_BUILD = 2026122433;
   const PROMPTED_UPDATE_KEY = 'noir-last-prompted-update';
   const PLAYBACK_KEY = 'sonora_playback_v1';
   const IOS_INSTALL_KEY = 'sonora_ios_install_tip_v1';
@@ -4051,13 +4051,32 @@
       const r = +m[0], g = +m[1], b = +m[2];
       const a = v => `rgba(${r},${g},${b},${v})`;
       bridge.style.backgroundImage =
-        `linear-gradient(180deg, ${a(1)} 0%, ${a(.92)} 7%, ${a(.76)} 17%, ${a(.55)} 32%, ` +
-        `${a(.34)} 50%, ${a(.16)} 69%, ${a(.05)} 86%, ${a(0)} 100%)`;
+        `linear-gradient(180deg, ${a(1)} 0, ${a(1)} 24px, ${a(.93)} 44px, ${a(.80)} 72px, ` +
+        `${a(.62)} 104px, ${a(.42)} 138px, ${a(.24)} 170px, ${a(.10)} 198px, ${a(0)} 224px)`;
     } catch (_) {}
+  }
+  function needsDynamicRootTone() {
+    const root = document.documentElement;
+    return androidNativeBarColor() || root.classList.contains('ios-legacy-gap');
   }
   function applyRootToneState() {
     try {
       const root = document.documentElement;
+      const isLight = root.getAttribute('data-appearance') === 'light';
+      const meta = document.querySelector('meta[name="theme-color"]');
+      const bridge = document.querySelector('.spatial-top-bridge');
+      // iOS 26 新安装（视口贴底，无 legacy 缺口）：状态栏/页面顶部使用固定中性底色 + 纯 CSS 静态渐变。
+      // 不再在切歌/滑切时改写根背景、theme-color 或桥接层，彻底消除顶部状态栏闪色与横线。
+      if (!needsDynamicRootTone()) {
+        root.style.removeProperty('--root-top-tone');
+        if (root.classList.contains('ios-standalone')) {
+          root.style.backgroundColor = '';
+          root.style.backgroundImage = '';
+        }
+        if (meta) meta.setAttribute('content', isLight ? '#f2f2f4' : '#08080a');
+        if (bridge) bridge.style.backgroundImage = '';
+        return;
+      }
       if (!_lastRootTones) {
         try {
           const lt = JSON.parse(localStorage.getItem(LAST_ROOT_TONE_KEY) || 'null');
@@ -4066,31 +4085,27 @@
       }
       const tone = _lastRootTones;
       if (!tone) return;
-      const gap = parseFloat(root.style.getPropertyValue('--ios-vp-gap')) || 0;
-      const isLight = root.getAttribute('data-appearance') === 'light';
-      // 新安装（默认状态栏模式）：根背景色会决定系统状态栏底色，必须同步为封面顶部氛围色；
-      // 旧安装（black-translucent 缓存）：根背景色用于填充底部缺口，用封面下沿氛围色
-      // 随听首页 wash 不透明度 .46，状态栏底色跟随封面顶部氛围；
-      // 其他页面 wash 更淡（.22），根底色同步换成更沉的同源色，避免状态栏比页面亮出一截。
       const onFeed = document.body.classList.contains('on-home-feed');
       let topTone;
       if (isLight) topTone = onFeed ? tone.topLight : (tone.calmLight || tone.topLight);
       else topTone = onFeed ? tone.top : (tone.calm || tone.top);
-      root.style.setProperty('--root-top-tone', topTone);
-      updateTopBridge(topTone);
-      if (gap > 0) root.style.backgroundColor = isLight ? (tone.bottomLight || tone.bottom) : tone.bottom;
-      else if (root.classList.contains('ios-standalone')) root.style.backgroundColor = topTone;
-      const meta = document.querySelector('meta[name="theme-color"]');
-      if (meta) meta.setAttribute('content', topTone);
-      // 安卓原生壳：状态栏跟随当前页顶部氛围色、导航栏跟随页面底部沉色，整屏无系统栏色块
+      const bottomTone = isLight ? (tone.bottomCalmLight || tone.calmLight || tone.bottomLight || topTone)
+                                 : (tone.bottomCalm || tone.calm || tone.bottom || topTone);
       if (androidNativeBarColor()) {
-        const bottomTone = isLight ? (tone.bottomCalmLight || tone.calmLight || tone.bottomLight || topTone)
-                                   : (tone.bottomCalm || tone.calm || tone.bottom || topTone);
+        updateTopBridge(topTone);
+        // 安卓原生壳：状态栏跟随当前页顶部氛围色、导航栏跟随页面底部沉色，整屏无系统栏色块
         const pair = topTone + '|' + bottomTone;
         if (pair !== _lastAndroidBarPair) {
           _lastAndroidBarPair = pair;
           try { window.NoirAndroid.setSystemBarsColor(topTone, bottomTone); } catch (_) {}
         }
+      } else {
+        // 旧安装（仍带 black-translucent，存在底部缺口）：沿用封面氛围色填充底部缺口
+        const gap = parseFloat(root.style.getPropertyValue('--ios-vp-gap')) || 0;
+        root.style.setProperty('--root-top-tone', topTone);
+        updateTopBridge(topTone);
+        root.style.backgroundColor = gap > 0 ? (isLight ? (tone.bottomLight || tone.bottom) : tone.bottom) : topTone;
+        if (meta) meta.setAttribute('content', topTone);
       }
       try { localStorage.setItem(LAST_ROOT_TONE_KEY, JSON.stringify(tone)); } catch (_) {}
     } catch (_) {}
@@ -4159,15 +4174,14 @@
   }
   function warmRootTone(coverUrl) {
     try {
-      const enabled = document.documentElement.classList.contains('ios-standalone') || androidNativeBarColor();
-      if (!enabled || !coverUrl) return;
+      if (!needsDynamicRootTone() || !coverUrl) return;
       ensureRootTone(coverUrl);
     } catch (_) {}
   }
   function updateRootAmbientTone(coverUrl) {
     try {
-      const root = document.documentElement;
-      if (!(root.classList.contains('ios-standalone') || androidNativeBarColor()) || !coverUrl) return;
+      // iOS 顶部固定底色后不再为每首歌拉取封面取色；只有安卓原生动态系统栏或旧安装底部缺口还需要
+      if (!needsDynamicRootTone() || !coverUrl) return;
       const cache = readRootToneCache();
       if (cache[coverUrl] && typeof cache[coverUrl] === 'object') {
         _lastRootTones = cache[coverUrl];
@@ -5040,7 +5054,7 @@
     state.appearance = mode === 'light' ? 'light' : 'dark';
     document.documentElement.setAttribute('data-appearance', state.appearance);
     const metaTheme = document.querySelector('meta[name="theme-color"]');
-    if (metaTheme) metaTheme.setAttribute('content', state.appearance === 'light' ? '#eef2fc' : '#07080f');
+    if (metaTheme) metaTheme.setAttribute('content', state.appearance === 'light' ? '#f2f2f4' : '#08080a');
     if (typeof applyRootToneState === 'function') applyRootToneState();
     if ($('appearance-icon')) {
       $('appearance-icon').innerHTML = state.appearance === 'light'

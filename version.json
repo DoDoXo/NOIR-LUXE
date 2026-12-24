@@ -1,6 +1,6 @@
 {
-  "version": "2026.12.24.32",
-  "build": 2026122432,
+  "version": "2026.12.24.33",
+  "build": 2026122433,
   "nativeBuild": 8,
   "apkUrl": "https://api.noirluxe.dpdns.org/apk/latest.apk",
   "apkFallbackUrls": [
@@ -8,6 +8,6 @@
     "https://wget.la/https://github.com/DoDoXo/NOIR-LUXE/releases/download/latest/NOIR-LUXE-android.apk",
     "https://github.com/DoDoXo/NOIR-LUXE/releases/download/latest/NOIR-LUXE-android.apk"
   ],
-  "notes": "彻底清理滑切时的顶部黑色提示条：竖向滑动手势一触发就立即收起浮动提示，所有切歌入口清空旧提示定时器；滑切自动播放被系统拦截时不再弹出「轻点播放按钮开始出声」，仅用户主动点播放被拦截时提示一次；提示显示带序列号防旧定时器回写。iOS 刷新/重开或切回前台自动热更，安卓 Build 8 热更新。",
+  "notes": "彻底消除顶部横线闪烁：iOS 主屏状态栏底色改为固定中性深色（浅色模式固定浅底），顶部桥接层改为纯 CSS 静态连续渐变，切歌/滑切期间不再改写根背景、theme-color 或桥接层，顶部像素完全静止；背景环境光双层交叉淡入照常，播放与图片缓存、安卓原生动态系统栏保留。",
   "apkRequired": true
 }

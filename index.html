@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="referrer" content="no-referrer" />
-  <meta name="theme-color" content="#07080f" />
+  <meta name="theme-color" content="#08080a" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <!-- iOS 26 起 black-translucent 已废弃（会导致独立模式视口底部少一截）；不再声明，交给系统自动适配状态栏 -->
   <meta name="apple-mobile-web-app-title" content="声匣" />
@@ -42,15 +42,8 @@
         d.classList.add('platform-ios');
         if (q === 'ios' || navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches) {
           d.classList.add('ios-standalone');
-          // 首帧前用上次封面氛围色设置根背景/状态栏色，避免冷启动先闪一条黑边
-          try {
-            var lt = JSON.parse(localStorage.getItem('sonora_last_tone_v1') || 'null');
-            if (lt && lt.top) {
-              d.style.backgroundColor = lt.top;
-              var tm = document.querySelector('meta[name="theme-color"]');
-              if (tm) tm.setAttribute('content', lt.top);
-            }
-          } catch (_) {}
+          // iOS 独立模式顶部状态栏底色固定为深色 --top-atmos（浅色为 #f2f2f4），
+          // 不再从 localStorage 读封面色写根背景，冷启动与切歌都不会闪色。
         }
       } else if (isAndroid) {
         d.classList.add('platform-android');
@@ -82,10 +75,16 @@
         if (d.classList.contains('ios-standalone') && !kbOpen && topSafe >= 10) {
           var scrH = Math.max((window.screen && window.screen.height) || 0, (window.screen && window.screen.width) || 0);
           var vpGap = Math.round(scrH - (vvh || winH));
-          if (vpGap >= 20 && vpGap <= 120) d.style.setProperty('--ios-vp-gap', vpGap + 'px');
-          else d.style.removeProperty('--ios-vp-gap');
+          if (vpGap >= 20 && vpGap <= 120) {
+            d.style.setProperty('--ios-vp-gap', vpGap + 'px');
+            d.classList.add('ios-legacy-gap');
+          } else {
+            d.style.removeProperty('--ios-vp-gap');
+            d.classList.remove('ios-legacy-gap');
+          }
         } else {
           d.style.removeProperty('--ios-vp-gap');
+          d.classList.remove('ios-legacy-gap');
         }
         var ratio = vh / Math.max(1, vw);
         var isLandscapeMob = vh <= 520 && vw > vh * 1.15;
@@ -132,7 +131,7 @@
       }, { passive: true });
     })();
   </script>
-  <link rel="stylesheet" href="style.css?v=2026122432" />
+  <link rel="stylesheet" href="style.css?v=2026122433" />
 </head>
 <body class="on-home-feed">
   <!-- Ambient Cross-Fading Album Art Backdrop (Apple Music & Qishui Feel) -->
@@ -989,6 +988,6 @@
 
   <div id="toast" class="toast lg-surface" role="status" aria-live="polite"></div>
 
-  <script src="script.js?v=2026122432"></script>
+  <script src="script.js?v=2026122433"></script>
 </body>
 </html>
