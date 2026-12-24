@@ -1,6 +1,6 @@
 {
-  "version": "2026.12.24.26",
-  "build": 2026122426,
+  "version": "2026.12.24.27",
+  "build": 2026122427,
   "nativeBuild": 7,
   "apkUrl": "https://api.noirluxe.dpdns.org/apk/latest.apk",
   "apkFallbackUrls": [
@@ -8,6 +8,6 @@
     "https://wget.la/https://github.com/DoDoXo/NOIR-LUXE/releases/download/latest/NOIR-LUXE-android.apk",
     "https://github.com/DoDoXo/NOIR-LUXE/releases/download/latest/NOIR-LUXE-android.apk"
   ],
-  "notes": "1. iOS 独立模式顶部真正适配：全宽不透明固定顶栏盖住屏幕顶边（WebKit 会跳过系统磨砂并把顶栏颜色直接铺到状态栏后方），状态栏与页面顶部同一颜色无接缝，首屏/换歌同步；主内容重新排版为顶栏留位，不再被磨砂遮糊。2. 重新设计顶部「播放队列/下一首」图标：改为与全屏播放页下方一致的圆角三行+播放三角造型，角标加描边不再压住图标。3. 底部贴底、旧安装兼容、同步码等保持不变；安卓原生壳无需重装。",
+  "notes": "1. iOS 整屏一体化适配：移除独立的纯色顶栏色块，顶部改用与状态栏同源的氛围色平滑渐隐到整屏环境光，从状态栏到页面底部是一条连续渐变，不再有横向分界线；页面背景与顶栏合为一体。2. 换歌/切换时整屏背景改双层交叉淡入淡出（0.95s），顶部氛围色与状态栏同步 0.85s 平滑过渡，并预取相邻歌曲取色，过渡更流畅。3. 重画「不想听」按钮图标为标准清晰的踩/拇指向下线框图标，风格与喜欢心形一致。4. 底部贴底、旧安装兼容、同步码等保持不变；安卓原生壳无需重装。",
   "apkRequired": true
 }

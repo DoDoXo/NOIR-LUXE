@@ -165,16 +165,18 @@ img { display: block; max-width: 100%; -webkit-user-drag: none; user-drag: none;
   position: absolute; inset: -18%;
   background-image: var(--art-bg);
   background-size: cover; background-position: center;
-  opacity: 0.22;
+  opacity: 0;
   filter: blur(84px) saturate(1.7) brightness(0.9);
   transform: scale(1.2) translateZ(0);
-  transition: opacity 0.9s ease;
+  transition: opacity 0.95s cubic-bezier(.4, 0, .2, 1);
   animation: ambientDrift 30s ease-in-out infinite alternate;
-  will-change: transform;
+  will-change: opacity, transform;
 }
-body.on-home-feed .spatial-art-wash { opacity: 0.46; }
-html[data-appearance="light"] .spatial-art-wash { opacity: 0.3; filter: blur(84px) saturate(1.5) brightness(1.08); }
-html[data-appearance="light"] body.on-home-feed .spatial-art-wash { opacity: 0.42; }
+.spatial-art-wash.is-on { opacity: 0.22; }
+body.on-home-feed .spatial-art-wash.is-on { opacity: 0.46; }
+html[data-appearance="light"] .spatial-art-wash { filter: blur(84px) saturate(1.5) brightness(1.08); }
+html[data-appearance="light"] .spatial-art-wash.is-on { opacity: 0.3; }
+html[data-appearance="light"] body.on-home-feed .spatial-art-wash.is-on { opacity: 0.42; }
 
 @keyframes ambientDrift {
   0%   { transform: scale(1.16) rotate(-2deg) translate3d(-1.5%, -1%, 0); }
@@ -1226,8 +1228,9 @@ html.platform-android .player-art-bg::before, html.platform-android .player-art-
 /* --------------------------------------------------------------------------
    16b. Light Appearance Refinements & Compact Queue Rows
    -------------------------------------------------------------------------- */
-html[data-appearance="light"] .spatial-art-wash { opacity: 0.12; filter: blur(90px) saturate(1.35) brightness(1.06); }
-html[data-appearance="light"] body.on-home-feed .spatial-art-wash { opacity: 0.2; }
+html[data-appearance="light"] .spatial-art-wash { filter: blur(90px) saturate(1.35) brightness(1.06); }
+html[data-appearance="light"] .spatial-art-wash.is-on { opacity: 0.12; }
+html[data-appearance="light"] body.on-home-feed .spatial-art-wash.is-on { opacity: 0.2; }
 html[data-appearance="light"] .feed-hero-wrap::before { opacity: 0.2; }
 html[data-appearance="light"] .feed-art-frame { box-shadow: 0 28px 56px rgba(20, 24, 40, 0.22), 0 6px 16px rgba(20, 24, 40, 0.14), 0 0 0 1px rgba(60, 60, 67, 0.08); }
 html[data-appearance="light"] .feed-art-frame.paused { box-shadow: 0 16px 34px rgba(20, 24, 40, 0.16), 0 0 0 1px rgba(60, 60, 67, 0.06); }
@@ -1726,42 +1729,29 @@ html[data-appearance="light"] .ios-install-step { background: rgba(60, 60, 67, 0
 #sync-code-box { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; word-break: break-all; }
 html.perf-lite .ios-install-tip { -webkit-backdrop-filter: blur(10px) !important; backdrop-filter: blur(10px) !important; }
 
-/* iOS 26 独立模式真正适配顶部：用全宽不透明 fixed 顶栏盖住屏幕顶边，
-   WebKit 会跳过系统磨砂层并把该元素颜色直接铺到状态栏后方；页面旧顶栏改为它预留等高空间。
-   顶栏颜色 = 封面顶部氛围色，下面用同一颜色实色延续再渐隐到页面背景，接缝为零。 */
-html.platform-ios.ios-standalone .spatial-bg::after {
-  content: "";
-  position: absolute; left: 0; right: 0; top: 0; height: calc(140px + var(--ios-top, 0px));
-  background: linear-gradient(180deg,
-    var(--root-top-tone, #0a0a0c) 0,
-    var(--root-top-tone, #0a0a0c) calc(54px + var(--ios-top, 0px)),
-    color-mix(in srgb, var(--root-top-tone, #0a0a0c) 55%, transparent) calc(92px + var(--ios-top, 0px)),
-    transparent 100%);
+/* iOS 独立模式：整屏一体化适配（无独立顶栏色块/无硬边）
+   1) 背景层顶部铺一层根氛围色，并用 mask 实色覆盖顶栏高度后平滑渐隐到整屏环境光；
+      状态栏由系统取 html 根背景色，与本层颜色一致，整屏从状态栏到页面是一条连续渐变。
+   2) 换歌时 wash 双层交叉淡入淡出，顶氛围色同步 0.85s 过渡，整屏颜色流畅过渡。 */
+.spatial-top-veil {
+  display: none;
+  position: absolute; top: 0; left: 0; right: 0;
+  height: calc(200px + var(--ios-top, 0px));
+  background: var(--root-top-tone, #0a0a0c);
+  -webkit-mask-image: linear-gradient(180deg, #000 0, #000 calc(48px + var(--ios-top, 0px)), rgba(0, 0, 0, 0.46) calc(104px + var(--ios-top, 0px)), transparent 100%);
+  mask-image: linear-gradient(180deg, #000 0, #000 calc(48px + var(--ios-top, 0px)), rgba(0, 0, 0, 0.46) calc(104px + var(--ios-top, 0px)), transparent 100%);
   pointer-events: none;
+  transition: background-color 0.85s cubic-bezier(.4, 0, .2, 1);
+  will-change: background-color;
 }
-@supports not (background: color-mix(in srgb, red 50%, transparent)) {
-  html.platform-ios.ios-standalone .spatial-bg::after {
-    background: linear-gradient(180deg, var(--root-top-tone, #0a0a0c) 0%, transparent 100%);
-  }
-}
+html.platform-ios.ios-standalone .spatial-top-veil { display: block; }
+html.platform-ios.ios-standalone { transition: background-color 0.85s cubic-bezier(.4, 0, .2, 1); }
 @media (max-width: 1024px) {
-  html.platform-ios.ios-standalone .app-shell { padding-top: 0; }
-  html.platform-ios.ios-standalone .main-wrap { padding-top: calc(54px + var(--ios-top)); }
+  /* 顶栏保持透明浮在连续氛围背景上，不再使用不透明色块顶栏 */
   html.platform-ios.ios-standalone .topbar,
   html.platform-ios.ios-standalone .topbar.lg-surface {
-    position: fixed; top: 0; left: 0; right: 0; z-index: 44;
-    height: calc(54px + var(--ios-top));
-    padding: calc(8px + var(--ios-top)) max(16px, calc(env(safe-area-inset-right, 0px) + 12px)) 8px max(16px, calc(env(safe-area-inset-left, 0px) + 12px));
-    margin: 0;
-    background: var(--root-top-tone, #0a0a0c) !important;
+    background: transparent !important;
     -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
-    border: 0; border-radius: 0; box-shadow: none;
-    transition: background-color .45s ease;
-  }
-  html.platform-ios.ios-standalone .topbar .lg-orb { background: rgba(255, 255, 255, 0.10); }
-  html.platform-ios.ios-standalone[data-appearance="light"] .topbar .lg-orb { background: rgba(0, 0, 0, 0.06); }
-  html.platform-ios.ios-standalone .topbar .count-dot {
-    top: -4px; right: -4px; min-width: 16px; height: 16px;
-    box-shadow: 0 0 0 2px var(--root-top-tone, #0a0a0c);
+    border: 0; box-shadow: none;
   }
 }

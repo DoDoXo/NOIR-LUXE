@@ -3,8 +3,8 @@
 
   const STORE_KEY = 'noir-luxe-ios27-v5';
   const CACHE_SCHEMA = 11;
-  const CLIENT_VERSION = '2026.12.24.26';
-  const CLIENT_BUILD = 2026122426;
+  const CLIENT_VERSION = '2026.12.24.27';
+  const CLIENT_BUILD = 2026122427;
   const PROMPTED_UPDATE_KEY = 'noir-last-prompted-update';
   const PLAYBACK_KEY = 'sonora_playback_v1';
   const IOS_INSTALL_KEY = 'sonora_ios_install_tip_v1';
@@ -863,7 +863,7 @@
     const curIdx = Math.max(0, list.findIndex(t => t.id === curId));
     [0, 1, 2, 3, 4, -1, -2].forEach(offset => {
       const t = list[(curIdx + offset + list.length) % list.length];
-      if (t && t.coverUrl) preloadCoverUrl(t.coverUrl);
+      if (t && t.coverUrl) { preloadCoverUrl(t.coverUrl); if (Math.abs(offset) <= 2) warmRootTone(t.coverUrl); }
     });
   }
 
@@ -3986,6 +3986,36 @@
     catch (_) { _rootToneCache = {}; }
     return _rootToneCache;
   }
+  // 整屏背景 wash 双层交叉淡入淡出（换歌/切页时全屏颜色平滑过渡，不再跳变）
+  let _artWashActive = null;
+  function setAmbientArt(coverUrl) {
+    const root = document.documentElement;
+    const url = coverUrl || '';
+    root.style.setProperty('--art-bg', url ? `url("${url}")` : 'none');
+    const layers = document.querySelectorAll('.spatial-art-wash');
+    if (!layers.length) return;
+    const bg = url ? `url("${url}")` : 'none';
+    const cur = _artWashActive || layers[0];
+    if (cur.style.backgroundImage && cur.style.backgroundImage.replace(/"/g, '') === bg.replace(/"/g, '')) {
+      if (!cur.classList.contains('is-on')) cur.classList.add('is-on');
+      _artWashActive = cur;
+      return;
+    }
+    const next = Array.from(layers).find(l => l !== cur) || layers[0];
+    if (next.style.backgroundImage && next.style.backgroundImage.replace(/"/g, '') === bg.replace(/"/g, '')) {
+      next.classList.add('is-on');
+      cur.classList.remove('is-on');
+      _artWashActive = next;
+      return;
+    }
+    next.style.backgroundImage = bg;
+    // 强制一帧让新图层先以 0 透明度挂上，再交叉淡入
+    void next.offsetWidth;
+    next.classList.add('is-on');
+    cur.classList.remove('is-on');
+    _artWashActive = next;
+  }
+
   function applyRootToneState() {
     try {
       const root = document.documentElement;
@@ -4010,6 +4040,68 @@
       try { localStorage.setItem(LAST_ROOT_TONE_KEY, JSON.stringify(tone)); } catch (_) {}
     } catch (_) {}
   }
+  const _rootTonePending = {};
+  function storeRootTone(coverUrl, tone) {
+    const cache = readRootToneCache();
+    cache[coverUrl] = tone;
+    const keys = Object.keys(cache);
+    if (keys.length > 64) keys.slice(0, keys.length - 64).forEach(k => { delete cache[k]; });
+    try { localStorage.setItem(ROOT_TONE_KEY, JSON.stringify(cache)); } catch (_) {}
+  }
+  function ensureRootTone(coverUrl) {
+    if (!coverUrl) return Promise.resolve(null);
+    const cache = readRootToneCache();
+    if (cache[coverUrl] && typeof cache[coverUrl] === 'object') return Promise.resolve(cache[coverUrl]);
+    if (_rootTonePending[coverUrl]) return _rootTonePending[coverUrl];
+    const p = new Promise(resolve => {
+      let done = false;
+      const finish = tone => { if (done) return; done = true; if (tone) storeRootTone(coverUrl, tone); resolve(tone || null); };
+      try {
+        const probe = `https://wsrv.nl/?url=${encodeURIComponent(coverUrl)}&w=8&h=8&fit=cover&output=jpg&q=50`;
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.referrerPolicy = 'no-referrer';
+        img.onload = () => {
+          try {
+            const cv = document.createElement('canvas'); cv.width = 8; cv.height = 8;
+            const ctx = cv.getContext('2d', { willReadFrequently: true });
+            ctx.drawImage(img, 0, 0, 8, 8);
+            const data = ctx.getImageData(0, 0, 8, 8).data;
+            const avgRows = (y0, y1) => {
+              let r = 0, g = 0, b = 0, n = 0;
+              for (let y = y0; y < y1; y++) for (let x = 0; x < 8; x++) {
+                const i = (y * 8 + x) * 4;
+                if (data[i + 3] < 8) continue;
+                r += data[i]; g += data[i + 1]; b += data[i + 2]; n++;
+              }
+              return n ? [r / n, g / n, b / n] : [120, 110, 100];
+            };
+            const top = avgRows(0, 2), bottom = avgRows(6, 8);
+            const mk = (arr, k, base) => {
+              const v = arr.map(c => Math.max(8, Math.min(240, Math.round(c * k + base * (1 - k)))));
+              return `rgb(${v[0]}, ${v[1]}, ${v[2]})`;
+            };
+            finish({
+              top: mk(top, 0.46, 12),
+              bottom: mk(bottom, 0.46, 12),
+              topLight: mk(top, 0.16, 242),
+              bottomLight: mk(bottom, 0.16, 242)
+            });
+          } catch (_) { finish(null); }
+        };
+        img.onerror = () => finish(null);
+        img.src = probe;
+      } catch (_) { finish(null); }
+    }).finally(() => { delete _rootTonePending[coverUrl]; });
+    _rootTonePending[coverUrl] = p;
+    return p;
+  }
+  function warmRootTone(coverUrl) {
+    try {
+      if (!document.documentElement.classList.contains('ios-standalone') || !coverUrl) return;
+      ensureRootTone(coverUrl);
+    } catch (_) {}
+  }
   function updateRootAmbientTone(coverUrl) {
     try {
       const root = document.documentElement;
@@ -4021,62 +4113,16 @@
         return;
       }
       const seq = ++_rootToneSeq;
-      const probe = `https://wsrv.nl/?url=${encodeURIComponent(coverUrl)}&w=8&h=8&fit=cover&output=jpg&q=50`;
-      const img = new Image();
-      img.crossOrigin = 'anonymous';
-      img.referrerPolicy = 'no-referrer';
-      let done = false;
-      const finish = tone => {
-        if (done) return;
-        done = true;
-        if (!tone) {
-          if (!_lastRootTones) {
-            _lastRootTones = { top: 'rgb(22, 21, 19)', bottom: 'rgb(22, 21, 19)', topLight: '#eef2fc', bottomLight: '#eef2fc' };
-            applyRootToneState();
-          }
-          return;
-        }
-        cache[coverUrl] = tone;
-        const keys = Object.keys(cache);
-        if (keys.length > 48) keys.slice(0, keys.length - 48).forEach(k => { delete cache[k]; });
-        try { localStorage.setItem(ROOT_TONE_KEY, JSON.stringify(cache)); } catch (_) {}
-        if (seq === _rootToneSeq) {
+      ensureRootTone(coverUrl).then(tone => {
+        if (seq !== _rootToneSeq) return;
+        if (tone) {
           _lastRootTones = tone;
           applyRootToneState();
+        } else if (!_lastRootTones) {
+          _lastRootTones = { top: 'rgb(22, 21, 19)', bottom: 'rgb(22, 21, 19)', topLight: '#eef2fc', bottomLight: '#eef2fc' };
+          applyRootToneState();
         }
-      };
-      img.onload = () => {
-        try {
-          const cv = document.createElement('canvas'); cv.width = 8; cv.height = 8;
-          const ctx = cv.getContext('2d', { willReadFrequently: true });
-          ctx.drawImage(img, 0, 0, 8, 8);
-          const data = ctx.getImageData(0, 0, 8, 8).data;
-          const avgRows = (y0, y1) => {
-            let r = 0, g = 0, b = 0, n = 0;
-            for (let y = y0; y < y1; y++) for (let x = 0; x < 8; x++) {
-              const i = (y * 8 + x) * 4;
-              if (data[i + 3] < 8) continue;
-              r += data[i]; g += data[i + 1]; b += data[i + 2]; n++;
-            }
-            return n ? [r / n, g / n, b / n] : [120, 110, 100];
-          };
-          const top = avgRows(0, 2), bottom = avgRows(6, 8);
-          const mk = (arr, k, base) => {
-            const v = arr.map(c => Math.max(8, Math.min(240, Math.round(c * k + base * (1 - k)))));
-            return `rgb(${v[0]}, ${v[1]}, ${v[2]})`;
-          };
-          // 页面顶部环境光约 0.52 封面 + 0.48 深底；底部（封面下沿 + 深色渐变）约 0.46 + 0.54
-          const tone = {
-            top: mk(top, 0.46, 12),
-            bottom: mk(bottom, 0.46, 12),
-            topLight: mk(top, 0.16, 242),
-            bottomLight: mk(bottom, 0.16, 242)
-          };
-          finish(tone);
-        } catch (_) { finish(null); }
-      };
-      img.onerror = () => finish(null);
-      img.src = probe;
+      });
     } catch (_) {}
   }
 
@@ -4118,9 +4164,7 @@
       const disliked = isDislikedTrack(track);
       $('feed-dislike-btn').classList.toggle('active-dislike', disliked);
     }
-    if (state.view === 'home' && track.coverUrl) {
-      document.documentElement.style.setProperty('--art-bg', `url("${track.coverUrl}")`);
-    }
+    if (state.view === 'home' && track.coverUrl) setAmbientArt(track.coverUrl);
     updateRootAmbientTone(track.coverUrl);
     const isCur = state.currentTrackId === track.id;
     const displayDur = isCur ? (state.duration || track.duration || 0) : (track.duration || 0);
@@ -4813,7 +4857,7 @@
     if ($('player-cover')) $('player-cover').innerHTML = coverImgHtml(track, true);
     if ($('player-seek')) $('player-seek').style.setProperty('--p', '0%');
     updateInlineLyrics(track, false);
-    document.documentElement.style.setProperty('--art-bg', track.coverUrl ? `url("${track.coverUrl}")` : 'none');
+    setAmbientArt(track.coverUrl);
     updateRootAmbientTone(track.coverUrl);
     // Retrigger the platter cross-fade only when the track actually changes
     const artKey = `${track.id}|${track.coverUrl || ''}`;
@@ -5320,7 +5364,15 @@
     if (!stage || !card || !ghost) return;
 
     let active = false, axis = null, x0 = 0, y0 = 0, t0 = 0, dy = 0, stageH = 560, rafId = 0, ghostDir = 0;
-    let commitTimer = null, pendingDir = 0;
+    let commitTimer = null, pendingDir = 0, ghostAmbientDir = 0;
+    const restoreCurrentAmbient = () => {
+      ghostAmbientDir = 0;
+      const t = getActiveFeedTrack();
+      if (t && t.coverUrl) {
+        setAmbientArt(t.coverUrl);
+        updateRootAmbientTone(t.coverUrl);
+      }
+    };
 
     const hardResetCards = () => {
       card.classList.add('dragging');
@@ -5331,6 +5383,7 @@
       ghost.style.opacity = '';
       ghost.style.transform = '';
       ghostDir = 0;
+      ghostAmbientDir = 0;
       void card.offsetHeight;
       card.classList.remove('dragging');
       ghost.classList.remove('dragging');
@@ -5351,6 +5404,7 @@
       ghostDir = dir;
       const nextT = getAdjacentFeedTrack(dir);
       if (!nextT) return;
+      if (nextT.coverUrl) warmRootTone(nextT.coverUrl);
       if ($('feed-ghost-cover')) $('feed-ghost-cover').innerHTML = coverImgHtml(nextT, true);
       if ($('feed-ghost-title')) $('feed-ghost-title').textContent = nextT.title || '';
       if ($('feed-ghost-artist')) $('feed-ghost-artist').textContent = nextT.artist || '';
@@ -5364,14 +5418,22 @@
       const scale = 1 - prog * 0.04;
       card.classList.add('dragging');
       card.style.transform = `translate3d(0, ${dy}px, 0) scale(${scale.toFixed(4)})`;
-      card.style.opacity = String(Math.max(0, 1 - prog * 1.18));
+      card.style.opacity = String(Math.max(0, 1 - prog * 0.5));
+
+      // 拖动一开始就让整屏背景与顶栏氛围色跟随下一首平滑过渡（取消时柔和回退）
+      const nextT = getAdjacentFeedTrack(dir);
+      if (prog > 0.06 && ghostAmbientDir !== dir && nextT && nextT.coverUrl) {
+        ghostAmbientDir = dir;
+        setAmbientArt(nextT.coverUrl);
+        updateRootAmbientTone(nextT.coverUrl);
+      }
 
       const ghostStart = dir > 0 ? stageH : -stageH;
       ghost.classList.add('dragging');
       ghost.style.visibility = 'visible';
       // Depth parallax: incoming card starts slightly shrunken and settles to 1:1
-      ghost.style.transform = `translate3d(0, ${ghostStart + dy}px, 0) scale(${(0.92 + prog * 0.08).toFixed(3)})`;
-      ghost.style.opacity = String(Math.min(1, 0.25 + prog * 0.85));
+      ghost.style.transform = `translate3d(0, ${ghostStart + dy}px, 0) scale(${(0.93 + prog * 0.07).toFixed(3)})`;
+      ghost.style.opacity = String(Math.min(1, 0.55 + prog * 0.5));
     };
 
     const start = (cx, cy, target) => {
@@ -5420,6 +5482,7 @@
         card.style.opacity = '';
         ghost.style.opacity = '0';
         ghost.style.transform = `translate3d(0, ${dy < 0 ? stageH : -stageH}px, 0)`;
+        restoreCurrentAmbient();
         setTimeout(hardResetCards, 220);
         return;
       }
