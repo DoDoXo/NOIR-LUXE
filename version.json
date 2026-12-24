@@ -1,6 +1,6 @@
 {
-  "version": "2026.12.25.37",
-  "build": 2026122537,
+  "version": "2026.12.25.38",
+  "build": 2026122538,
   "nativeBuild": 8,
   "apkUrl": "https://api.noirluxe.dpdns.org/apk/latest.apk",
   "apkFallbackUrls": [
@@ -8,6 +8,6 @@
     "https://wget.la/https://github.com/DoDoXo/NOIR-LUXE/releases/download/latest/NOIR-LUXE-android.apk",
     "https://github.com/DoDoXo/NOIR-LUXE/releases/download/latest/NOIR-LUXE-android.apk"
   ],
-  "notes": "修复 iOS 锁屏暂停后再点播放“小组件进度条还在走但没声音、回 App 也没声、必须手动再暂停播放一次”的问题：加入播放冻结探针，用真实时间对比 currentTime 检测 iOS 26 WebKit 媒体元素假播放卡死，自动 pause→play 恢复声音（锁屏恢复与回前台都会触发，前台多次失败自动重载音源兜底）；暂停/恢复探针与状态同步进一步加固。",
+  "notes": "修复锁屏暂停后的三处问题：①暂停时进度条回跳（播放进度上报改用音频元素真实 currentTime，不再用后台轮询滞后的缓存值）；②锁屏暂停改为“静音继续播放、不真正 pause 音频元素”，点播放时直接 seek 回暂停位置并恢复音量，绕开 iOS 26 WebKit pause→play 冻结/无声/从 0 开始；③恢复失败不再反复内部重启清空进度，保留暂停位置；亮屏停留在暂停态不会自动播放。",
   "apkRequired": true
 }
