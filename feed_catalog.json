@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-23T21:23:06.781Z",
+  "generatedAt": "2026-12-24T06:14:43.377Z",
   "count": 26,
   "tracks": [
     {
@@ -13,7 +13,7 @@
       "duration": 220,
       "audioUrl": "https://ws.stream.qqmusic.qq.com/M800003Qui1q2u1Zho.mp3?guid=0&vkey=F93E771CCC5C8981510A34A9179E6A464D698EA347E03453EF97AD504CD57EFE20D7E6D7C3B9A2818D9F97F474BADDF5F0593BC3EEDE87D5__v2b932b66&uin=1152921505349757380&fromtag=119093",
       "qualityTag": "320k",
-      "expireAt": 1798078936,
+      "expireAt": 1798110829,
       "meta": {
         "mid": "0039MnYb0qxYhV"
       }
@@ -29,7 +29,7 @@
       "duration": 220,
       "audioUrl": "https://ws.stream.qqmusic.qq.com/M800001dXZ352YGvqU.mp3?guid=0&vkey=6BBA8DD63625241E46C81118DCA2BA13C4B36368CAC07F9A966636F94A12173BA122738AC206FA142DB91717C9D58D21E6DC2B807DAB1B79__v215192ad3&uin=1152921505349757380&fromtag=119093",
       "qualityTag": "319k",
-      "expireAt": 1798078936,
+      "expireAt": 1798110829,
       "meta": {
         "mid": "003aAPj81VWrbL"
       }
@@ -45,7 +45,7 @@
       "duration": 220,
       "audioUrl": "https://ws.stream.qqmusic.qq.com/M5000025XXDX1gcBxI.mp3?guid=0&vkey=2207E68A7317F437FF5A0C9381E1DCE0F2DABFD6BA435ECFABBE5A48535A858AACC1A31E770CCB3F9256F020DF49BB11E9912145B4616F5E__v21519312d&uin=1152921505349757380&fromtag=119042",
       "qualityTag": "127k",
-      "expireAt": 1798078936,
+      "expireAt": 1798110830,
       "meta": {
         "mid": "002CxSLT41D5tD"
       }
@@ -61,7 +61,7 @@
       "duration": 220,
       "audioUrl": "https://ws.stream.qqmusic.qq.com/M8000029Lt3K2XVP75.mp3?guid=0&vkey=06F948E51CE9DA8CEF124430C9F40C561B6C05857B668CE2E52AB39F754BB09AC661D0767C3264AEF426C3D4346F7C6C6D93FA08115EC82E__v21e297b76&uin=1152921505349757380&fromtag=119093",
       "qualityTag": "320k",
-      "expireAt": 1798078936,
+      "expireAt": 1798110830,
       "meta": {
         "mid": "002E3MtF0IAMMY"
       }
@@ -77,7 +77,7 @@
       "duration": 220,
       "audioUrl": "https://ws.stream.qqmusic.qq.com/M800000aPUsU3dcp4G.mp3?guid=0&vkey=5120054C4A05F69F389A656630BB71B2C2BD0EAB09F31ADD01B7898C23E27B9646CCDE511F898F68E7EF36B21DEEFA1A38A1F9E742779C4C__v2b9aae5a&uin=1152921505349757380&fromtag=119093",
       "qualityTag": "320k",
-      "expireAt": 1798078937,
+      "expireAt": 1798110830,
       "meta": {
         "mid": "0044lCLh0QK3am"
       }
@@ -93,7 +93,7 @@
       "duration": 220,
       "audioUrl": "https://ws.stream.qqmusic.qq.com/M80000159wc43VgTEW.mp3?guid=0&vkey=2A11E93789A36B8C5C8F17F1702B7395AAFF4A22B33C504C9710AD8E492282A504E929994E9916609A6C847A49CBA99C42104633484363E3__v2b9abca0&uin=1152921505349757380&fromtag=119093",
       "qualityTag": "319k",
-      "expireAt": 1798078937,
+      "expireAt": 1798110830,
       "meta": {
         "mid": "003cSLOO35W3yP"
       }
@@ -109,7 +109,7 @@
       "duration": 220,
       "audioUrl": "https://ws.stream.qqmusic.qq.com/M500003dLIby3f5EnR.mp3?guid=0&vkey=AA82E28FAE4CD44611C82F2CAEC48E3E9B383EEFF0AE9F0AD5EF304A36E8A62EEDF4D25ED3714D9791B90A03C2F9871A9AC9946578CA395A__v2b9ab334&uin=1152921505349757380&fromtag=119042",
       "qualityTag": "128k",
-      "expireAt": 1798078937,
+      "expireAt": 1798110831,
       "meta": {
         "mid": "003kLvu04bLGzi"
       }
@@ -125,7 +125,7 @@
       "duration": 220,
       "audioUrl": "https://ws.stream.qqmusic.qq.com/M8000045WzXO2EcvI3.mp3?guid=0&vkey=04CFF16D5BCF0D0AC5D1213703BC3E82203113B023C0762E27544D914B661F1F6643C70DC1FCCB87838CDDE749530F2DACCF9169D0DD951C__v2b9abcca&uin=1152921505349757380&fromtag=119093",
       "qualityTag": "319k",
-      "expireAt": 1798078959,
+      "expireAt": 1798110851,
       "meta": {
         "mid": "0011nEwm2XPayS"
       }
@@ -141,7 +141,7 @@
       "duration": 220,
       "audioUrl": "https://ws.stream.qqmusic.qq.com/M800000LBTkR0Wn7Qt.mp3?guid=0&vkey=7E3E383E5BC5E8C0934D1476A86B9CD148ECA991D005CB0BD1BB0A37D11DEB12547B90AE281257EA6A937591704D670FE946749F24AB3EDD__v2b9abcca&uin=1152921505349757380&fromtag=119093",
       "qualityTag": "320k",
-      "expireAt": 1798078959,
+      "expireAt": 1798110851,
       "meta": {
         "mid": "001xJbdb2MBaaz"
       }
@@ -157,7 +157,7 @@
       "duration": 220,
       "audioUrl": "https://ws.stream.qqmusic.qq.com/M800001qC1i037BtAx.mp3?guid=0&vkey=7B730CFEF1ED25142C95576AEFAFD70F3D7D24A511227A101638767F7B316A5F1F94DA725810F7A9264C0E0F0D980EAEFA329A734E93D51E__v2b9abcca&uin=1152921505349757380&fromtag=119093",
       "qualityTag": "320k",
-      "expireAt": 1798078959,
+      "expireAt": 1798110852,
       "meta": {
         "mid": "002M8hNI2QgtRY"
       }
@@ -173,7 +173,7 @@
       "duration": 220,
       "audioUrl": "https://ws.stream.qqmusic.qq.com/M800002rAkMl4bBHo6.mp3?guid=0&vkey=3369209C3D9E9081E8DE5CE8D0FCF1E2FAA77EF68DA3752292E4D32375CF5B89286F3FA2CCC67384DD929F2910571996E0D39BB855A49651__v21e297926&uin=1152921505349757380&fromtag=119093",
       "qualityTag": "319k",
-      "expireAt": 1798078959,
+      "expireAt": 1798110852,
       "meta": {
         "mid": "001Qu4I30eVFYb"
       }
@@ -189,7 +189,7 @@
       "duration": 220,
       "audioUrl": "https://ws.stream.qqmusic.qq.com/M800000KFNNA0BDekK.mp3?guid=0&vkey=5A4A9BD297B12E816742495DD0DAC89A2D0D96E0BC70355322F9EB6CA8D7FF10E37C1966D649CF94843F02D2C0E93656E519118BBD9DC5E2__v2b9ab331&uin=1152921505349757380&fromtag=119093",
       "qualityTag": "319k",
-      "expireAt": 1798078959,
+      "expireAt": 1798110852,
       "meta": {
         "mid": "004DXFlC0nsTCZ"
       }
@@ -205,7 +205,7 @@
       "duration": 220,
       "audioUrl": "https://ws.stream.qqmusic.qq.com/M8000048DHuW1mB0uJ.mp3?guid=0&vkey=BF15B625E18CF443252C513650D461858FCE7FE5827A113FF9588B2A57F30994DDFB231908FEB874D1CEF9BBB06EA49A7EA73D53E7B715B1__v2b932955&uin=1152921505349757380&fromtag=119093",
       "qualityTag": "320k",
-      "expireAt": 1798078959,
+      "expireAt": 1798110852,
       "meta": {
         "mid": "003IGhQO0JdnuC"
       }
@@ -221,7 +221,7 @@
       "duration": 220,
       "audioUrl": "https://ws.stream.qqmusic.qq.com/M800003ae8GI3mQimV.mp3?guid=0&vkey=EAC9F6CE54C9CD2ACCCD8571962C0241E396AE601504998056EB88E8DEB38C6D23EA45BA2FCB6CEAF940F3F3A0763DF5A7AB61A6DD670FBC__v21e297926&uin=1152921505349757380&fromtag=119093",
       "qualityTag": "320k",
-      "expireAt": 1798078959,
+      "expireAt": 1798110852,
       "meta": {
         "mid": "004OQ5Mt0EmEzv"
       }
@@ -237,7 +237,7 @@
       "duration": 220,
       "audioUrl": "https://ws.stream.qqmusic.qq.com/M8000012Ez0a1tFcOI.mp3?guid=0&vkey=76DD2D762140E3BE52B1F804ABA710ABCD1CC7E8CE34EDDC1DC5CBD024E2865CC20CDD5ED1A98FC23E2C2E3945573CDD2467A5E819425086__v21519312d&uin=1152921505349757380&fromtag=119093",
       "qualityTag": "319k",
-      "expireAt": 1798078959,
+      "expireAt": 1798110852,
       "meta": {
         "mid": "004Z8Ihr0JIu5s"
       }
@@ -253,7 +253,7 @@
       "duration": 220,
       "audioUrl": "https://ws.stream.qqmusic.qq.com/M800004egEiS1pT7d3.mp3?guid=0&vkey=F614FB71355CD3A086BA4B8673C8E3A215167ED19F8A0E63755C7FF96F1F42FBA3D36555E5D7E3C12F0A6077A475CC5213AA0FBE21F44F8E__v21e297926&uin=1152921505349757380&fromtag=119093",
       "qualityTag": "319k",
-      "expireAt": 1798078959,
+      "expireAt": 1798110853,
       "meta": {
         "mid": "003UkWuI0E8U0l"
       }
@@ -269,7 +269,7 @@
       "duration": 220,
       "audioUrl": "https://ws.stream.qqmusic.qq.com/M800003NikJo0a0uzm.mp3?guid=0&vkey=21F75F77DC8E256D460651247EB5708C03337B56C46AE9DA6AFF6CFCA433E2248743E56D45521ABD2960AC7B15BE2D685B6F2FFB8212F357__v21519312d&uin=1152921505349757380&fromtag=119093",
       "qualityTag": "320k",
-      "expireAt": 1798078959,
+      "expireAt": 1798110853,
       "meta": {
         "mid": "004TXEXY2G2c7C"
       }
@@ -285,7 +285,7 @@
       "duration": 220,
       "audioUrl": "https://ws.stream.qqmusic.qq.com/M500002lwPKS2pIots.mp3?guid=0&vkey=0130734309338C385EE7908B9930980D2F5E2CAF03B38943482057A0405D315CEA8A30F8A4F5BA8DAF9B793F388CB586F2C85DE3592AF0A3__v2b932955&uin=1152921505349757380&fromtag=119042",
       "qualityTag": "128k",
-      "expireAt": 1798078960,
+      "expireAt": 1798110853,
       "meta": {
         "mid": "001X0PDf0W4lBq"
       }
@@ -301,7 +301,7 @@
       "duration": 220,
       "audioUrl": "https://ws.stream.qqmusic.qq.com/M8000024jrso28p8VA.mp3?guid=0&vkey=699132CB68BBF0134CACF0DC845BD67205FDB1ECF5EDE8CC6C4C4D86FD2353C0BD72C5EA4468EB67370EE7C70971738B115F9A4E91AB3266__v2b9ab124&uin=1152921505349757380&fromtag=119093",
       "qualityTag": "320k",
-      "expireAt": 1798078959,
+      "expireAt": 1798110853,
       "meta": {
         "mid": "001zMQr71F1Qo8"
       }
@@ -317,41 +317,41 @@
       "duration": 220,
       "audioUrl": "https://ws.stream.qqmusic.qq.com/M800000vK5Zc1s4TCB.mp3?guid=0&vkey=1817EB8F1B8EE9E3852C28F9DCDDD48E091B00EDADE0819D362DBFB756568F72008CA3BBDEBC2CCB22802458FD1D8C0B8E25A78BA09FD075__v2b9abd66&uin=1152921505349757380&fromtag=119093",
       "qualityTag": "320k",
-      "expireAt": 1798078960,
+      "expireAt": 1798110854,
       "meta": {
         "mid": "0023jgxa0Ym5yo"
       }
     },
     {
       "source": "qishui",
-      "sourceId": "7673520340111050768",
+      "sourceId": "7610646726333106219",
       "title": "以后别做朋友",
       "artist": "周兴哲",
-      "album": "爱我别走（如果你说）",
+      "album": "难以启齿的柔弱",
       "tag": "深情流行",
-      "coverUrl": "https://p3-luna.douyinpic.com/img/tos-cn-v-2774c002/o8CNIGFwAMgsN6ueDADFIgfnzwUAGCDaAhEIf1~c5_375x375.jpg",
-      "duration": 268,
-      "audioUrl": "https://v26-luna.douyinvod.com/5b07c9ca032f374ffce0349e0029b40e/6b2d9c42/video/tos/cn/tos-cn-ve-2774/o0YJiIa0BxAmSc95nlUEWQiMrOSP9U6IE3RJA/?a=8478&ch=0&cr=5&dr=0&cd=0%7C0%7C0%7C5&br=126&bt=126&ft=H6XWy-DnFuuD.WEONn26vjp~fytLjrKPb~W6RkaFOIupejVhWL6&mime_type=audio_mp4&qs=6&rc=ZTs6aDM7ZGRmaTs2ZGlnaEBpamhtZnM5cmx3PDMzODlkNEBgMWA1XjNeXzUxNDItX2JfYSMxbjVeMmQ0MXJhLS1kYS1zcw%3D%3D&btag=80000e00030000&dy_q=1798060967&l=20261224052247F410108732104B50220B",
+      "coverUrl": "https://p3-luna.douyinpic.com/img/tos-cn-v-2774c002/ogpuNFDEZtAhbIAIEeEIpDBCkA2gM5ALnpfAhE~c5_375x375.jpg",
+      "duration": 290,
+      "audioUrl": "https://v26-luna.douyinvod.com/148150149e35374a8954dbfbb4a80f39/6b2e18f0/video/tos/cn/tos-cn-ve-2774/oEpBIxUfUe6pFAC9QABQZkDDgEMtDtghC3ntY9/?a=8478&ch=0&cr=5&dr=0&cd=0%7C0%7C0%7C5&br=126&bt=126&ft=H6XWy-DnFuuD.WEONn26vjp~fytLjrKomhW6Rka_OIupejVhWL6&mime_type=audio_mp4&qs=6&rc=aWhoMzxkZ2U8aDMzaWc1OkBpMzRpbng5cjg8OTMzNDlkM0A2M2JeMjMzX2MxXi4zNTFiYSNoZTRkMmQ0LWNhLS1kYTBzcw%3D%3D&btag=c0000e00030000&dy_q=1798092862&l=202612241414210630B9DDFD1B7A5E102C",
       "qualityTag": "高音质",
-      "expireAt": 1798078969,
+      "expireAt": 1798110864,
       "meta": {
-        "trackId": "7673520340111050768"
+        "trackId": "7610646726333106219"
       }
     },
     {
       "source": "qishui",
-      "sourceId": "7657540584455850000",
+      "sourceId": "7710927392865404954",
       "title": "说谎",
       "artist": "林宥嘉",
-      "album": "老大",
+      "album": "真的爱着你（抖音热歌）",
       "tag": "都市伤感",
-      "coverUrl": "https://p3-luna.douyinpic.com/img/tos-cn-v-2774c002/oIKMeLFmAGpCFH1NGAAiKzbBIeJf4eGIRbIADA~c5_375x375.jpg",
-      "duration": 226,
-      "audioUrl": "https://v26-luna.douyinvod.com/ce92f1cccf5ff1ac79414075252cac2e/6b2d9c1b/video/tos/cn/tos-cn-ve-2774/oISGEDFFVQf8NzgAQYaibmYhmaDeDf2CgOqUZF/?a=8478&ch=0&cr=5&dr=0&cd=0%7C0%7C0%7C5&br=126&bt=126&ft=H6XWy-DnFuuD.WEONn26vjp~fytLjrKgb~W6Rka_OIupejVhWL6&mime_type=audio_mp4&qs=6&rc=N2VmNjVpZWlnZmhkZjk7N0Bpamc3Nng5cnFqPDMzODlkNEBfYy5fLV5jXy8xNmAtNGFgYSNqaTIxMmRrbS9hLS1kYS1zcw%3D%3D&btag=c0000e00028000&dy_q=1798060969&l=202612240522498E4DCB9F4069B84E5B1E",
+      "coverUrl": "https://p3-luna.douyinpic.com/img/tos-cn-v-2774c002/ooAiOSAriCQ8aHAEXzPAl5BA5IWEKwXuoTtVN~c5_375x375.jpg",
+      "duration": 301,
+      "audioUrl": "https://v26-luna.douyinvod.com/dda27ac5f8ceeba150f9ea16f40653cb/6b2e1900/video/tos/cn/tos-cn-ve-2774/o0BQCiodxgjMBuiEsfmAVbW9QhijgQpMg1L4IZ/?a=8478&ch=0&cr=5&dr=0&cd=0%7C0%7C0%7C5&br=126&bt=126&ft=H6XWy-DnFuuD.WEONn26vjp~fytLjrK.vhW6RkaOrIupejVhWL6&mime_type=audio_mp4&qs=6&rc=Zzg3NTVoZTM3aDRlNTs1aEBpajM1c3c5cmhlZjMzNDlkM0AxLy81Mi42Ni8xY2MwNS4xYSNgZWtlMmRzZS5hLS1kYTBzcw%3D%3D&btag=c0000e00030000&dy_q=1798092867&l=20261224141427E6D19FA7DFBCBB66A1F1",
       "qualityTag": "高音质",
-      "expireAt": 1798078970,
+      "expireAt": 1798110868,
       "meta": {
-        "trackId": "7657540584455850000"
+        "trackId": "7710927392865404954"
       }
     },
     {
@@ -365,7 +365,7 @@
       "duration": 220,
       "audioUrl": "https://ws.stream.qqmusic.qq.com/M800001UqObA1rYpDp.mp3?guid=0&vkey=5770A1DE0D9BD5A4E4585403C0A0FC11E007EF66E484E949F03AF4DDAECA1BBD57F081DB66FF31E41E03EEDD0ED21687738087D0EA127566__v21e297926&uin=1152921505349757380&fromtag=119093",
       "qualityTag": "319k",
-      "expireAt": 1798078980,
+      "expireAt": 1798110874,
       "meta": {
         "mid": "004FITZG2U6rAF"
       }
@@ -381,7 +381,7 @@
       "duration": 220,
       "audioUrl": "https://ws.stream.qqmusic.qq.com/M800002HuT6R1sAKX8.mp3?guid=0&vkey=FA655407F5F08900F5A2CF5A0687DC434EF318AF5FB8D49E2564C2BB5B9B7E6A044232CBDC30EA02F3BCCD27017A6A70CFF54874E1C89F0B__v2b9abcd9&uin=1152921505349757380&fromtag=119093",
       "qualityTag": "319k",
-      "expireAt": 1798078980,
+      "expireAt": 1798110874,
       "meta": {
         "mid": "000LDr7E13dXy1"
       }
@@ -397,7 +397,7 @@
       "duration": 220,
       "audioUrl": "https://ws.stream.qqmusic.qq.com/M800004CN4BA1FB6rC.mp3?guid=0&vkey=BD1604B7D87B5AFAFA064A6F4152D77C6FCF7859667B6174D7BCD90FD571E2594FF4CF5986909D6D2E2163484FD197CDB37DFA6747C52E29__v21e2a17c5&uin=1152921505349757380&fromtag=119093",
       "qualityTag": "319k",
-      "expireAt": 1798078980,
+      "expireAt": 1798110874,
       "meta": {
         "mid": "000rMFLS0ZnngN"
       }
@@ -411,9 +411,9 @@
       "tag": "实力唱将",
       "coverUrl": "https://p3-luna.douyinpic.com/img/tos-cn-v-2774c002/e0e8f838ee67488790dcc580b7addf9f~c5_375x375.jpg",
       "duration": 267,
-      "audioUrl": "https://v95-se-zjwztc-luna.douyinvod.com/6a1744cfffb94b15f886b6ac1f29bba1/6b2d9c53/video/tos/cn/tos-cn-ve-2774/8edb5cb8b74347de82524b531d738485/?a=8478&ch=0&cr=5&dr=0&cd=0%7C0%7C0%7C5&br=126&bt=126&ft=6BtHqI1Hdss1CBE5vjNvjViZn37bKQJE_r56Mug36qP2l_Q9H6KM&mime_type=audio_mp4&qs=6&rc=ZjhkZjNlZmg7NGQ8ZTY8ZkBpM21xOHdqdDdyMzMzZzlkNEA1Y2MwNjRfNi8xYjY0YDU0YSNoMzFpbjMtNDJgLS1iYS1zcw%3D%3D&btag=c0000e00030000&dy_q=1798060985&l=20261224052305A702BA3655A5352C5664",
+      "audioUrl": "https://v95-se-zjwztc-luna.douyinvod.com/f810c11d27cef1efd5c648f91706e473/6b2e18e8/video/tos/cn/tos-cn-ve-2774/8edb5cb8b74347de82524b531d738485/?a=8478&ch=0&cr=5&dr=0&cd=0%7C0%7C0%7C5&br=126&bt=126&ft=6BtHqI1Hdss1CBE5vjNvjViZn37bKQJEFVH6Mug38~AmQAQ9H6KM&mime_type=audio_mp4&qs=6&rc=ZjhkZjNlZmg7NGQ8ZTY8ZkBpM21xOHdqdDdyMzMzZzlkNEA1Y2MwNjRfNi8xYjY0YDU0YSNoMzFpbjMtNDJgLS1iYS1zcw%3D%3D&btag=c0000e00030000&dy_q=1798092878&l=2026122414143859FA74C628B0126261DB",
       "qualityTag": "高音质",
-      "expireAt": 1798078986,
+      "expireAt": 1798110883,
       "meta": {
         "trackId": "6891320722774296590"
       }
