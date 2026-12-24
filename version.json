@@ -1,6 +1,6 @@
 {
-  "version": "2026.12.25.39",
-  "build": 2026122539,
+  "version": "2026.12.25.40",
+  "build": 2026122540,
   "nativeBuild": 8,
   "apkUrl": "https://api.noirluxe.dpdns.org/apk/latest.apk",
   "apkFallbackUrls": [
@@ -8,6 +8,6 @@
     "https://wget.la/https://github.com/DoDoXo/NOIR-LUXE/releases/download/latest/NOIR-LUXE-android.apk",
     "https://github.com/DoDoXo/NOIR-LUXE/releases/download/latest/NOIR-LUXE-android.apk"
   ],
-  "notes": "修复锁屏/控制中心/小组件与 App 不同步：①iOS 不支持 JS 改音频 volume，静音暂停改用 muted 真正静音，暂停即停声、进度冻结在暂停点，恢复即从该点出声；②下一首/上一首统一按随听 dailyTracks 顺序前进/回退，不再在最近两首之间来回跳；③切歌/暂停中切歌立即同步锁屏标题、封面、时长、播放态，并在同一次事件内换源起播；④音频加载中重复点播放不再重启切歌，静音暂停走到结尾也不自动切歌。",
+  "notes": "锁屏/控制中心/小组件与 App 深度同步修复（v40）：①以音频元素实际装载的曲目校准 App 当前曲、随听卡片与媒体会话，切歌/解锁/恢复后不再出现锁屏与 App 两首歌、两套进度；②切歌遇到音源解析时立即停掉旧歌，解析期间锁屏如实显示新曲加载/暂停，真正出声才变播放中；③锁屏从暂停恢复改为同一次点击内硬重载当前曲并从暂停点续播，不再依赖解除静音后已冻结的音频元素；④起播后做真播放校验，卡死自动硬重载一次，仍失败就如实显示暂停，杜绝“图标在播但无声、进度冻结”的假播放；⑤播放快照同时写 sessionStorage 与 localStorage（配额不足自动压缩远程缓存），页面被系统回收重载后能恢复最新歌曲、进度与随听队列；⑥提前解析上一首与后面 3 首音源，锁屏切歌即点即切。",
   "apkRequired": true
 }
