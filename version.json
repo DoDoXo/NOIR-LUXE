@@ -1,6 +1,6 @@
 {
-  "version": "2026.12.24.29",
-  "build": 2026122429,
+  "version": "2026.12.24.30",
+  "build": 2026122430,
   "nativeBuild": 8,
   "apkUrl": "https://api.noirluxe.dpdns.org/apk/latest.apk",
   "apkFallbackUrls": [
@@ -8,6 +8,6 @@
     "https://wget.la/https://github.com/DoDoXo/NOIR-LUXE/releases/download/latest/NOIR-LUXE-android.apk",
     "https://github.com/DoDoXo/NOIR-LUXE/releases/download/latest/NOIR-LUXE-android.apk"
   ],
-  "notes": "修复顶部与拖动态残留割裂：① 取色改为按整张封面平均色合成环境光，深色上沿封面不再把状态栏压黑；② 新增顶部无缝桥接层，第 0 像素与状态栏底色完全一致后立即缓动渐隐到整屏环境光，消除状态栏横线且无纯色平台段；③ 随听卡片滑动时顶部 78px 渐隐进入顶栏下方，不再被舞台边缘硬切，像下一张预览卡一样柔和滑出/淡入；iOS 刷新即生效，安卓 Build 8 直接热更新。",
+  "notes": "彻底消除顶部横线：顶部桥接层改为直接写入的纯 CSS 渐变（不再依赖 mask），并与根背景/状态栏同帧同步切换（去掉 .85s 延迟，换歌/拖动瞬间也不出现色差横线）；整屏环境光仍 0.95s 交叉淡入，滑动手感保持视差渐进。iOS 刷新即生效，安卓 Build 8 热更新。",
   "apkRequired": true
 }

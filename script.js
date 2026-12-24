@@ -3,8 +3,8 @@
 
   const STORE_KEY = 'noir-luxe-ios27-v5';
   const CACHE_SCHEMA = 11;
-  const CLIENT_VERSION = '2026.12.24.29';
-  const CLIENT_BUILD = 2026122429;
+  const CLIENT_VERSION = '2026.12.24.30';
+  const CLIENT_BUILD = 2026122430;
   const PROMPTED_UPDATE_KEY = 'noir-last-prompted-update';
   const PLAYBACK_KEY = 'sonora_playback_v1';
   const IOS_INSTALL_KEY = 'sonora_ios_install_tip_v1';
@@ -4024,6 +4024,19 @@
         window.NoirAndroid && typeof window.NoirAndroid.setSystemBarsColor === 'function';
     } catch (_) { return false; }
   }
+  function updateTopBridge(toneCss) {
+    try {
+      const bridge = document.querySelector('.spatial-top-bridge');
+      if (!bridge) return;
+      const m = String(toneCss || '').match(/\d+/g);
+      if (!m || m.length < 3) return;
+      const r = +m[0], g = +m[1], b = +m[2];
+      const a = v => `rgba(${r},${g},${b},${v})`;
+      bridge.style.backgroundImage =
+        `linear-gradient(180deg, ${a(1)} 0%, ${a(.92)} 7%, ${a(.76)} 17%, ${a(.55)} 32%, ` +
+        `${a(.34)} 50%, ${a(.16)} 69%, ${a(.05)} 86%, ${a(0)} 100%)`;
+    } catch (_) {}
+  }
   function applyRootToneState() {
     try {
       const root = document.documentElement;
@@ -4046,6 +4059,7 @@
       if (isLight) topTone = onFeed ? tone.topLight : (tone.calmLight || tone.topLight);
       else topTone = onFeed ? tone.top : (tone.calm || tone.top);
       root.style.setProperty('--root-top-tone', topTone);
+      updateTopBridge(topTone);
       if (gap > 0) root.style.backgroundColor = isLight ? (tone.bottomLight || tone.bottom) : tone.bottom;
       else if (root.classList.contains('ios-standalone')) root.style.backgroundColor = topTone;
       const meta = document.querySelector('meta[name="theme-color"]');
