@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-25T15:47:58.480Z",
-  "count": 27,
+  "generatedAt": "2026-12-25T21:21:41.050Z",
+  "count": 28,
   "tracks": [
     {
       "source": "qq",
@@ -13,7 +13,7 @@
       "duration": 220,
       "audioUrl": "https://ws.stream.qqmusic.qq.com/M800003Qui1q2u1Zho.mp3?guid=0&vkey=C8095E846369E44424A7B1F7822C880C16A8E120C378099125B6C4A53784DC3ECDAA140AFEF101070F12074AC526080E88C01219A6715677__v2b9abcc4&uin=1152921505349757380&fromtag=119093",
       "qualityTag": "320k",
-      "expireAt": 1798231602,
+      "expireAt": 1798251669,
       "meta": {
         "mid": "0039MnYb0qxYhV"
       }
@@ -29,7 +29,7 @@
       "duration": 220,
       "audioUrl": "https://ws.stream.qqmusic.qq.com/M800001dXZ352YGvqU.mp3?guid=0&vkey=AAA799F77FB398C6A93AA53C28175E1F2E5DA55E41F3A5E17F434D239EF657E3181D605E53F29765BAE5F3612D43F2E089373CD337BAAC63__v2b9abcc4&uin=1152921505349757380&fromtag=119093",
       "qualityTag": "319k",
-      "expireAt": 1798231603,
+      "expireAt": 1798251669,
       "meta": {
         "mid": "003aAPj81VWrbL"
       }
@@ -45,7 +45,7 @@
       "duration": 220,
       "audioUrl": "https://ws.stream.qqmusic.qq.com/M5000025XXDX1gcBxI.mp3?guid=0&vkey=0C53C8D07B03BD07CBC326D51BE0BF234AFF2BC4BF1C627156880D2AE7AAF722C462388048D99420587F520972D6BD145FEDD5D10A915D17__v2b9abcca&uin=1152921505349757380&fromtag=119042",
       "qualityTag": "127k",
-      "expireAt": 1798231603,
+      "expireAt": 1798251670,
       "meta": {
         "mid": "002CxSLT41D5tD"
       }
@@ -61,7 +61,7 @@
       "duration": 220,
       "audioUrl": "https://ws.stream.qqmusic.qq.com/M8000029Lt3K2XVP75.mp3?guid=0&vkey=A47A24D8196E9C64284077E5A866A09106BF6D175108FCCC8C403D4F6CF4D49C80BD0E33D37B2D5F800A374D3E2412AC0D75C85A264092DA__v2b9abcd9&uin=1152921505349757380&fromtag=119093",
       "qualityTag": "320k",
-      "expireAt": 1798231603,
+      "expireAt": 1798251670,
       "meta": {
         "mid": "002E3MtF0IAMMY"
       }
@@ -77,7 +77,7 @@
       "duration": 220,
       "audioUrl": "https://ws.stream.qqmusic.qq.com/M800000aPUsU3dcp4G.mp3?guid=0&vkey=2F566D13AECD75B3F7F4FC386AF7DC4362F1234AD002C68D1E638A5F5BA574F06C0C7E5EEEC972428C7F2405095E9B01ACDC1CD3C2BF9496__v21e297ed3&uin=1152921505349757380&fromtag=119093",
       "qualityTag": "320k",
-      "expireAt": 1798231605,
+      "expireAt": 1798251670,
       "meta": {
         "mid": "0044lCLh0QK3am"
       }
@@ -93,7 +93,7 @@
       "duration": 220,
       "audioUrl": "https://ws.stream.qqmusic.qq.com/M80000159wc43VgTEW.mp3?guid=0&vkey=2CDEF7536E9F26EE57A703FAD35E32CB62605CCDDE580B475B7A4A82C39CC2098EE2537BC760DF60C24A15BC9A2AF9DB8B4C4ED066E530B7__v215192ad3&uin=1152921505349757380&fromtag=119093",
       "qualityTag": "319k",
-      "expireAt": 1798231605,
+      "expireAt": 1798251670,
       "meta": {
         "mid": "003cSLOO35W3yP"
       }
@@ -107,9 +107,9 @@
       "tag": "独立乐队",
       "coverUrl": "",
       "duration": 349,
-      "audioUrl": "https://api.noirluxe.dpdns.org/proxy?url=https%3A%2F%2Fhk.stream.music.joox.com%2FM800ZC107F94776705.mp3%3Fuin%3D605520947%26guid%3Dapi.cxzja.cn%26vkey%3D3ABAEBDA2E9E9D2F83EE379EB1EEA8D52EDE301457D4ECEF447EDCE8134D0135637A9B622DBD8EFB56027C223D09A08E4F14F57D01A5542F",
+      "audioUrl": "https://api.noirluxe.dpdns.org/proxy?url=https%3A%2F%2Fhk.stream.music.joox.com%2FM800ZC107F94776705.mp3%3Fuin%3D605520947%26guid%3Dapi.cxzja.cn%26vkey%3D0787271F5D857E015AA7D29C3CBD26119A07FBA1E4EA57859B2B29BBCA94789E0BDAA96ABD95A8FCB58F717E4B7B0A1EC00F4FAE17A27A37",
       "qualityTag": "MP3 320",
-      "expireAt": 1798231618,
+      "expireAt": 1798251675,
       "meta": {
         "provider": "apicx",
         "query": "披星戴月的想你 告五人",
@@ -118,18 +118,18 @@
     },
     {
       "source": "qishui",
-      "sourceId": "7656370322547427355",
+      "sourceId": "7657026498337982514",
       "title": "消愁",
       "artist": "毛不易",
-      "album": "消愁",
+      "album": "消愁(一杯敬朝阳 一杯敬月光)",
       "tag": "深夜民谣",
-      "coverUrl": "https://p3-luna.douyinpic.com/img/tos-cn-v-2774c002/o8VGgiA6EEONYHAA92qtDDABQE9gCyAfgCeFBZ~c5_375x375.jpg",
-      "duration": 181,
-      "audioUrl": "https://v5-se-gddgtc-luna.douyinvod.com/0434d59d5f38e27748340aa08878a00f/6b2ff03c/video/tos/cn/tos-cn-ve-2774/oEeCMfpxPObGLEQXAnIf1eIlL1Km0ADJwUL8Lg/?a=8478&ch=0&cr=5&dr=0&cd=0%7C0%7C0%7C5&br=126&bt=126&ft=H6XWy4BeHuuD.5XONg2VvjpDt1q-TrKmydW6Rkar1BO9UjVhWL6&mime_type=audio_mp4&qs=6&rc=Nzs3NzxpZmloMzNoZmc8NUBpanBqamw5cnZ3PDMzNDlkM0AuYDJeLTMwXzMxMDJiLV8uYSNuMnBjMmRzYy5hLS1kYS9zcw%3D%3D&btag=c0000e00028000&dy_q=1798213623&l=20261225234703407B833D1943EF7E70BA",
+      "coverUrl": "https://p3-luna.douyinpic.com/img/tos-cn-v-2774c002/o4EBUhA5USeoaCxlc3eBQjAFiBa7DbAEyAfizR~c5_375x375.jpg",
+      "duration": 182,
+      "audioUrl": "https://v5-se-sjy-daily-luna.douyinvod.com/baaafb8fd8131b96d711109ff18ba8ba/6b303e98/video/tos/cn/tos-cn-ve-2774/ogvCTi8MrgADiMOIhxWEpaIPtzQkIUzQMBzMq/?a=8478&ch=0&cr=5&dr=0&cd=0%7C0%7C0%7C5&br=126&bt=126&ft=6BtHqI1Hdss1CBE5vjNvjViZn37bKQJEv4T6Mug3rdP2l_Q9H6KM&mime_type=audio_mp4&qs=6&rc=Njs8Z2U2OztmPGhlNDU3ZEBpamtmZW05cmhtPDMzNDlkM0A2Y15jLTNiXy4xLTI0M2M2YSNkbWIxMmRrbC5hLS1kYS9zcw%3D%3D&btag=c0000e00028000&dy_q=1798233683&l=20261226052123EB5BDAD339B7FE0F9B56",
       "qualityTag": "高音质",
-      "expireAt": 1798231626,
+      "expireAt": 1798251686,
       "meta": {
-        "trackId": "7656370322547427355"
+        "trackId": "7657026498337982514"
       }
     },
     {
@@ -143,7 +143,7 @@
       "duration": 220,
       "audioUrl": "https://ws.stream.qqmusic.qq.com/M8000045WzXO2EcvI3.mp3?guid=0&vkey=3CCB2D0EBDA1941BF14949195E54566225197BB39985FC4C1137D4EF561BFA1D30218BCF5E76831789C2FC5CDBF246ABED83828F843F415F__v2b932b66&uin=1152921505349757380&fromtag=119093",
       "qualityTag": "319k",
-      "expireAt": 1798231628,
+      "expireAt": 1798251688,
       "meta": {
         "mid": "0011nEwm2XPayS"
       }
@@ -159,7 +159,7 @@
       "duration": 220,
       "audioUrl": "https://ws.stream.qqmusic.qq.com/M800000LBTkR0Wn7Qt.mp3?guid=0&vkey=C499111667F6F06D3F566F29D2E8203DAC5AA63180AAA426988367F051AF662D0252BB0AC485849EA9D8F796DFDC1291339CC260AFE7EBA2__v21e2a17c4&uin=1152921505349757380&fromtag=119093",
       "qualityTag": "320k",
-      "expireAt": 1798231629,
+      "expireAt": 1798251688,
       "meta": {
         "mid": "001xJbdb2MBaaz"
       }
@@ -175,7 +175,7 @@
       "duration": 220,
       "audioUrl": "https://ws.stream.qqmusic.qq.com/M800001qC1i037BtAx.mp3?guid=0&vkey=71A87914B717540EE85F8B612A9304566CA434B28B78CB339F60174273B70F2D1323ADEDB9D64D39ABF7295BD41792BFCD8E5DF80B843265__v21e297b76&uin=1152921505349757380&fromtag=119093",
       "qualityTag": "320k",
-      "expireAt": 1798231628,
+      "expireAt": 1798251688,
       "meta": {
         "mid": "002M8hNI2QgtRY"
       }
@@ -191,25 +191,25 @@
       "duration": 220,
       "audioUrl": "https://ws.stream.qqmusic.qq.com/M800002rAkMl4bBHo6.mp3?guid=0&vkey=18C58D2BB53773C7C7CE8BDF3A00BF9C6D076F2A58EE2BD0C41901EB67D9A7694F8167F299267874DD906795D31BF8387A3CD1D5D5320BD5__v2b9ab326&uin=1152921505349757380&fromtag=119093",
       "qualityTag": "319k",
-      "expireAt": 1798231628,
+      "expireAt": 1798251688,
       "meta": {
         "mid": "001Qu4I30eVFYb"
       }
     },
     {
-      "source": "qishui",
-      "sourceId": "7690508108255610880",
+      "source": "qq",
+      "sourceId": "004DXFlC0nsTCZ",
       "title": "年少有为",
       "artist": "李荣浩",
-      "album": "假如我年少有为不自卑 (DJ节奏版)",
+      "album": "耳朵",
       "tag": "质感男声",
-      "coverUrl": "https://p3-luna.douyinpic.com/img/tos-cn-v-2774c002/owLeBneGGEfaztVaPLSbCdgF6CzFqI5ALAAlEA~c5_375x375.jpg",
-      "duration": 158,
-      "audioUrl": "https://v95-se-zjwztc-luna.douyinvod.com/649baa2937df7443f97dd6d36d5c5d59/6b2ff03a/video/tos/cn/tos-cn-ve-2774/oscQRMCf641B2qCL77iJAiXWsgpBFQchWIvK5R/?a=8478&ch=0&cr=5&dr=0&cd=0%7C0%7C0%7C5&br=126&bt=126&ft=6BtHqI1Hdss1CBE5vjNvjViZn37bKQJEU-n6Mug3lYqmQAQ9H6KM&mime_type=audio_mp4&qs=6&rc=Zzc2PGQ1PGk2ODs3NTY5N0BpM2t1eHI5cnk1ZDMzNDlkM0BjNjAwLWMtXzUxYDE0XzUxYSNvZm4vMmRrcHFhLS1kYTBzcw%3D%3D&btag=c0000e00028000&dy_q=1798213644&l=202612252347235B5E8B4AA9C6C8F8EE81",
-      "qualityTag": "高音质",
-      "expireAt": 1798231645,
+      "coverUrl": "https://y.qq.com/music/photo_new/T002R800x800M000004QnEHc3zjC7J.jpg",
+      "duration": 220,
+      "audioUrl": "https://ws.stream.qqmusic.qq.com/M800000KFNNA0BDekK.mp3?guid=0&vkey=317663368E824892D310B21159DD5CD7FF3503A19D1A1DE7E3F83E0047D9D5A3E33826172413EEE758FA834028574934AC965567471E67FD__v2b9aae5c&uin=1152921505349757380&fromtag=119093",
+      "qualityTag": "319k",
+      "expireAt": 1798251689,
       "meta": {
-        "trackId": "7690508108255610880"
+        "mid": "004DXFlC0nsTCZ"
       }
     },
     {
@@ -223,25 +223,25 @@
       "duration": 220,
       "audioUrl": "https://ws.stream.qqmusic.qq.com/M8000048DHuW1mB0uJ.mp3?guid=0&vkey=46FC50E484D72A77E594698F9669114B8056CAB218519B43A7A5F1D8FC38519635F5D797E807FF194EC3303CDEC524AE658B4AE6E31BB5EF__v2b9ab124&uin=1152921505349757380&fromtag=119093",
       "qualityTag": "320k",
-      "expireAt": 1798231630,
+      "expireAt": 1798251689,
       "meta": {
         "mid": "003IGhQO0JdnuC"
       }
     },
     {
-      "source": "qishui",
-      "sourceId": "7719914733226952731",
+      "source": "qq",
+      "sourceId": "004OQ5Mt0EmEzv",
       "title": "大鱼",
       "artist": "周深",
-      "album": "大鱼（周深）",
+      "album": "大鱼",
       "tag": "空灵天籁",
-      "coverUrl": "https://p3-luna.douyinpic.com/img/tos-cn-v-2774c002/ocEA2AZtEACfoEAiArAgrjWeCBFa7pIDqTlApk~c5_375x375.jpg",
-      "duration": 223,
-      "audioUrl": "https://v5-se-gddgtc-luna.douyinvod.com/eb67b7e24664d401b4b339f3780d20f3/6b2ff080/video/tos/cn/tos-cn-ve-2774/oYDBiAqUVWzctgNiIQDpif8AmpkC1MBgTgVsQG/?a=8478&ch=0&cr=5&dr=0&cd=0%7C0%7C0%7C5&br=126&bt=126&ft=H6XWy4BeHuuD.5XONg2VvjpDt1q-TrKXg-W6RkaesBO9UjVhWL6&mime_type=audio_mp4&qs=6&rc=O2c2ZDM1Zjc2OGloOjhlZEBpM2c8O205cjNkZjMzNDlkM0BjNDYtYjNeXjQxXi40YF4vYSNyXzJeMmRjYWVhLS1kYWFzcw%3D%3D&btag=c0000e00028000&dy_q=1798213649&l=20261225234729057348FE0ED1B5DCAB9C",
-      "qualityTag": "高音质",
-      "expireAt": 1798231650,
+      "coverUrl": "https://y.qq.com/music/photo_new/T002R800x800M000004Y7V4s3ug4cC.jpg",
+      "duration": 220,
+      "audioUrl": "https://ws.stream.qqmusic.qq.com/M800003ae8GI3mQimV.mp3?guid=0&vkey=B49EE5B01FDDF78F1AE8D4FE27B44F67CF63C7C394171BDBC789D24E5F07200743C3325E95C2448F7BE23BCB2D788F988959C9E0507A9011__v2b9aae5a&uin=1152921505349757380&fromtag=119093",
+      "qualityTag": "320k",
+      "expireAt": 1798251689,
       "meta": {
-        "trackId": "7719914733226952731"
+        "mid": "004OQ5Mt0EmEzv"
       }
     },
     {
@@ -253,9 +253,9 @@
       "tag": "夏日限定",
       "coverUrl": "https://y.qq.com/music/photo_new/T002R800x800M000003DFRzD192KKD.jpg",
       "duration": 220,
-      "audioUrl": "https://ws.stream.qqmusic.qq.com/C6000012Ez0a1tFcOI.m4a?guid=0&vkey=D5092E48585E955B0B0459EF722558A59CD29D23035FDAAB7F53E40E3BC8A201539D8AEFAA5992E624A70B5F6697B7EC8B82E254C509B2CD__v2b9abcc6&uin=1152921505349757380&fromtag=119063",
-      "qualityTag": "191k",
-      "expireAt": 1798231632,
+      "audioUrl": "https://ws.stream.qqmusic.qq.com/M5000012Ez0a1tFcOI.mp3?guid=0&vkey=1CD788771F827FE2D6B5988C42FE6FD0035361FB9FC388590604F7B3A153E48AC228DF2AAC615F8D05B122BD479DB248A9E5BBD5596CE941__v21e2a17c5&uin=1152921505349757380&fromtag=119042",
+      "qualityTag": "127k",
+      "expireAt": 1798251690,
       "meta": {
         "mid": "004Z8Ihr0JIu5s"
       }
@@ -271,7 +271,7 @@
       "duration": 220,
       "audioUrl": "https://ws.stream.qqmusic.qq.com/M800004egEiS1pT7d3.mp3?guid=0&vkey=F83AF6E7ABC14B01AA54497EE16F967AC04EFBACF253F0EB00368E79FDC5F2D13B0F0D3821988C825A7F4DB0BE28A035C3D195853930AC5E__v2b9abcd9&uin=1152921505349757380&fromtag=119093",
       "qualityTag": "319k",
-      "expireAt": 1798231653,
+      "expireAt": 1798251690,
       "meta": {
         "mid": "003UkWuI0E8U0l"
       }
@@ -287,7 +287,7 @@
       "duration": 220,
       "audioUrl": "https://ws.stream.qqmusic.qq.com/M800003NikJo0a0uzm.mp3?guid=0&vkey=AE378352528192665005F866D34864F30145C921DE31883C1F644980D2C553F284EEA8162E3B789EC13CEA36E385138F3EDCF60BE8DD316D__v21e2a1670&uin=1152921505349757380&fromtag=119093",
       "qualityTag": "320k",
-      "expireAt": 1798231653,
+      "expireAt": 1798251690,
       "meta": {
         "mid": "004TXEXY2G2c7C"
       }
@@ -303,7 +303,7 @@
       "duration": 220,
       "audioUrl": "https://ws.stream.qqmusic.qq.com/M800002lwPKS2pIots.mp3?guid=0&vkey=33785773533EC5B958DA365238BF44EAA94AE8569C28B3CB3692F2FAA3433E855723167CD9707E4F3548552C2B9D7FBA1F595C0EE3DA6A16__v2b9abcb5&uin=1152921505349757380&fromtag=119093",
       "qualityTag": "320k",
-      "expireAt": 1798231653,
+      "expireAt": 1798251690,
       "meta": {
         "mid": "001X0PDf0W4lBq"
       }
@@ -319,25 +319,43 @@
       "duration": 220,
       "audioUrl": "https://ws.stream.qqmusic.qq.com/M8000024jrso28p8VA.mp3?guid=0&vkey=3E8319414541749C80245CECD4F45A2451145A215AFF14B412F1640E12F6D01C137998B48473004EB8195DA81A5771493673C10F74C25DC1__v21e297388&uin=1152921505349757380&fromtag=119093",
       "qualityTag": "320k",
-      "expireAt": 1798231652,
+      "expireAt": 1798251690,
       "meta": {
         "mid": "001zMQr71F1Qo8"
       }
     },
     {
-      "source": "qishui",
-      "sourceId": "7645982561856129059",
+      "source": "joox",
+      "sourceId": "Z6634327A2EE75",
+      "title": "唯一",
+      "artist": "告五人",
+      "album": "運氣來得若有似無",
+      "tag": "浪漫巡航",
+      "coverUrl": "",
+      "duration": 270,
+      "audioUrl": "https://api.noirluxe.dpdns.org/proxy?url=https%3A%2F%2Fhk.stream.music.joox.com%2FM800Z6634327A2EE75.mp3%3Fuin%3D605520947%26guid%3Dapi.cxzja.cn%26vkey%3D741ABC133E70CF8E406BFB5C892CF0B006EC64C364DC7B394BDE7A07CD31947FB330C7071BEA3AF15ADB67E81870F023577096ADAD428C3A",
+      "qualityTag": "MP3 320",
+      "expireAt": 1798251695,
+      "meta": {
+        "provider": "apicx",
+        "query": "唯一 告五人",
+        "rank": 1
+      }
+    },
+    {
+      "source": "qq",
+      "sourceId": "004S8VEa1C0LqC",
       "title": "春秋",
       "artist": "张敬轩",
-      "album": "春秋",
+      "album": "No. Eleven",
       "tag": "粤语质感",
-      "coverUrl": "https://p3-luna.douyinpic.com/img/tos-cn-v-2774c002/oQuCI8FiAaGoDPw3BADFI7NhzKUAfCAaAfEOfB~c5_375x375.jpg",
-      "duration": 254,
-      "audioUrl": "https://v5-luna.douyinvod.com/a112406eb82e19a7c33189175e3443a4/6b2ff0ad/video/tos/cn/tos-cn-ve-2774/okffoCxf2AMDAPKbglB1EfAv8MWambxQnPVm8s/?a=8478&ch=0&cr=5&dr=0&cd=0%7C0%7C0%7C5&br=126&bt=126&ft=H6XWy-DnFuuD.WEONn26vjp~fytLjrKtg-W6RkadOIupejVhWL6&mime_type=audio_mp4&qs=6&rc=NmczNzZnPDo1Omg8Nzs2aUBpanZpcnE5cm15OzMzNDlkM0BeY18zXjIzXmExMjU1NWBgYSNjLi1wMmRjcWFhLS1kYTBzcw%3D%3D&btag=c0000e00030000&dy_q=1798213663&l=202612252347437C5C30EBAF3A3DF5A4CD",
-      "qualityTag": "高音质",
-      "expireAt": 1798231664,
+      "coverUrl": "https://y.qq.com/music/photo_new/T002R800x800M000003qcjM32EasIT.jpg",
+      "duration": 220,
+      "audioUrl": "https://ws.stream.qqmusic.qq.com/M800001FX79k4AttgL.mp3?guid=0&vkey=65AE3D0E1C9CE2B11C9D2BD072AC982978B43A557EB909B063CB2712F5D0BDF09163BE122BA076616E8918C8753A209CD8FD3765B2DDEF28__v2b9abcae&uin=1152921505349757380&fromtag=119093",
+      "qualityTag": "320k",
+      "expireAt": 1798251691,
       "meta": {
-        "trackId": "7645982561856129059"
+        "mid": "004S8VEa1C0LqC"
       }
     },
     {
@@ -349,9 +367,9 @@
       "tag": "深情流行",
       "coverUrl": "",
       "duration": 260,
-      "audioUrl": "https://api.noirluxe.dpdns.org/proxy?url=https%3A%2F%2Fhk.stream.music.joox.com%2FM800Z4C78FE567ED66.mp3%3Fuin%3D605520947%26guid%3Dapi.cxzja.cn%26vkey%3DD58C77D552E5FC95EC86F8D1B2063DCAD3C528C162297694182B774E576236855C797C13DFCCF2CA17721791A5F63D4C3CD2AD6C8DE011BF",
+      "audioUrl": "https://api.noirluxe.dpdns.org/proxy?url=https%3A%2F%2Fhk.stream.music.joox.com%2FM800Z4C78FE567ED66.mp3%3Fuin%3D605520947%26guid%3Dapi.cxzja.cn%26vkey%3D91BB2CA544AA9B7DCB5A765FEE4A6B63A1F96D0893599D4F2184C0D8C3681FB7174F9F543CEBE24F35A132AF7184A3FDAFD2BB5BFEE6691B",
       "qualityTag": "MP3 320",
-      "expireAt": 1798231658,
+      "expireAt": 1798251696,
       "meta": {
         "provider": "apicx",
         "query": "以后别做朋友 周兴哲",
@@ -359,19 +377,19 @@
       }
     },
     {
-      "source": "qishui",
-      "sourceId": "7703870723240069139",
+      "source": "qq",
+      "sourceId": "000W95Fk3lAVxV",
       "title": "说谎",
       "artist": "林宥嘉",
-      "album": "贝多芬病毒 Beethoven Virus",
+      "album": "感官/世界",
       "tag": "都市伤感",
-      "coverUrl": "https://p3-luna.douyinpic.com/img/tos-cn-v-2774c002/oMpyIDQiaPiWABbPAKnyTAE0p2uAEgmbrpiCH~c5_375x375.jpg",
-      "duration": 173,
-      "audioUrl": "https://v5-luna.douyinvod.com/575365100d6703d42659bce0ac4d5e2e/6b2ff057/video/tos/cn/tos-cn-ve-2774/o4zJpC2maDQy4EMqb6FfABgtSq8qilIwZCDftG/?a=8478&ch=0&cr=5&dr=0&cd=0%7C0%7C0%7C5&br=126&bt=126&ft=H6XWy-DnFuuD.WEONn26vjp~fytLjrKzg-W6RkanrIupejVhWL6&mime_type=audio_mp4&qs=6&rc=ODQ4ZTc3OWY4NDY1aDllPEBpamw2Znk5cjR0ZTMzNDlkM0A2MmEvLWFjXmExXy0yMjReYSNmYHNsMmRrZWhhLS1kYTBzcw%3D%3D&btag=80000e00028000&dy_q=1798213659&l=2026122523473886150864E7B6CDCE0860",
-      "qualityTag": "高音质",
-      "expireAt": 1798231661,
+      "coverUrl": "https://y.qq.com/music/photo_new/T002R800x800M000004YodY33zsWTT.jpg",
+      "duration": 220,
+      "audioUrl": "https://ws.stream.qqmusic.qq.com/M800002AOIpC35hPIR.mp3?guid=0&vkey=30C5227B8321815A50CCEB01A5EAB3D00E0C6F8BF5D9B70C5422CF7FBA79D85A96F9204112448493C349A60A287A3EBA4E93ADF533605A37__v2b9abd66&uin=1152921505349757380&fromtag=119093",
+      "qualityTag": "319k",
+      "expireAt": 1798251691,
       "meta": {
-        "trackId": "7703870723240069139"
+        "mid": "000W95Fk3lAVxV"
       }
     },
     {
@@ -383,9 +401,9 @@
       "tag": "R&B 经典",
       "coverUrl": "",
       "duration": 255,
-      "audioUrl": "https://api.noirluxe.dpdns.org/proxy?url=https%3A%2F%2Fhk.stream.music.joox.com%2FM800Z409E852369C92.mp3%3Fuin%3D605520947%26guid%3Dapi.cxzja.cn%26vkey%3D54F8A210EB9C527CE55EAA8AA055626B74C6B91F123EFFB877DA33C255FF1DC29BF39E63B2E981EA783BBCD8C660892BEC9A28B597BF00E4",
+      "audioUrl": "https://api.noirluxe.dpdns.org/proxy?url=https%3A%2F%2Fhk.stream.music.joox.com%2FM800Z409E852369C92.mp3%3Fuin%3D605520947%26guid%3Dapi.cxzja.cn%26vkey%3D086F17C736B6E7FD5B9C71D5A429A70060AB6DF362E42ECF32FC747D45553F0342FE4F5C02FB759B936C0502FB171706E35BC57EDBE17EE5",
       "qualityTag": "MP3 320",
-      "expireAt": 1798231674,
+      "expireAt": 1798251700,
       "meta": {
         "provider": "apicx",
         "query": "普通朋友 陶喆",
@@ -403,7 +421,7 @@
       "duration": 220,
       "audioUrl": "https://ws.stream.qqmusic.qq.com/M800002HuT6R1sAKX8.mp3?guid=0&vkey=1AB7A7B6A5F681EF064051E313FA9BA02DA056C5EA16F49ADE73EC73D73132A77903DCAA646FE989E430CDD708E2238617F0EA57131D0200__v215192ad3&uin=1152921505349757380&fromtag=119093",
       "qualityTag": "319k",
-      "expireAt": 1798231667,
+      "expireAt": 1798251697,
       "meta": {
         "mid": "000LDr7E13dXy1"
       }
@@ -419,25 +437,25 @@
       "duration": 220,
       "audioUrl": "https://ws.stream.qqmusic.qq.com/M800004CN4BA1FB6rC.mp3?guid=0&vkey=7666E345C5C28FB3E4F75B836A56E6DD659E5312E292CCDD629EF6011E4A8163B30BFB95A373DE89C63528FDF02A9E235B98BD3D06F60BD3__v2b9abcc4&uin=1152921505349757380&fromtag=119093",
       "qualityTag": "319k",
-      "expireAt": 1798231667,
+      "expireAt": 1798251697,
       "meta": {
         "mid": "000rMFLS0ZnngN"
       }
     },
     {
-      "source": "qishui",
-      "sourceId": "7675301034990782506",
+      "source": "qq",
+      "sourceId": "0004cykT484HPd",
       "title": "给我一个理由忘记",
       "artist": "A-Lin",
-      "album": "给我一个理由忘记(烟嗓版)",
+      "album": "给我一个理由忘记 A-lin",
       "tag": "实力唱将",
-      "coverUrl": "https://p3-luna.douyinpic.com/img/tos-cn-v-2774c002/o4TugakEPQIoiAjiirB4mwIRMAQAECJDWuAiE~c5_375x375.jpg",
-      "duration": 236,
-      "audioUrl": "https://v5-se-bjtc-luna.douyinvod.com/b02515b1264e912d09087cff30159ad5/6b2ff0a7/video/tos/cn/tos-cn-ve-2774/oQpsJhxsBMCjNEyMB7iQhisaaAft1DAIiBQaWQ/?a=8478&ch=0&cr=5&dr=0&cd=0%7C0%7C0%7C5&br=126&bt=126&ft=H6XWy4BeHuuD.5XONg2VvjpDt1q-TrKbg-W6RkaFIBO9UjVhWL6&mime_type=audio_mp4&qs=6&rc=aDQ7NTdoZjY6N2k7MzYzPEBpanRtOWw5cmc1ZDMzNDlkM0BeNTJfLTQxNV4xMmJhYjU2YSMzamlqMmRjYC9hLS1kYS9zcw%3D%3D&btag=c0000e00028000&dy_q=1798213676&l=202612252347567F9EA18DB153327AE4A1",
-      "qualityTag": "高音质",
-      "expireAt": 1798231678,
+      "coverUrl": "https://y.qq.com/music/photo_new/T002R800x800M000001KyMAe4ccivV.jpg",
+      "duration": 220,
+      "audioUrl": "https://ws.stream.qqmusic.qq.com/M8000004cykT484HPd.mp3?guid=0&vkey=49E48E969885E195E27B4530F2EEB370FB925344B206B065CEF3E5B217257988C89340017E1F139A751788053C4B84FB330B1854CDEBA12E__v2b9ab334&uin=1152921505349757380&fromtag=119093&src=M800002Dd0tD07SSyg.mp3",
+      "qualityTag": "322k",
+      "expireAt": 1798251698,
       "meta": {
-        "trackId": "7675301034990782506"
+        "mid": "0004cykT484HPd"
       }
     }
   ]
