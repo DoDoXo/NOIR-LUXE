@@ -3,8 +3,8 @@
 
   const STORE_KEY = 'noir-luxe-ios27-v5';
   const CACHE_SCHEMA = 11;
-  const CLIENT_VERSION = '2026.12.25.44';
-  const CLIENT_BUILD = 2026122544;
+  const CLIENT_VERSION = '2026.12.25.45';
+  const CLIENT_BUILD = 2026122545;
   const PROMPTED_UPDATE_KEY = 'noir-last-prompted-update';
   const PLAYBACK_KEY = 'sonora_playback_v1';
   const IOS_INSTALL_KEY = 'sonora_ios_install_tip_v1';
@@ -152,6 +152,7 @@
     quality: '320',
     eqPreset: 'flat',
     playMode: 'list',
+    playContext: 'daily', // 'daily' 随听上下文 | 'playlist' 歌单 | 'queue' 其它队列
     volume: 0.8,
     muted: false,
     workerUrl: DEFAULT_WORKER_URL,
@@ -344,6 +345,7 @@
       time: Math.max(0, Math.round(t * 10) / 10),
       duration: Math.round(Number(state.duration) || Number(cur.duration) || 0),
       queue: state.queue.slice(0, 120),
+      context: state.playContext || 'daily',
       savedAt: Date.now()
     };
   }
@@ -402,6 +404,7 @@
 
   // 当前曲必须存在于随听列表里，否则上一首/下一首会退回旧队列乱跳（或恢复到旧歌）
   function ensureCurrentInDailyContext() {
+    if (state.playContext !== 'daily') return false;
     if (!state.currentTrackId || !state.dailyTracks.length) return false;
     const idx = state.dailyTracks.findIndex(t => t.id === state.currentTrackId);
     if (idx >= 0) {
@@ -424,7 +427,7 @@
     const changed = state.currentTrackId !== at.id;
     if (changed) {
       state.currentTrackId = at.id;
-      if (state.dailyTracks.length) ensureCurrentInDailyContext();
+      if (state.dailyTracks.length && state.playContext === 'daily') ensureCurrentInDailyContext();
       if (at.duration) state.duration = Number(at.duration) || state.duration || 0;
       if (at.isRemote) registerRemote(at);
     }
@@ -443,6 +446,7 @@
       if (!seen.has(id) && (id === track.id || getTrackById(id))) { seen.add(id); uniq.push(id); }
     });
     state.queue = uniq.slice(0, 120);
+    state.playContext = (saved.context === 'playlist' || saved.context === 'queue' || saved.context === 'daily') ? saved.context : 'daily';
     const dur = Number(saved.duration) || Number(track.duration) || 0;
     let t = Math.max(0, Number(saved.time) || 0);
     if (dur > 0) t = Math.min(t, Math.max(0, dur - 1.5));
@@ -461,8 +465,9 @@
     state._resumePosition = t > 1 ? t : 0;
     const idx = state.dailyTracks.findIndex(x => x.id === track.id);
     if (idx >= 0) state.feedIndex = idx;
-    // 随听接口可能比恢复会话更早返回：此时也要把恢复曲插回列表，保证切歌上下文一致
-    if (state.dailyTracks.length) {
+    // 只有随听上下文才把队列对齐到每日列表；歌单/其它队列必须保留快照里的队列，
+    // 否则从歌单恢复播放时下一首会跑到随听列表去。
+    if (state.dailyTracks.length && state.playContext === 'daily') {
       ensureCurrentInDailyContext();
       state.queue = state.dailyTracks.map(x => x.id);
     }
@@ -1788,7 +1793,7 @@
       return track;
     });
     if (state.feedIndex >= state.dailyTracks.length) state.feedIndex = 0;
-    if (!state.queue.length || state.queue.every(id => id.startsWith('daily:'))) {
+    if (state.playContext === 'daily' && (!state.queue.length || state.queue.every(id => id.startsWith('daily:')))) {
       state.queue = state.dailyTracks.map(t => t.id);
     }
     renderFeedCard();
@@ -2084,7 +2089,7 @@
       const out = injectMvCardsFromPool(state.dailyTracks);
       if (out === state.dailyTracks) return;
       state.dailyTracks = out;
-      if (state.queue.every(id => id.startsWith('daily:'))) state.queue = state.dailyTracks.map(t => t.id);
+      if (state.playContext === 'daily' && state.queue.every(id => id.startsWith('daily:'))) state.queue = state.dailyTracks.map(t => t.id);
       renderFeedCard();
     };
     const ready = () => {
@@ -2119,8 +2124,8 @@
       // 不论恢复会话和随听接口谁先返回，都把队列对齐到新每日列表，避免上一首/下一首乱跳回旧歌。
       if (state.currentTrackId) {
         const curIdx = state.dailyTracks.findIndex(t => t.id === state.currentTrackId);
-        const fromOldDaily = state._restoredTrackId === state.currentTrackId
-          || state.queue.every(id => id === state.currentTrackId || state.dailyTracks.some(t => t.id === id));
+        const fromOldDaily = state.playContext === 'daily' && (state._restoredTrackId === state.currentTrackId
+          || state.queue.every(id => id === state.currentTrackId || state.dailyTracks.some(t => t.id === id)));
         if (curIdx < 0 && fromOldDaily) ensureCurrentInDailyContext();
         else if (curIdx >= 0) state.feedIndex = curIdx;
         if (fromOldDaily) state.queue = state.dailyTracks.map(t => t.id);
@@ -2136,7 +2141,7 @@
       return;
     }
     if (!state.currentTrackId) state.feedIndex = 0;
-    if (state.queue.length === 0 || (state.queue.every(id => id.startsWith('daily:')) && !state.currentTrackId)) {
+    if (state.playContext === 'daily' && (state.queue.length === 0 || (state.queue.every(id => id.startsWith('daily:')) && !state.currentTrackId))) {
       state.queue = state.dailyTracks.map(t => t.id);
     } else if (state.currentTrackId && !state.queue.includes(state.currentTrackId)) {
       state.queue.unshift(state.currentTrackId);
@@ -2169,7 +2174,7 @@
         const fresh = more.filter(t => !have.has(t.id));
         if (!fresh.length) return;
         state.dailyTracks.push(...fresh);
-        if (state.queue.every(id => id.startsWith('daily:'))) state.queue = state.dailyTracks.map(t => t.id);
+        if (state.playContext === 'daily' && state.queue.every(id => id.startsWith('daily:'))) state.queue = state.dailyTracks.map(t => t.id);
         renderFeedCard();
       } catch (_) {}
     })();
@@ -2344,10 +2349,35 @@
     return false;
   }
 
+  // 自然播完回绕检测：loop=true 防止 iOS 关掉音频会话，但部分 WebKit 版本回绕时不派发 seeking，
+  // 或 timeupdate(0s) 先于 seeking 到达把 _lastGoodTime 覆盖成 0。三个采样点（seeking/timeupdate/rAF）
+  // 都必须在覆盖 _lastGoodTime 之前调用本函数，才能在任何模式切换下可靠触发“播完→下一首/单曲重播”。
+  function isNaturalLoopWrap(from, to) {
+    return from > 3 && to < 2.5 && from - to > 2;
+  }
+
+  function tryHandleNaturalLoop(el, from, to) {
+    if (!el || el !== activeAudio || activeSrc === SILENT_WAV || el._silentPaused) return false;
+    if (state.playMode === 'single') return false;
+    if (!isNaturalLoopWrap(from, to)) return false;
+    if (el._naturalLoopHandled) return true;
+    el._naturalLoopHandled = true;
+    el._manualSeek = false;
+    el._manualSeekTarget = null;
+    // 先 pause 保住音频会话，再切歌（后台定时器会被延迟，直接在当前事件栈里处理）
+    if (!el.paused) el._expectedPause = true;
+    try { el.pause(); } catch (_) {}
+    state.currentTime = 0;
+    handleTrackEnd();
+    return true;
+  }
+
   function bindAudioEvents(el) {
     const isActiveReal = () => !switchingSrc && el === activeAudio && activeSrc && activeSrc !== SILENT_WAV;
     el._manualSeek = false;
+    el._manualSeekTarget = null;
     el._lastGoodTime = 0;
+    el._naturalLoopHandled = false;
     el.addEventListener('ended', () => {
       if (!isActiveReal()) return;
       if (el._silentPaused) {
@@ -2366,19 +2396,23 @@
       // 静音暂停期间元素仍在后台走时间/循环，不触发自动切歌，也不更新界面进度
       if (el._silentPaused) { el._manualSeek = false; el._lastGoodTime = to; return; }
       if (el._manualSeek) {
+        const dur = Number(el.duration) || 0;
+        const tgt = Number(el._manualSeekTarget);
         el._manualSeek = false;
-        el._lastGoodTime = to;
+        el._manualSeekTarget = null;
+        // 用户把进度条拖到最末尾：浏览器可能直接回绕到 0，这仍然算“播完了”，
+        // 必须按当前播放模式切下一首/单曲重播，不能当成普通手动 seek 把回绕吞掉。
+        if (dur > 3 && Number.isFinite(tgt) && tgt >= dur - 2 && to < 2.5) {
+          el._lastGoodTime = dur;
+          tryHandleNaturalLoop(el, dur, to);
+          return;
+        }
+        el._lastGoodTime = (dur > 3 && to >= dur - 2) ? dur : to;
         return;
       }
       const from = Number(el._lastGoodTime) || 0;
       el._lastGoodTime = to;
-      if (state.playMode !== 'single' && from > 3 && to < 1.5 && from - to > 2) {
-        // 先 pause 保住音频会话，再在同一事件里切歌（不放定时器，后台定时器会被延迟）
-        if (!el.paused) el._expectedPause = true;
-        try { el.pause(); } catch (_) {}
-        state.currentTime = 0;
-        handleTrackEnd();
-      }
+      tryHandleNaturalLoop(el, from, to);
     });
     el.addEventListener('pause', () => {
       if (!isActiveReal()) return;
@@ -2482,9 +2516,28 @@
         el._lastGoodTime = el.currentTime || 0;
         return;
       }
-      if (el.currentTime > 0.2) clearPlayStallTimer();
-      el._lastGoodTime = el.currentTime || 0;
-      state.currentTime = el.currentTime || 0;
+      const curT = Number(el.currentTime) || 0;
+      if (el._manualSeek) {
+        const dur = Number(el.duration) || 0;
+        const tgt = Number(el._manualSeekTarget);
+        if (dur > 3 && Number.isFinite(tgt) && tgt >= dur - 2 && curT < 2.5) {
+          // 拖到末尾后浏览器静默回绕（无 seeking 事件）：在这里补做自然播完处理
+          el._manualSeek = false;
+          el._manualSeekTarget = null;
+          el._lastGoodTime = dur;
+        } else if (!Number.isFinite(tgt) || Math.abs(curT - tgt) > 2.5) {
+          el._manualSeek = false;
+          el._manualSeekTarget = null;
+          el._lastGoodTime = curT;
+        } else {
+          el._lastGoodTime = curT;
+        }
+      }
+      if (!el._manualSeek && tryHandleNaturalLoop(el, Number(el._lastGoodTime) || 0, curT)) return;
+      if (curT > 3) el._naturalLoopHandled = false;
+      if (curT > 0.2) clearPlayStallTimer();
+      el._lastGoodTime = curT;
+      state.currentTime = curT;
       if (el.duration && isFinite(el.duration)) {
         state.duration = el.duration;
         const cur = getTrackById(state.currentTrackId);
@@ -3199,7 +3252,9 @@
     const srcChanged = el.src !== track.audioUrl;
     if (srcChanged || hardRestart) {
       el._manualSeek = false;
+      el._manualSeekTarget = null;
       el._lastGoodTime = 0;
+      el._naturalLoopHandled = false;
       // 同一元素换源时可能派发旧播放的 pause 事件；标记为换源加载中，
       // 避免被 pause 监听误判成“用户/系统暂停”而把刚切的新歌 UI 打回暂停。
       el._loadingNewSrc = true;
@@ -4264,6 +4319,7 @@
   }
 
   function isCurrentInDaily() {
+    if (state.playContext !== 'daily') return false;
     if (!state.currentTrackId || !state.dailyTracks.length) return false;
     return state.dailyTracks.some(t => t.id === state.currentTrackId);
   }
@@ -4275,6 +4331,7 @@
     if (state.playMode === 'single') {
       if (activeAudio && activeSrc) {
         state.currentTime = 0;
+        activeAudio._lastGoodTime = 0;
         try { activeAudio._manualSeek = true; activeAudio.currentTime = 0; } catch (_) {}
         activeAudio.play().catch(() => playTrack(state.currentTrackId));
         return;
@@ -4304,24 +4361,47 @@
     playTrack(state.queue[prevIdx]);
   }
 
-  // 上一首 / 下一首统一入口：正在播随听流里的歌时按 dailyTracks 顺序走
-  // （不再拿只记录了已播两三首的 queue 循环，否则下一首/上一首会在两首之间来回跳）；
-  // 播放歌单/搜索结果等其它队列时按队列顺序走。
+  function playRandomDailyNext() {
+    const pool = state.dailyTracks.filter(t => t.id !== state.currentTrackId);
+    if (!pool.length) {
+      const only = state.dailyTracks[0];
+      if (only) { state.playContext = 'daily'; state.queue = state.dailyTracks.map(t => t.id); playTrack(only.id, { refreshQueue: true }); }
+      return;
+    }
+    const next = pool[Math.floor(Math.random() * pool.length)];
+    state.playContext = 'daily';
+    state.queue = state.dailyTracks.map(t => t.id);
+    const idx = state.dailyTracks.findIndex(t => t.id === next.id);
+    if (idx >= 0) state.feedIndex = idx;
+    playTrack(next.id, { refreshQueue: true });
+  }
+
+  // 上一首 / 下一首统一入口：仅当播放上下文确实来自随听流时才按 dailyTracks 走；
+  // 歌单/其它队列按自己的 queue 走（即使歌单里的歌碰巧也出现在随听列表里，也不能跳去随听）。
   function playNext() {
     syncTrackIdentityFromAudio();
-    if (isCurrentInDaily() && state.dailyTracks.length > 1) { stepFeed(1, true); return; }
+    const dailyCtx = isCurrentInDaily() && state.dailyTracks.length > 1;
+    if (state.playMode === 'shuffle') {
+      if (dailyCtx) { playRandomDailyNext(); return; }
+      if (state.queue.length > 1) { playQueueNext(); return; }
+      if (state.currentTrackId) { playTrack(state.currentTrackId); return; }
+    }
+    if (dailyCtx) { stepFeed(1, true); return; }
     if (state.queue.length > 1) { playQueueNext(); return; }
-    if (state.dailyTracks.length > 1) { stepFeed(1, true); return; }
+    if (state.playContext === 'daily' && state.dailyTracks.length > 1) { stepFeed(1, true); return; }
     if (state.queue.length === 1 && state.currentTrackId) playTrack(state.queue[0]);
+    else if (state.currentTrackId) playTrack(state.currentTrackId);
   }
 
   function playPrev(force = false) {
     syncTrackIdentityFromAudio();
-    if (isCurrentInDaily() && state.dailyTracks.length > 1) { stepFeed(-1, true); return; }
+    const dailyCtx = isCurrentInDaily() && state.dailyTracks.length > 1;
+    if (dailyCtx) { stepFeed(-1, true); return; }
     if (!force && state.currentTime > 4) { seekTo(0); return; }
     if (state.queue.length > 1) { playQueuePrev(true); return; }
-    if (state.dailyTracks.length > 1) { stepFeed(-1, true); return; }
+    if (state.playContext === 'daily' && state.dailyTracks.length > 1) { stepFeed(-1, true); return; }
     if (state.queue.length === 1 && state.currentTrackId) playTrack(state.queue[0]);
+    else if (state.currentTrackId) playTrack(state.currentTrackId);
   }
 
   function seekTo(sec) {
@@ -4330,6 +4410,8 @@
     const clamped = Math.max(0, Math.min(state.duration || track.duration || 0, sec));
     state.currentTime = clamped;
     if (activeAudio) {
+      activeAudio._lastGoodTime = clamped;
+      activeAudio._manualSeekTarget = clamped;
       try { activeAudio._manualSeek = true; activeAudio.currentTime = clamped; } catch (_) {}
       if (activeAudio._silentPaused) state._silentPauseAt = clamped;
     }
@@ -4387,7 +4469,8 @@
     if (wasCurrent || state.isPlaying) {
       const next = state.dailyTracks[state.feedIndex] || state.dailyTracks[0];
       if (next) {
-        if (!state.queue.includes(next.id)) state.queue.push(next.id);
+        state.playContext = 'daily';
+        state.queue = state.dailyTracks.map(t => t.id);
         showToast('已标记「不想听」，换一首');
         playTrack(next.id, { refreshQueue: true });
         maybePrefetchFeedMore();
@@ -4761,6 +4844,7 @@
     const nextTrack = state.dailyTracks[nextIdx];
     if (!nextTrack) return;
     // 随听上下文队列与完整随听列表保持一致，队列视图和后续上一首/下一首都对得上
+    state.playContext = 'daily';
     state.queue = state.dailyTracks.map(t => t.id);
     if (autoplay) {
       playTrack(nextTrack.id, { refreshQueue: true });
@@ -5819,6 +5903,7 @@
       if (!state.isPlaying || !activeAudio || activeAudio.paused || activeAudio.ended) return;
       const ct = activeAudio.currentTime;
       if (Number.isFinite(ct)) {
+        if (!activeAudio._manualSeek && !activeAudio._silentPaused && tryHandleNaturalLoop(activeAudio, Number(activeAudio._lastGoodTime) || 0, ct)) return;
         state.currentTime = ct;
         const d = activeAudio.duration;
         if (d && isFinite(d) && d > 0) state.duration = d;
@@ -7068,11 +7153,13 @@
       requestAnimationFrame(syncSegLenses);
       persistState();
       state.feedIndex = 0;
+      state.playContext = 'daily';
       state.queue = [];
       buildDailyList().then(() => {
         if (state.feedMode !== nextMode) return;
         const first = state.dailyTracks[0];
         if (first) {
+          state.playContext = 'daily';
           state.queue = state.dailyTracks.map(t => t.id);
           playTrack(first.id, { refreshQueue: true });
         } else if (state.isPlaying) {
@@ -7091,8 +7178,11 @@
         if (state.feedMode !== mode) return;
         const first = state.dailyTracks[0];
         if (first) {
-          state.queue = state.dailyTracks.map(t => t.id);
-          if (state.isPlaying) playTrack(first.id, { refreshQueue: true });
+          if (state.isPlaying) {
+            state.playContext = 'daily';
+            state.queue = state.dailyTracks.map(t => t.id);
+            playTrack(first.id, { refreshQueue: true });
+          }
           else renderFeedCard();
           showToast(mode === 'familiar' ? '已重新打乱你的歌单' : '已换一批新歌');
         }
@@ -7108,7 +7198,8 @@
       if (state.currentTrackId === t.id) {
         openPlayerOverlay('cover');
       } else {
-        if (!state.queue.length || state.queue.every(id => id.startsWith('daily:'))) state.queue = state.dailyTracks.map(x => x.id);
+        state.playContext = 'daily';
+        state.queue = state.dailyTracks.map(x => x.id);
         playTrack(t.id, { refreshQueue: true });
         openPlayerOverlay('cover');
       }
@@ -7143,7 +7234,8 @@
       if (!t) { togglePlayPause(); return; }
       if (state.currentTrackId === t.id) togglePlayPause();
       else {
-        if (!state.queue.length || state.queue.every(id => id.startsWith('daily:'))) state.queue = state.dailyTracks.map(x => x.id);
+        state.playContext = 'daily';
+        state.queue = state.dailyTracks.map(x => x.id);
         playTrack(t.id, { refreshQueue: true });
       }
     });
@@ -7152,8 +7244,11 @@
     $('feed-mode-btn')?.addEventListener('click', cyclePlayMode);
     $('feed-expand-btn')?.addEventListener('click', () => {
       const t = getActiveFeedTrack();
-      if (!state.currentTrackId && t) playTrack(t.id, { openPlayer: true });
-      else openPlayerOverlay('cover');
+      if (!state.currentTrackId && t) {
+        state.playContext = 'daily';
+        state.queue = state.dailyTracks.map(x => x.id);
+        playTrack(t.id, { openPlayer: true });
+      } else openPlayerOverlay('cover');
     });
     $('feed-fav-btn')?.addEventListener('click', () => {
       const t = getActiveFeedTrack();
@@ -7165,7 +7260,11 @@
     });
     $('feed-lyrics-btn')?.addEventListener('click', () => {
       const t = getActiveFeedTrack();
-      if (!state.currentTrackId && t) playTrack(t.id, { openPlayer: true });
+      if (!state.currentTrackId && t) {
+        state.playContext = 'daily';
+        state.queue = state.dailyTracks.map(x => x.id);
+        playTrack(t.id, { openPlayer: true });
+      }
       openPlayerOverlay('lyrics');
     });
     $('dock-lyrics')?.addEventListener('click', () => {
@@ -7583,6 +7682,7 @@
         const pid = playPl.dataset.playPl || state.activePlaylistId;
         const pl = state.playlists.find(p => p.id === pid);
         if (pl && pl.tracks.length) {
+          state.playContext = 'playlist';
           state.queue = [...pl.tracks];
           playTrack(pl.tracks[0], { refreshQueue: true, openPlayer: !!playPl.closest('#pl-detail-screen') });
         }
@@ -7624,22 +7724,26 @@
       if (retry) { delete state.apiCache[state.searchQuery.trim()]; runSearch(); return; }
       const daily = e.target.closest('[data-play-daily]');
       if (daily) {
-        if (!state.queue.length || state.queue.every(id => id.startsWith('daily:'))) {
-          state.queue = state.dailyTracks.map(t => t.id);
-        }
+        state.playContext = 'daily';
+        state.queue = state.dailyTracks.map(t => t.id);
         playTrack(daily.dataset.playDaily, { openPlayer: true, refreshQueue: true });
         return;
       }
       const plRow = e.target.closest('#pl-detail-screen [data-play-track]');
       if (plRow) {
         const activePl = state.playlists.find(p => p.id === state.activePlaylistId);
+        state.playContext = 'playlist';
         if (activePl && activePl.tracks.length) state.queue = [...activePl.tracks];
         playTrack(plRow.dataset.playTrack, { refreshQueue: true, openPlayer: true });
         return;
       }
       const row = e.target.closest('[data-play-track]');
       if (row) {
-        if (row.closest('#drawer-queue-list') && state.queueDrawerOpen) toggleQueueDrawer(false);
+        if (row.closest('#drawer-queue-list')) {
+          if (state.queueDrawerOpen) toggleQueueDrawer(false);
+        } else {
+          state.playContext = 'queue';
+        }
         playTrack(row.dataset.playTrack);
       }
     });
