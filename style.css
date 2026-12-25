@@ -1138,7 +1138,7 @@ html[data-appearance="light"] .toast.lg-surface { background: rgba(255, 255, 255
   .mini-wrap { left: 50%; width: min(440px, calc(100vw - 20px)); bottom: calc(68px + var(--safe-bottom)); }
   .mobile-dock { display: block; }
   .dock__inner { touch-action: pan-y; }
-  .toast { top: calc(62px + var(--safe-top)); bottom: auto; transform: translate3d(-50%, -12px, 0) scale(.96); }
+  .toast, .toast.lg-surface { top: calc(62px + var(--safe-top)); bottom: auto; transform: translate3d(-50%, -12px, 0) scale(.96); }
   .toast.show { transform: translate3d(-50%, 0, 0) scale(1); }
 
   /* —— 移动端全屏播放器：单列 iOS Now Playing —— */
@@ -1249,7 +1249,7 @@ html.platform-android .player-art-bg::before, html.platform-android .player-art-
   html.platform-android .dock__inner { border-radius: 20px 20px 0 0; border-left: 0; border-right: 0; border-bottom: 0; border-top: 1px solid rgba(255, 255, 255, 0.1); padding: 6px 8px calc(6px + var(--and-bottom)); }
   html.platform-android .dock__lens { top: 6px; bottom: calc(6px + var(--and-bottom)); left: 8px; width: calc((100% - 16px) / 3); border-radius: 16px; }
   html.platform-android .mini-wrap { left: 10px; right: 10px; width: auto; transform: none; bottom: calc(68px + var(--and-bottom)); }
-  html.platform-android .toast { top: calc(62px + var(--and-top)); bottom: auto; }
+  html.platform-android .toast, html.platform-android .toast.lg-surface { top: calc(62px + var(--and-top)); bottom: auto; }
   html.platform-android .player-header { padding: calc(10px + var(--and-top)) 14px 2px; }
   html.platform-android .player-body { padding-bottom: calc(12px + var(--and-bottom)); }
 }
@@ -1786,4 +1786,26 @@ html.perf-lite .ios-install-tip { -webkit-backdrop-filter: blur(10px) !important
     -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
     border: 0; box-shadow: none;
   }
+}
+
+
+/* 队列抽屉必须盖在播放页（z70）/歌单详情（z72）之上，否则从播放页点队列按钮看不到任何反应 */
+#queue-drawer-backdrop { z-index: 75; }
+#queue-drawer { z-index: 76; }
+
+/* iOS 独立模式：播放页 / 歌单详情顶部与状态栏衔接的无缝渐变（状态栏底色 --top-atmos → 页面背景），
+   消除状态栏下沿和播放页封面模糊背景之间的横向硬边；从页面第 0 像素起与状态栏完全同色。 */
+html.platform-ios.ios-standalone #player-screen::after,
+html.platform-ios.ios-standalone #pl-detail-screen::after {
+  content: ""; position: absolute; left: 0; right: 0; top: 0; z-index: 2; pointer-events: none;
+  height: calc(118px + var(--ios-top, 0px));
+  background-image: linear-gradient(180deg,
+    rgba(var(--top-atmos-rgb), 1) 0,
+    rgba(var(--top-atmos-rgb), 1) 14px,
+    rgba(var(--top-atmos-rgb), .96) 28px,
+    rgba(var(--top-atmos-rgb), .84) 46px,
+    rgba(var(--top-atmos-rgb), .64) 66px,
+    rgba(var(--top-atmos-rgb), .40) 86px,
+    rgba(var(--top-atmos-rgb), .18) 104px,
+    rgba(var(--top-atmos-rgb), 0) 118px);
 }

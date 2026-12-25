@@ -3,8 +3,8 @@
 
   const STORE_KEY = 'noir-luxe-ios27-v5';
   const CACHE_SCHEMA = 11;
-  const CLIENT_VERSION = '2026.12.25.43';
-  const CLIENT_BUILD = 2026122543;
+  const CLIENT_VERSION = '2026.12.25.44';
+  const CLIENT_BUILD = 2026122544;
   const PROMPTED_UPDATE_KEY = 'noir-last-prompted-update';
   const PLAYBACK_KEY = 'sonora_playback_v1';
   const IOS_INSTALL_KEY = 'sonora_ios_install_tip_v1';
@@ -5188,7 +5188,6 @@
       $('pl-detail-bg').style.backgroundImage = bg ? `url("${bg}")` : 'none';
     }
     if ($('pl-detail-play-all')) $('pl-detail-play-all').disabled = !tracks.length;
-    if ($('pl-detail-shuffle')) $('pl-detail-shuffle').disabled = !tracks.length;
     if ($('pl-detail-tracks')) {
       $('pl-detail-tracks').innerHTML = tracks.length
         ? tracks.map(t => trackRowHTML(t)).join('')
@@ -5728,7 +5727,7 @@
     if ($('feed-mode-icon')) $('feed-mode-icon').innerHTML = modeIcons[state.playMode] || modeIcons.list;
     const modeLabels = { list: '列表循环', single: '单曲循环', shuffle: '随机播放' };
     const modeLabel = modeLabels[state.playMode] || '列表循环';
-    if ($('mode-button')) $('mode-button').title = modeLabel;
+    if ($('mode-button')) { $('mode-button').title = modeLabel; $('mode-button').setAttribute('aria-label', `播放模式：${modeLabel}`); }
     if ($('feed-mode-btn')) $('feed-mode-btn').title = modeLabel;
     if ($('drawer-mode-btn')) $('drawer-mode-btn').textContent = modeLabel;
     if ($('pl-detail-mode-btn')) $('pl-detail-mode-btn').textContent = modeLabel;
@@ -5751,7 +5750,6 @@
         : `${srcName}${qSuffix}`;
     }
     if ($('player-cover')) $('player-cover').innerHTML = coverImgHtml(track, true);
-    if ($('player-seek')) $('player-seek').style.setProperty('--p', '0%');
     updateInlineLyrics(track, false);
     setAmbientArt(track.coverUrl);
     updateRootAmbientTone(track.coverUrl);
@@ -7617,17 +7615,6 @@
         enterRenameMode();
         return;
       }
-      if (e.target.closest('#pl-detail-shuffle')) {
-        const pl = state.playlists.find(p => p.id === state.activePlaylistId);
-        if (pl && pl.tracks.length) {
-          state.queue = [...pl.tracks];
-          state.playMode = 'shuffle';
-          persistState();
-          playTrack(pl.tracks[Math.floor(Math.random() * pl.tracks.length)], { refreshQueue: true, openPlayer: true });
-          renderTransportUI();
-        }
-        return;
-      }
       if (e.target.closest('#retry-lyrics-btn')) {
         const cur = getTrackById(state.currentTrackId);
         if (cur) fetchLyricsForTrack(cur, true);
@@ -7651,7 +7638,10 @@
         return;
       }
       const row = e.target.closest('[data-play-track]');
-      if (row) playTrack(row.dataset.playTrack);
+      if (row) {
+        if (row.closest('#drawer-queue-list') && state.queueDrawerOpen) toggleQueueDrawer(false);
+        playTrack(row.dataset.playTrack);
+      }
     });
 
     document.addEventListener('keydown', e => {

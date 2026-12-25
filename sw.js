@@ -1,5 +1,5 @@
 /* 声匣 · SONORA PWA Service Worker：HTML/CSS/JS 网络优先自动热更，图标/曲库静态资源缓存优先 */
-const CACHE = 'sonora-shell-v46';
+const CACHE = 'sonora-shell-v47';
 const SHELL = [
   './',
   './index.html',
