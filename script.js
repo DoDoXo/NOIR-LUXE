@@ -3,8 +3,8 @@
 
   const STORE_KEY = 'noir-luxe-ios27-v5';
   const CACHE_SCHEMA = 11;
-  const CLIENT_VERSION = '2026.12.25.46';
-  const CLIENT_BUILD = 2026122546;
+  const CLIENT_VERSION = '2026.12.26.47';
+  const CLIENT_BUILD = 2026122647;
   const PROMPTED_UPDATE_KEY = 'noir-last-prompted-update';
   const PLAYBACK_KEY = 'sonora_playback_v1';
   const IOS_INSTALL_KEY = 'sonora_ios_install_tip_v1';
@@ -793,6 +793,7 @@
     if (track._titleExpanded) prev._titleExpanded = true;
     if (track._upgradingShortPreview) prev._upgradingShortPreview = true;
     if (track._fullUpgradeExhausted) prev._fullUpgradeExhausted = true;
+    if (track._titleFallbackNotified) prev._titleFallbackNotified = true;
     if (track.lyrics && (!prev.lyrics || !prev.lyrics.length)) prev.lyrics = track.lyrics;
     return prev;
   }
@@ -993,6 +994,11 @@
   function primaryArtistKey(artist) {
     const first = String(artist || '').split(/[\/,&、，xX×]|feat\.?/i)[0] || artist;
     return foldText(first);
+  }
+
+  // 拆分多歌手并逐个归一化（如「张雨生/王杰/姚可杰」→ ['张雨生','王杰','姚可杰']）
+  function splitArtistKeys(artist) {
+    return String(artist || '').split(/[\/,&、，]|feat\.?/i).map(x => foldText(x)).filter(x => x && x !== '未知歌手' && x !== '自动匹配歌手');
   }
 
   function coverDataUri(label) {
@@ -2853,16 +2859,16 @@
   }
 
   // 单飞去重：同一首歌正在解析时，预加载与切歌共用同一个 Promise，避免重复请求与重复等待
-  function resolveTrackMedia(track, checkToken = null, forceResolve = false, rejectPreviewsOnly = false) {
+  function resolveTrackMedia(track, checkToken = null, forceResolve = false, rejectPreviewsOnly = false, allowArtistFallback = true) {
     if (!track || !track.isRemote) return Promise.resolve(track?.audioUrl || '');
     if (forceResolve) {
       track._resolvePromise = null;
-      return _resolveTrackMediaCore(track, null, true, rejectPreviewsOnly);
+      return _resolveTrackMediaCore(track, null, true, rejectPreviewsOnly, allowArtistFallback);
     }
     if (track._resolvePromise) {
-      return track._resolvePromise.then(url => (url ? url : _resolveTrackMediaCore(track, checkToken, false, rejectPreviewsOnly).catch(() => '')));
+      return track._resolvePromise.then(url => (url ? url : _resolveTrackMediaCore(track, checkToken, false, rejectPreviewsOnly, allowArtistFallback).catch(() => '')));
     }
-    const p = _resolveTrackMediaCore(track, checkToken, false, rejectPreviewsOnly).finally(() => {
+    const p = _resolveTrackMediaCore(track, checkToken, false, rejectPreviewsOnly, allowArtistFallback).finally(() => {
       if (track._resolvePromise === p) track._resolvePromise = null;
     });
     track._resolvePromise = p;
@@ -2873,7 +2879,7 @@
     return /伴奏|纯音乐|instrumental|karaoke|卡拉ok|消音|铃声|片段|串烧|dj版/i.test(String(title || ''));
   }
 
-  async function _resolveTrackMediaCore(track, checkToken = null, forceResolve = false, rejectPreviewsOnly = false) {
+  async function _resolveTrackMediaCore(track, checkToken = null, forceResolve = false, rejectPreviewsOnly = false, allowArtistFallback = true) {
     if (!track || !track.isRemote) return track?.audioUrl || '';
     const nowSec = Math.floor(Date.now() / 1000);
     const freshResolved = track._resolvedAt && (Date.now() - track._resolvedAt < 20 * 60 * 1000);
@@ -2886,6 +2892,28 @@
     }
     if (forceResolve) track.audioUrl = '';
     if (!Array.isArray(track.candidates)) track.candidates = [];
+
+    // 给已有候选也标好歌手层级（完整原唱=0，仅原曲其他成员=1，同曲其他歌手/翻唱=2）。
+    // 搜索合并时偶尔会把同姓歌手的同曲版本放进同一组候选；不标层级的话翻唱可能抢先出声。
+    const trackArtistKeys = splitArtistKeys(track.artist);
+    const trackPrimaryKey = primaryArtistKey(track.artist);
+    if (trackArtistKeys.length) {
+      const eqArtistKey = (x, y) => x === y || (y.length >= 2 && x.includes(y)) || (x.length >= 2 && y.includes(x));
+      track.candidates.forEach(c => {
+        if (!c) return;
+        const cks = splitArtistKeys(c.artist);
+        if (!cks.length) return;
+        if (trackPrimaryKey && cks.some(ck => eqArtistKey(ck, trackPrimaryKey))) {
+          c._artistTier = 0; c._artistFallback = false; delete c._titleFallback;
+        } else if (cks.some(ck => trackArtistKeys.some(ak => eqArtistKey(ck, ak)))) {
+          c._artistTier = 1; c._artistFallback = true;
+          if (!c._titleFallback) c._titleFallback = { origArtist: track.artist || '', candArtist: c.artist || '' };
+        } else {
+          c._artistTier = 2; c._artistFallback = true;
+          if (!c._titleFallback) c._titleFallback = { origArtist: track.artist || '', candArtist: c.artist || '' };
+        }
+      });
+    }
 
     const mainArtist = String(track.artist || '').split(/[\/,&、，]|feat\.?/i)[0].trim();
     // 搜索时用去掉括号后缀的主歌名（如「等归人 (年轮中又见草木深)」→「等归人」），
@@ -2914,7 +2942,7 @@
           track.lyricsState = parsedObj.synced ? 'synced' : 'plain';
         }
       }
-      if (cand._titleFallback && !track._titleFallbackNotified) {
+      if (cand._titleFallback && !track._titleFallbackNotified && track.id === state.currentTrackId && state.isPlaying) {
         track._titleFallbackNotified = true;
         const who = cand._titleFallback.candArtist ? `${cand._titleFallback.candArtist}版本` : '同曲其他版本';
         setTimeout(() => { try { showToast(`原唱音源暂不可用，已为你播放同曲的${who}`); } catch (_) {} }, 0);
@@ -2994,6 +3022,24 @@
       if (res && res.url) { applyCandidate(res.cand, res.url); return true; }
       return false;
     };
+    // 原唱/同歌手候选优先：先只竞速同歌手版本，全部失败才轮到同曲其他歌手版本。
+    // 不能把原唱和翻唱放在同一轮竞速里——汽水翻唱往往比网易云原唱先返回，会“点张雨生播成别人”。
+    const tryApplyPreferred = async (pool, timeout = 6000) => {
+      const arr = (pool || []).filter(c => c && !c._bad && !c._isShortPreview && c.source !== 'apple' && c.source !== 'joox');
+      const tierOf = c => (c._artistTier === 1) ? 1 : (c._artistFallback ? 2 : 0);
+      const t0 = arr.filter(c => tierOf(c) === 0); // 含主唱（完整原唱/合唱版）
+      const t1 = arr.filter(c => tierOf(c) === 1); // 仅含原曲其他成员（如单人独唱版）
+      const t2 = arr.filter(c => tierOf(c) === 2); // 同曲其他歌手翻唱
+      if (t0.length && await tryApplyFull(t0, timeout)) return true;
+      if (checkAborted()) return false;
+      // 预热阶段（allowArtistFallback=false）绝不把其他成员独唱/翻唱写进曲目并当成原唱；
+      // 只有用户真正点了播放 / 自动切到这首歌时，完整原唱确实不可用才逐级降级并提示。
+      if (!allowArtistFallback) return false;
+      if (t1.length && await tryApplyFull(t1, Math.min(timeout, 4500))) return true;
+      if (checkAborted()) return false;
+      if (t2.length && await tryApplyFull(t2, Math.min(timeout, 4000))) return true;
+      return false;
+    };
 
     const expandCandidates = async (titleOnly = false) => {
       if (titleOnly) {
@@ -3016,10 +3062,15 @@
       if (checkAborted()) return false;
       const tKey = foldText(track.title);
       const aKey = primaryArtistKey(track.artist);
-      const origArtists = String(track.artist || '').split(/[\/,&、，]|feat\.?/i).map(primaryArtistKey).filter(x => x && x !== '未知歌手' && x !== '自动匹配歌手');
-      const isArtistMatch = m => !aKey || !m._aKey || m._aKey.includes(aKey) || aKey.includes(m._aKey) ||
-        origArtists.some(ak => ak && (m._aKey.includes(ak) || ak.includes(m._aKey))) ||
-        (aKey.length >= 2 && m._aKey.length >= 2 && aKey[0] === m._aKey[0]);
+      const origArtists = splitArtistKeys(track.artist);
+      // 多歌手合唱曲（如「张雨生/王杰/姚可杰/邰正宵」）只要候选里任意一位与曲目任意一位歌手匹配，
+      // 就算同一版本；不能只看第一位，否则「王杰/张雨生/…」会被误判成翻唱。
+      const isArtistMatch = m => {
+        if (!origArtists.length) return true;
+        const cks = splitArtistKeys(m.artist || '');
+        if (!cks.length) return true;
+        return cks.some(ck => origArtists.some(ak => ck === ak || (ak.length >= 2 && ck.includes(ak)) || (ck.length >= 2 && ak.includes(ck))));
+      };
       const isFuzzyTitleMatch = m => {
         if (m._tKey === tKey) return true;
         if (!tKey || !m._tKey || !isArtistMatch(m)) return false;
@@ -3049,10 +3100,26 @@
         (g.candidates || []).forEach(c => {
           const k = `${c.source}:${c.sourceId}`;
           if (existingKeys.has(k) || c.source === 'apple' || isLikelyInstrumentalTitle(c.title || track.title)) return;
-          if (aKey) {
-            const ck = primaryArtistKey(c.artist || g.artist || '');
-            if (ck && !ck.includes(aKey) && !aKey.includes(ck)) {
-              c._titleFallback = { origArtist: track.artist || '', candArtist: c.artist || g.artist || '' };
+          if (origArtists.length) {
+            const cks = splitArtistKeys(c.artist || g.artist || '');
+            if (cks.length) {
+              const eq = (x, y) => x === y || (y.length >= 2 && x.includes(y)) || (x.length >= 2 && y.includes(x));
+              const hasPrimary = aKey && cks.some(ck => eq(ck, aKey));
+              const hasAnyMember = cks.some(ck => origArtists.some(ak => eq(ck, ak)));
+              if (hasPrimary || aKey === '') {
+                c._artistTier = 0;
+                c._artistFallback = false;
+              } else if (hasAnyMember) {
+                // 原曲是多歌手合唱，但候选只有其中另一位成员（如点「张雨生/王杰/…」却只有姚可杰独唱）：
+                // 排在完整原唱之后、纯翻唱之前，播放时也提示版本。
+                c._artistTier = 1;
+                c._artistFallback = true;
+                c._titleFallback = { origArtist: track.artist || '', candArtist: c.artist || g.artist || '' };
+              } else {
+                c._artistTier = 2;
+                c._artistFallback = true;
+                c._titleFallback = { origArtist: track.artist || '', candArtist: c.artist || g.artist || '' };
+              }
             }
           }
           existingKeys.add(k);
@@ -3093,7 +3160,7 @@
     const isFastCand = c => c && (c.source === 'netease' || c.source === 'qishui');
     if (existing.length && existing.some(isFastCand)) {
       if (!track._expanded) expandP = expandCandidates(false).catch(() => false);
-      if (await tryApplyFull(existing, 6000)) return track.audioUrl;
+      if (await tryApplyPreferred(existing, 6000)) return track.audioUrl;
       if (checkAborted()) return '';
     } else if (existing.length) {
       // 只有 QQ/JOOX 等慢源或风控源：不再先等「歌名+歌手」精确补源（多数搜不到同歌手版本，白等 3~4 秒），
@@ -3106,14 +3173,14 @@
       }
       if (checkAborted()) return '';
       const pool = [...(added0 || []), ...existing];
-      if (pool.length && await tryApplyFull(pool, 6000)) return track.audioUrl;
+      if (pool.length && await tryApplyPreferred(pool, 6000)) return track.audioUrl;
       if (checkAborted()) return '';
     }
 
     // 2) 等待后台补源完成（快源分支）、再解析新增候选
     const added = expandP ? await expandP : false;
     if (checkAborted()) return '';
-    if (added && added.length && await tryApplyFull(added, 6000)) return track.audioUrl;
+    if (added && added.length && await tryApplyPreferred(added, 6000)) return track.audioUrl;
     if (checkAborted()) return '';
 
     // 3) 同歌名兜底搜索：第一轮全是不可播/伴奏/缺源时，再按歌名找同曲完整版
@@ -3121,12 +3188,12 @@
       let added2 = null;
       try { added2 = await expandCandidates(true); } catch (_) {}
       if (checkAborted()) return '';
-      if (added2 && added2.length && await tryApplyFull(added2, 6000)) return track.audioUrl;
+      if (added2 && added2.length && await tryApplyPreferred(added2, 6000)) return track.audioUrl;
       if (checkAborted()) return '';
     }
 
     // 4) 原生安卓 B 站 192k M4A 兜底（在降级为试听之前）
-    if (isNativeApp()) {
+    if (isNativeApp() && allowArtistFallback) {
       const biliCand = await resolveBiliNativeFallback(track);
       if (checkAborted()) return '';
       if (biliCand && biliCand.audioUrl) {
@@ -3139,7 +3206,7 @@
 
     // 4.5) JOOX 最后兜底：不稳定的代理源不作为常规首选，只有其它完整版源都失败才试一次
     const jooxCands = track.candidates.filter(c => c && c.source === 'joox' && !c._bad && !c._isShortPreview);
-    if (jooxCands.length && !resolvedSafe(track)) {
+    if (allowArtistFallback && jooxCands.length && !resolvedSafe(track)) {
       const jooxRes = await raceCandidates(jooxCands, 3500, false, 0, true);
       if (checkAborted()) return '';
       if (jooxRes && !jooxRes.isPrev) { applyCandidate(jooxRes.cand, jooxRes.url); registerRemote(track); return track.audioUrl; }
@@ -3148,12 +3215,12 @@
 
     // 5) Apple 试听兜底
     const appleCands = track.candidates.filter(c => c && c.source === 'apple' && !c._bad && !c._isShortPreview);
-    if (!previewFallback && appleCands.length) {
+    if (allowArtistFallback && !previewFallback && appleCands.length) {
       const appleRes = await raceCandidates(appleCands, 3000, true);
       if (appleRes) previewFallback = appleRes;
     }
 
-    if (!resolvedSafe(track) && previewFallback && !rejectPreviewsOnly) {
+    if (!resolvedSafe(track) && previewFallback && !rejectPreviewsOnly && allowArtistFallback) {
       track._fullUpgradeExhausted = true;
       applyCandidate(previewFallback.cand, previewFallback.url);
     }
@@ -3177,7 +3244,7 @@
       // 正在播放的当前曲目即使临近过期也不清空原 URL（避免正在唱的歌被中途重置），只刷新后面的歌
       if (ready && t.id === state.currentTrackId) return;
       setTimeout(() => {
-        resolveTrackMedia(t, null, false).catch(() => {});
+        resolveTrackMedia(t, null, false, false, false).catch(() => {});
       }, idx * 35);
     });
   }
@@ -3259,7 +3326,7 @@
         const exp = Number(nextTrack.feedExpireAt || 0);
         const expiring = exp > 0 && exp <= nowSec + 90;
         const ready = nextTrack.audioUrl && !isDeadUrl(nextTrack.audioUrl) && !isUnsupportedAudioUrl(nextTrack.audioUrl, nextTrack.qualityTag) && !expiring;
-        const runner = ready ? Promise.resolve(nextTrack.audioUrl) : resolveTrackMedia(nextTrack, null, false).catch(() => '');
+        const runner = ready ? Promise.resolve(nextTrack.audioUrl) : resolveTrackMedia(nextTrack, null, false, false, false).catch(() => '');
         if (ready && nextTrack === primary) prefetchAudioWarm(nextTrack.audioUrl);
         runner.then(url => {
           if (!url) return;
