@@ -1,6 +1,6 @@
 {
-  "version": "2026.12.25.45",
-  "build": 2026122545,
+  "version": "2026.12.25.46",
+  "build": 2026122546,
   "nativeBuild": 8,
   "apkUrl": "https://api.noirluxe.dpdns.org/apk/latest.apk",
   "apkFallbackUrls": [
@@ -8,6 +8,6 @@
     "https://wget.la/https://github.com/DoDoXo/NOIR-LUXE/releases/download/latest/NOIR-LUXE-android.apk",
     "https://github.com/DoDoXo/NOIR-LUXE/releases/download/latest/NOIR-LUXE-android.apk"
   ],
-  "notes": "修复三种循环播放模式与歌单切歌上下文（v45）：①列表循环播完/拖到最末尾不再重播同一首——重写自然回绕检测，seeking/timeupdate/帧循环三处都在覆盖上一采样点前判断回绕（兼容 WebKit loop=true 不派发 seeking 或 timeupdate 先到的情况），并正确区分“手动拖到末尾”与普通拖动；②单曲循环只重播当前曲、随机播放每次随机换一首（随听流与歌单都生效，之前随听模式下的“随机播放”实际是顺序下一首）；③歌单播放引入显式播放上下文，歌单里的歌即使碰巧也在随听列表里，上一首/下一首/自动切歌也只按歌单顺序走，不会跳到随听列表或把队列覆盖成随听队列；④刷新/重开后恢复播放会保留歌单队列与上下文，不再被每日随听列表替换。保留 v44 界面修复与 v43 锁屏修复。",
+  "notes": "修复音源与自动连播（v46）：①音源解析提速与兜底——网易云新增 Meting 双节点链路（优先完整 320k MP3、过滤 30 秒试听）、汽水 M4A 与网易云并发竞速，QQ 风控时快速跳过，JOOX 不再参与常规竞速只在最后兜底，修复点歌后一直搜源/停在 0:00/停在“已切换至QQ音乐”；②修复曲目对象被 registerRemote 复制导致界面与正在播放的音源状态分叉（重复搜源、暂停/播放读到空 URL、进度异常）；③搜索结果默认过滤伴奏/纯音乐/铃声/DJ版等非原曲版本，补源不再拿无关歌曲凑数，同曲不同歌手版本会明确提示；④下一首提前解析音源并预热开头 768KB，上一首播完自动无缝接播下一首，不用再手动点；⑤保留 v45 三种循环/歌单上下文与 v44 播放页界面修复。",
   "apkRequired": true
 }

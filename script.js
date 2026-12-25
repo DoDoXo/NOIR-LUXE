@@ -3,8 +3,8 @@
 
   const STORE_KEY = 'noir-luxe-ios27-v5';
   const CACHE_SCHEMA = 11;
-  const CLIENT_VERSION = '2026.12.25.45';
-  const CLIENT_BUILD = 2026122545;
+  const CLIENT_VERSION = '2026.12.25.46';
+  const CLIENT_BUILD = 2026122546;
   const PROMPTED_UPDATE_KEY = 'noir-last-prompted-update';
   const PLAYBACK_KEY = 'sonora_playback_v1';
   const IOS_INSTALL_KEY = 'sonora_ios_install_tip_v1';
@@ -237,6 +237,9 @@
           delete t._failoverCount;
           delete t._reexpandedMissing;
           delete t._upgradingShortPreview;
+          // 每次冷启动都允许重新补齐缺失平台/同歌名兜底，避免上次失败后 _expanded=true 永久锁死
+          delete t._expanded;
+          delete t._titleExpanded;
           const badIosFlac = iosNow && (/\.flac(\?|$)/i.test(String(t.audioUrl || '')) || /\bflac\b/i.test(String(t.qualityTag || '')));
           if (needAudioReset || badIosFlac) {
             t.audioUrl = '';
@@ -748,8 +751,50 @@
   }
 
   function registerRemote(track) {
-    if (!track || !track.id) return;
-    state.remote[track.id] = Object.assign({}, state.remote[track.id] || {}, track);
+    if (!track || !track.id) return track;
+    const prev = state.remote[track.id];
+    if (!prev) { state.remote[track.id] = track; return track; }
+    if (prev === track) return prev;
+    // 关键：同一个 id 永远复用 state.remote 里已有的对象引用。
+    // 旧实现每次 registerRemote 都 Object.assign({}, ...) 生成新对象：补源/解析逻辑改的是播放中的旧对象，
+    // 而 getTrackById 拿到的是新建副本（audioUrl 为空），会出现「后台已有音源但界面以为没有」→ 反复搜源、
+    // 暂停/播放读到空 URL、进度不走等假死问题。这里改为在原对象上合并字段。
+    ['title','artist','subtitle','album','tag','duration','_expectedDuration','isDaily','isRemote','note'].forEach(k => {
+      if ((prev[k] === undefined || prev[k] === null || prev[k] === '') && track[k] !== undefined && track[k] !== null && track[k] !== '') prev[k] = track[k];
+    });
+    if ((!prev.coverUrl || /picsum|placehold|default/i.test(prev.coverUrl)) && track.coverUrl) prev.coverUrl = track.coverUrl;
+    if (track.feedExpireAt && (!prev.feedExpireAt || Number(track.feedExpireAt) > Number(prev.feedExpireAt))) prev.feedExpireAt = track.feedExpireAt;
+    if (Array.isArray(track.candidates) && track.candidates.length) {
+      if (!Array.isArray(prev.candidates)) prev.candidates = [];
+      track.candidates.forEach(c => {
+        if (!c) return;
+        const old = prev.candidates.find(o => o && o.source === c.source && String(o.sourceId || '') === String(c.sourceId || ''));
+        if (old) {
+          Object.keys(c).forEach(k => {
+            if ((old[k] === undefined || old[k] === null || old[k] === '') && c[k] !== undefined && c[k] !== null && c[k] !== '') old[k] = c[k];
+          });
+          return;
+        }
+        if (!prev.candidates.some(o => o && o.audioUrl && c.audioUrl && o.audioUrl === c.audioUrl)) prev.candidates.push(c);
+      });
+    }
+    const curHasUrl = prev.id === state.currentTrackId && !!prev.audioUrl && !isDeadUrl(prev.audioUrl);
+    if (!curHasUrl && (!prev.audioUrl || isDeadUrl(prev.audioUrl)) && track.audioUrl && !isDeadUrl(track.audioUrl)) {
+      prev.audioUrl = track.audioUrl;
+      if (track.qualityTag) prev.qualityTag = track.qualityTag;
+      if (track.source) prev.source = track.source;
+      if (track.sourceName) prev.sourceName = track.sourceName;
+      if (track._resolvedAt) prev._resolvedAt = track._resolvedAt;
+    }
+    ['qualityTag','source','sourceName','_resolvedAt','_resolvedBy','_resolvedServer','lyrics','lyricsState','activeCandidateIndex'].forEach(k => {
+      if ((prev[k] === undefined || prev[k] === null || prev[k] === '') && track[k] !== undefined && track[k] !== null && track[k] !== '') prev[k] = track[k];
+    });
+    if (track._expanded) prev._expanded = true;
+    if (track._titleExpanded) prev._titleExpanded = true;
+    if (track._upgradingShortPreview) prev._upgradingShortPreview = true;
+    if (track._fullUpgradeExhausted) prev._fullUpgradeExhausted = true;
+    if (track.lyrics && (!prev.lyrics || !prev.lyrics.length)) prev.lyrics = track.lyrics;
+    return prev;
   }
 
   function getTrackById(id) {
@@ -829,6 +874,23 @@
   function isUnsupportedAudioUrl(u, qualityTag = '') {
     if (!isIOSClient()) return false;
     return isFlacUrl(u) || /\bflac\b/i.test(String(qualityTag || ''));
+  }
+
+  async function probeMediaUrl(url, timeout = 2600) {
+    if (!url || !/^https?:/i.test(String(url))) return false;
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), timeout);
+    try {
+      const r = await fetch(url, { method: 'HEAD', headers: { Range: 'bytes=0-1' }, signal: ctrl.signal, redirect: 'follow', referrerPolicy: 'no-referrer' });
+      clearTimeout(timer);
+      if (!r || (r.status !== 200 && r.status !== 206)) return false;
+      const ct = String(r.headers.get('content-type') || '').toLowerCase();
+      if (ct && /text\/html|application\/json/.test(ct)) return false;
+      return true;
+    } catch (_) {
+      clearTimeout(timer);
+      return false;
+    }
   }
 
   // Normalize Traditional/Simplified & strip brackets so identical songs ALWAYS merge across QQ/JOOX/Qishui/NetEase
@@ -1136,7 +1198,7 @@
     const tid = cand.meta?.trackId || cand.sourceId;
     const reqQuality = isIOSClient() ? '320' : state.quality;
     try {
-      const d = await fetchJSON(`${base}/download/url?${new URLSearchParams({ track_id: tid, quality: reqQuality })}`, 7000, qishuiHeaders());
+      const d = await fetchJSON(`${base}/download/url?${new URLSearchParams({ track_id: tid, quality: reqQuality })}`, 5000, qishuiHeaders());
       const info = d?.data || d || {};
       const url = info.url || info.play_url || '';
       if (url && !isUnsupportedAudioUrl(url, info.quality || info.format || '')) {
@@ -1157,7 +1219,7 @@
         const j = await res.json();
         if (j?.lyric?.content) cand.rawLrc = j.lyric.content;
         const vm = j?.track_player?.video_model ? JSON.parse(j.track_player.video_model) : null;
-        const list = (vm?.video_list || []).filter(v => v.main_url || v.backup_url);
+        const list = (vm?.video_list || []).filter(v => (v.main_url || v.backup_url) && !isUnsupportedAudioUrl(v.main_url || v.backup_url, v?.video_meta?.vtype || ''));
         const chosen = list[list.length - 1];
         if (chosen) {
           cand.audioUrl = toHttps(chosen.main_url || chosen.backup_url);
@@ -1167,10 +1229,10 @@
       } catch (_) {}
     }
     try {
-      const d2 = await fetchJSON(`${base}/song/detail?${new URLSearchParams({ track_id: tid })}`, 7000, qishuiHeaders());
+      const d2 = await fetchJSON(`${base}/song/detail?${new URLSearchParams({ track_id: tid })}`, 4500, qishuiHeaders());
       const info = d2?.data || d2 || {};
       const url = info.url || info.audio_url || info.play_url || '';
-      if (url) {
+      if (url && !isUnsupportedAudioUrl(url, info.quality || info.format || '')) {
         cand.audioUrl = toHttps(url);
         cand.preview = !!info.preview || /试听/.test(info.quality || '');
         cand.qualityTag = info.quality || info.format || '高音质';
@@ -1248,19 +1310,91 @@
     return [];
   }
 
+  const NETEASE_METING_ENDPOINTS = ['https://api.qijieya.cn/meting/', 'https://api.injahow.cn/meting/'];
+  const metingCache = new Map();
+  const metingInFlight = new Map();
+
+  function probeMetingEndpoint(endpoint, id, timeout = 2800) {
+    const metingUrl = `${endpoint}?${new URLSearchParams({ server: 'netease', type: 'url', id: String(id) })}`;
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), timeout);
+    return fetch(metingUrl, { method: 'HEAD', signal: ctrl.signal, redirect: 'follow', referrerPolicy: 'no-referrer' })
+      .then(r => {
+        clearTimeout(timer);
+        if (!r || !r.ok || !r.url || r.url === metingUrl) return null;
+        const finalUrl = toHttps(r.url);
+        if (/\.m4a\?0$/i.test(finalUrl)) return null;
+        const ct = String(r.headers.get('content-type') || '').toLowerCase();
+        if (ct && !/audio\/|application\/octet-stream|video\/mp4/.test(ct)) return null;
+        if (isUnsupportedAudioUrl(finalUrl, '')) return null;
+        const cl = Number(r.headers.get('content-length') || 0);
+        // 小于 ~1MB 通常只是 30 秒试听；完整版 320k MP3 一般 6~13MB
+        const isFull = cl <= 0 ? true : cl >= 1050000;
+        return { url: finalUrl, size: cl, full: isFull, tag: isFull ? '320k MP3' : '试听 30s' };
+      })
+      .catch(() => { clearTimeout(timer); return null; });
+  }
+
+  function resolveNeteaseMeting(id, timeout = 2800) {
+    const key = String(id || '');
+    if (!key) return Promise.resolve(null);
+    const cached = metingCache.get(key);
+    if (cached && Date.now() - cached.ts < 10 * 60 * 1000) return Promise.resolve(cached);
+    if (metingInFlight.has(key)) return metingInFlight.get(key);
+    const p = new Promise(resolve => {
+      let left = NETEASE_METING_ENDPOINTS.length;
+      let settled = false;
+      let preview = null;
+      const finish = out => {
+        if (settled) return;
+        settled = true;
+        const val = out || { full: null, preview: preview || null, ts: Date.now() };
+        if (val.full || preview) {
+          metingCache.set(key, { ts: Date.now(), full: val.full || null, preview: preview || val.preview || null });
+        }
+        resolve(val);
+      };
+      NETEASE_METING_ENDPOINTS.forEach(ep => {
+        probeMetingEndpoint(ep, key, timeout).then(res => {
+          if (settled) return;
+          if (res && res.full) { finish({ full: { url: res.url, tag: res.tag, size: res.size }, preview }); return; }
+          if (res && !res.full && !preview) preview = { url: res.url, tag: '试听 30s' };
+          if (--left === 0) finish(null);
+        }).catch(() => { if (--left === 0) finish(null); });
+      });
+    }).finally(() => { if (metingInFlight.get(key) === p) metingInFlight.delete(key); });
+    metingInFlight.set(key, p);
+    return p;
+  }
+
   async function resolveNetease(cand) {
     const id = String(cand.meta?.urlId || cand.sourceId);
+    if (!id) return '';
+    if (cand.audioUrl && !isDeadUrl(cand.audioUrl) && !isUnsupportedAudioUrl(cand.audioUrl, cand.qualityTag)) return cand.audioUrl;
     const isIOS = isIOSClient();
     let previewBackup = null;
 
-    // Primary: vkeys NetEase URL resolver
+    // 0) 最快链路：Meting 双节点并发 HEAD，通常 0.7~1.4s 直接拿到 320k 完整 MP3。
+    //    旧实现放在 vkeys→Worker 串行之后，单首白白多等 5~8 秒，外层还可能提前判空返回。
+    const meting = await resolveNeteaseMeting(id, 2800);
+    if (meting?.full?.url && !isUnsupportedAudioUrl(meting.full.url, '')) {
+      cand.audioUrl = toHttps(meting.full.url);
+      cand.preview = false;
+      cand.qualityTag = meting.full.tag || '320k MP3';
+      return cand.audioUrl;
+    }
+    if (meting?.preview?.url) {
+      previewBackup = { url: toHttps(meting.preview.url), tag: meting.preview.tag || '试听 30s', preview: true };
+    }
+
+    // 1) vkeys NetEase URL resolver（保留作为少数 Meting 不覆盖曲目的备用）
     if (!cand.audioUrl) {
       const vkQuality = isIOS
         ? ['4', '3']
         : ((state.quality === 'hires' || state.quality === 'flac') ? ['5', '4', '3'] : (state.quality === '320' ? ['4', '3'] : ['3']));
       for (const q of vkQuality) {
         try {
-          const d = await fetchJSON(`https://api.vkeys.cn/v2/music/netease?${new URLSearchParams({ id, quality: q })}`, 4500);
+          const d = await fetchJSON(`https://api.vkeys.cn/v2/music/netease?${new URLSearchParams({ id, quality: q })}`, 2200);
           const u = d?.data?.url;
           if (u) {
             if (isIOS && isFlacUrl(u)) continue;
@@ -1280,10 +1414,10 @@
       }
     }
 
-    // Fallback 2: Worker /netease-url (exposes NetEase freeTrialInfo accurately)
+    // 2) Worker /netease-url（保留作为兜底）
     if (!cand.audioUrl && state.workerUrl && id) {
       try {
-        const r = await fetchJSON(`${state.workerUrl}/netease-url?${new URLSearchParams({ id, quality: isIOS ? '320' : state.quality })}`, 4500);
+        const r = await fetchJSON(`${state.workerUrl}/netease-url?${new URLSearchParams({ id, quality: isIOS ? '320' : state.quality })}`, 2200);
         const info = r?.data;
         if (info?.url && !(isIOS && isFlacUrl(info.url))) {
           if (info.preview) {
@@ -1298,38 +1432,11 @@
       } catch (_) {}
     }
 
-    // Fallback 3: injahow Meting NetEase audio endpoint (HTTP 302 -> music.126.net)
-    if (!cand.audioUrl && id) {
-      try {
-        const metingUrl = `https://api.injahow.cn/meting/?${new URLSearchParams({ server: 'netease', type: 'url', id })}`;
-        const ctrl = new AbortController();
-        const timer = setTimeout(() => ctrl.abort(), 4500);
-        const r = await fetch(metingUrl, { method: 'HEAD', signal: ctrl.signal, redirect: 'follow' }).catch(() => null);
-        clearTimeout(timer);
-        if (r && r.ok && r.url && r.url !== metingUrl && !/\.m4a\?0$/i.test(r.url)) {
-          const ct = String(r.headers.get('content-type') || '').toLowerCase();
-          const isRealAudio = !ct || /audio\/|application\/octet-stream|video\/mp4/.test(ct);
-          if (isRealAudio && !(isIOS && isFlacUrl(r.url))) {
-            const cl = Number(r.headers.get('content-length') || 0);
-            if (cl >= 1100000) {
-              cand.audioUrl = toHttps(r.url);
-              cand.preview = false;
-              cand.qualityTag = '320k MP3';
-            } else {
-              // Short clip or unknown length: strictly keep as previewBackup so verified full JOOX/Qishui ALWAYS wins first!
-              if (!previewBackup) previewBackup = { url: toHttps(r.url), tag: cl > 0 ? '试听 30s' : '备用源', preview: true };
-            }
-          }
-        }
-      } catch (_) {}
-    }
-
     if (!cand.audioUrl && previewBackup) {
       cand.audioUrl = previewBackup.url;
       cand.qualityTag = previewBackup.tag;
       cand.preview = true;
     }
-
     return cand.audioUrl;
   }
 
@@ -1370,11 +1477,14 @@
     return grouped;
   }
 
+  let qqResolverBlockedUntil = 0;
   async function resolveQQ(cand) {
+    if (Date.now() < qqResolverBlockedUntil) return '';
     const base = state.sources.qq.endpoint;
     const primaryMid = cand.meta?.mid || cand.sourceId;
     const midsToTry = [primaryMid, ...(Array.isArray(cand.meta?.altMids) ? cand.meta.altMids : [])].filter(Boolean);
     const isIOS = document.documentElement.classList.contains('platform-ios');
+    let qqBlocked = false;
     const qChain = isIOS
       ? (state.quality === '128' ? ['4', '6', '8'] : ['8', '6', '4'])
       : (state.quality === 'hires' ? ['10', '8', '6', '4'] : (state.quality === 'flac' ? ['8', '6', '4'] : (state.quality === '320' ? ['8', '6', '4'] : ['4', '6', '8'])));
@@ -1383,9 +1493,9 @@
       let prevBackup = null;
       for (const qv of qChain.slice(0, 2)) {
         try {
-          const d = await fetchJSON(`https://api.vkeys.cn/music/tencent/song/link?${new URLSearchParams({ mid, quality: qv })}`, 3200);
-          // QQ API explicitly says VIP-locked / unavailable (110000/110001): break immediately instead of wasting round-trips!
-          if (d && (d.code === 110001 || d.code === 110000)) break;
+          const d = await fetchJSON(`https://api.vkeys.cn/music/tencent/song/link?${new URLSearchParams({ mid, quality: qv })}`, 2200);
+          // QQ API 110001/110000 表示接口号池被风控（全局不可用），本次请求立即终止，并暂时熔断 QQ 解析，避免每首歌白等数秒
+          if (d && (d.code === 110001 || d.code === 110000)) { qqBlocked = true; break; }
           const info = (d && (d.code === 0 || d.code === 200)) ? d.data : null;
           if (info && info.url) {
             const url = toHttps(info.url);
@@ -1402,8 +1512,9 @@
     };
 
     const tryV2 = async (mid) => {
+      if (qqBlocked) return null;
       try {
-        const d = await fetchJSON(`${base}?${new URLSearchParams({ mid, quality: qChain[0] || '8' })}`, 3200);
+        const d = await fetchJSON(`${base}?${new URLSearchParams({ mid, quality: qChain[0] || '8' })}`, 2200);
         let info = d?.data;
         if (Array.isArray(info)) info = info[0];
         if (info && info.url) {
@@ -1429,12 +1540,14 @@
       const r1 = await trySongLink(mid);
       if (r1 && !r1.preview) { picked = r1; break; }
       if (r1 && !picked) picked = r1;
+      if (qqBlocked) break;
       if (mi === 0) {
         const r2 = await tryV2(mid);
         if (r2 && !r2.preview) { picked = r2; break; }
         if (r2 && !picked) picked = r2;
       }
     }
+    if (qqBlocked) qqResolverBlockedUntil = Date.now() + 5 * 60 * 1000;
 
     if (picked) {
       cand.audioUrl = picked.url;
@@ -1493,7 +1606,7 @@
     const cfg = state.sources.joox;
     try {
       const p = new URLSearchParams({ msg: q, token: cfg.token || DEFAULT_SOURCES.joox.token, br: '4' });
-      const payload = await fetchJSON(`${cfg.endpoint}?${p}`, 7500);
+      const payload = await fetchJSON(`${cfg.endpoint}?${p}`, 3500);
       const rows = (payload?.code === 200 && Array.isArray(payload?.data?.songs)) ? payload.data.songs : [];
       if (rows.length) {
         return rows.slice(0, limit).map((x, idx) => ({
@@ -1526,17 +1639,21 @@
     };
     if (cand.meta?.provider === 'apicx') {
       const p = new URLSearchParams({ msg: cand.meta.query || cand.title, n: String(cand.meta.rank || 1), token: cfg.token || DEFAULT_SOURCES.joox.token, br: '4' });
-      const d0 = await fetchJSON(`${cfg.endpoint}?${p}`, 7500);
+      const d0 = await fetchJSON(`${cfg.endpoint}?${p}`, 4000);
       const d = d0?.data || {};
       const links = d['播放链接'] || {};
       const priority = isIOS ? JOOX_IOS_PRIORITY : (JOOX_PRIORITY_BY_QUALITY[state.quality] || JOOX_PRIORITY_BY_QUALITY['320']);
       const picked = priority.find(k => links[k] && !(isIOS && /\.flac(\?|$)/i.test(links[k])));
       const url = picked ? links[picked] : (d.url || d.play_url || '');
       if (url && !(isIOS && /\.flac(\?|$)/i.test(url))) {
-        cand.audioUrl = wrapJooxProxy(url);
-        cand.preview = false;
-        cand.qualityTag = picked || (/\.flac/i.test(url) ? '无损 FLAC' : '320k MP3');
-        if (d['歌词内容']) cand.rawLrc = d['歌词内容'];
+        const wrapped = wrapJooxProxy(url);
+        // JOOX 直链走 Worker 代理偶尔会挂死/403：先 2.6s 探活，探不通就不让它抢先占用播放器
+        if (await probeMediaUrl(wrapped, 2600)) {
+          cand.audioUrl = wrapped;
+          cand.preview = false;
+          cand.qualityTag = picked || (/\.flac/i.test(url) ? '无损 FLAC' : '320k MP3');
+          if (d['歌词内容']) cand.rawLrc = d['歌词内容'];
+        }
       }
     }
     return cand.audioUrl;
@@ -1697,18 +1814,22 @@
   async function searchAllMerged(q, perSourceLimit = 8, onPartial = null, onlySources = null) {
     const enabled = (Array.isArray(onlySources) && onlySources.length ? onlySources : SOURCE_ORDER).filter(id => state.sources[id]?.enabled);
     const collected = [];
+    // 用户没主动搜「伴奏/纯音乐/铃声/DJ版…」时，过滤掉这类非原曲版本：
+    // 否则 QQ/酷狗常把《XX（电影插曲）[伴奏]》排在第一行，点进去就变成伴奏，像“点了变成别的歌”。
+    const askedSpecial = /伴奏|纯音乐|instrumental|karaoke|卡拉ok|消音|铃声|片段|串烧|dj版/i.test(String(q || ''));
+    const filterVariants = list => askedSpecial ? list : (Array.isArray(list) ? list.filter(t => t && !isLikelyInstrumentalTitle(t.title || '')) : []);
     await Promise.all(enabled.map(async src => {
       try {
         const rows = await SEARCHERS[src](q, perSourceLimit);
         if (Array.isArray(rows) && rows.length) {
           collected.push(...rows);
           if (typeof onPartial === 'function') {
-            try { onPartial(dedupeAndMerge(collected.slice()), src); } catch (_) {}
+            try { const part = filterVariants(dedupeAndMerge(collected.slice())); if (part.length) onPartial(part, src); } catch (_) {}
           }
         }
       } catch (_) {}
     }));
-    return dedupeAndMerge(collected);
+    return filterVariants(dedupeAndMerge(collected));
   }
 
   // =========================================================================
@@ -1789,8 +1910,7 @@
         activeCandidateIndex: 0,
         note: `声匣随听 · ${item.tag || '完整版'} · 0ms 秒切`
       };
-      registerRemote(track);
-      return track;
+      return registerRemote(track) || track;
     });
     if (state.feedIndex >= state.dailyTracks.length) state.feedIndex = 0;
     if (state.playContext === 'daily' && (!state.queue.length || state.queue.every(id => id.startsWith('daily:')))) {
@@ -1853,8 +1973,7 @@
       activeCandidateIndex: 0,
       note: `声匣随听 · ${tag}`
     };
-    registerRemote(track);
-    return track;
+    return registerRemote(track) || track;
   }
 
   // 预解析快照里的经典曲目 → 「MV 视频」动态画面卡片
@@ -1897,8 +2016,7 @@
       mvUrl,
       note: '声匣随听 · MV 动态画面'
     };
-    registerRemote(track);
-    return track;
+    return registerRemote(track) || track;
   }
 
   let qishuiFeedBucketCursor = 0;
@@ -2310,6 +2428,20 @@
 
   function triggerSourceFailover(cur, reason = '') {
     clearPlayStallTimer();
+    const failStop = msg => {
+      state.isPlaying = false;
+      state._startInFlight = false;
+      state._resolving = false;
+      clearPlayStallTimer();
+      setAudioLoadingUI(false);
+      try { if (activeAudio && !activeAudio._silentPaused) { activeAudio._expectedPause = true; activeAudio.pause(); } } catch (_) {}
+      syncMediaSessionState(true);
+      renderTransportUI();
+      persistPlaybackSnapshot(true);
+      showToast(msg || '当前歌曲暂无可播音源，请换一首或手动换源');
+      return false;
+    };
+    try { if (activeAudio && !activeAudio._silentPaused) activeAudio.muted = true; } catch (_) {}
     const brokenUrl = activeSrc || cur?.audioUrl || '';
     if (brokenUrl && brokenUrl !== SILENT_WAV) markDeadUrl(brokenUrl);
     if (cur && cur.isRemote && Array.isArray(cur.candidates)) {
@@ -2317,36 +2449,37 @@
       if (failedCand) {
         failedCand.audioUrl = '';
         failedCand._bad = true;
+        failedCand._isShortPreview = false;
       }
       cur.audioUrl = '';
       delete cur.feedExpireAt;
-      if ((cur._failoverCount || 0) < 5) {
-        cur._failoverCount = (cur._failoverCount || 0) + 1;
-        // Find ANY remaining non-bad candidate (wrapping around so failing netease at end tries QQ/JOOX at index 0!)
-        const nextIdx = cur.candidates.findIndex((c, i) => i !== cur.activeCandidateIndex && c && !c._bad && !c._isShortPreview);
-        if (nextIdx >= 0) {
-          cur.activeCandidateIndex = nextIdx;
-          const nextSrc = SOURCE_LABELS[cur.candidates[nextIdx].source] || '备用音源';
-          showToast(`${reason || '当前音源不可用'}，已自动切换至 ${nextSrc}…`);
-          startAudioForTrack(cur, true, null, true);
-          return true;
-        }
-        const hasQQ = cur.candidates.some(c => c.source === 'qq');
-        const hasJoox = cur.candidates.some(c => c.source === 'joox');
-        if (!cur._expanded || (!cur._reexpandedMissing && (!hasQQ || !hasJoox))) {
-          cur._expanded = false;
-          cur._reexpandedMissing = true;
-          cur.activeCandidateIndex = 0;
-          showToast(`${reason || '当前音源不可用'}，正在跨平台匹配完整版…`);
-          startAudioForTrack(cur, true, null, true);
-          return true;
-        }
+      const tryCount = cur._failoverCount || 0;
+      if (tryCount >= 3) return failStop('当前歌曲暂无可播音源，请换一首或手动换源');
+      cur._failoverCount = tryCount + 1;
+      // 找下一个还没失败过的候选（不只看相邻，避免在死源之间来回跳）
+      const nextIdx = cur.candidates.findIndex((c, i) => i !== (cur.activeCandidateIndex || 0) && c && !c._bad && !c._isShortPreview);
+      if (nextIdx >= 0) {
+        cur.activeCandidateIndex = nextIdx;
+        const nextSrc = SOURCE_LABELS[cur.candidates[nextIdx].source] || '备用音源';
+        showToast(`${reason || '当前音源不可用'}，已自动切换至 ${nextSrc}…`);
+        state.isPlaying = true;
+        startAudioForTrack(cur, true, null, true);
+        return true;
+      }
+      // 全部候选都失败：只允许清空 _bad 重新跨平台匹配一次，且受 3 次上限保护，绝不再无限搜源
+      if (!cur._reexpandedMissing) {
+        cur._reexpandedMissing = true;
+        cur._expanded = false;
+        cur._titleExpanded = false;
+        cur.candidates.forEach(c => { if (c) { c._bad = false; c._isShortPreview = false; } });
+        cur.activeCandidateIndex = 0;
+        showToast(`${reason || '当前音源不可用'}，正在重新匹配可用音源…`);
+        state.isPlaying = true;
+        startAudioForTrack(cur, true, null, true);
+        return true;
       }
     }
-    state.isPlaying = false;
-    renderTransportUI();
-    showToast('当前歌曲暂无可播音源，请换一首或手动换源');
-    return false;
+    return failStop('当前歌曲暂无可播音源，请换一首或手动换源');
   }
 
   // 自然播完回绕检测：loop=true 防止 iOS 关掉音频会话，但部分 WebKit 版本回绕时不派发 seeking，
@@ -2736,6 +2869,10 @@
     return p;
   }
 
+  function isLikelyInstrumentalTitle(title) {
+    return /伴奏|纯音乐|instrumental|karaoke|卡拉ok|消音|铃声|片段|串烧|dj版/i.test(String(title || ''));
+  }
+
   async function _resolveTrackMediaCore(track, checkToken = null, forceResolve = false, rejectPreviewsOnly = false) {
     if (!track || !track.isRemote) return track?.audioUrl || '';
     const nowSec = Math.floor(Date.now() / 1000);
@@ -2747,23 +2884,142 @@
       const isPrev = activeCand ? isCandidatePreview(activeCand, track.audioUrl, track) : /试听|30s|60s/i.test(track.qualityTag || '');
       if (notExpired && (!isPrev || track._fullUpgradeExhausted)) return track.audioUrl;
     }
+    if (forceResolve) track.audioUrl = '';
+    if (!Array.isArray(track.candidates)) track.candidates = [];
 
     const mainArtist = String(track.artist || '').split(/[\/,&、，]|feat\.?/i)[0].trim();
+    // 搜索时用去掉括号后缀的主歌名（如「等归人 (年轮中又见草木深)」→「等归人」），
+    // 否则带 Live/版本说明的长标题经常在汽水/网易云搜不到任何候选。
+    const baseTitle = String(track.title || '').replace(/[\(（\[【].*?[\)）\]】]/g, '').trim() || String(track.title || '');
     const searchQuery = (mainArtist && mainArtist !== '未知歌手' && mainArtist !== '自动匹配歌手')
-      ? `${track.title} ${mainArtist}`
-      : track.title;
+      ? `${baseTitle} ${mainArtist}`
+      : baseTitle;
+    const checkAborted = () => !!(checkToken && checkToken() === false);
 
-    const expandCandidates = async () => {
-      if (track._expanded) return false;
-      track._expanded = true;
-      const existingSrcs = new Set((track.candidates || []).map(c => c.source));
-      const missingSrcs = SOURCE_ORDER.filter(s => state.sources[s]?.enabled && s !== 'apple' && !existingSrcs.has(s));
-      const merged = await searchAllMerged(searchQuery, 4, null, missingSrcs.length ? missingSrcs : null);
-      if (checkToken && checkToken() === false) return false;
+    const applyCandidate = (cand, url) => {
+      let idx = track.candidates.indexOf(cand);
+      if (idx < 0) { track.candidates.push(cand); idx = track.candidates.length - 1; }
+      track.activeCandidateIndex = idx;
+      track.source = cand.source;
+      track.sourceName = SOURCE_LABELS[cand.source] || cand.source;
+      track.audioUrl = url;
+      track._resolvedAt = Date.now();
+      track.qualityTag = cand.qualityTag || '';
+      if (cand.coverUrl && !track.coverUrl) track.coverUrl = cand.coverUrl;
+      if (cand.duration && cand.duration > 62 && !track.duration) track.duration = cand.duration;
+      if (cand.rawLrc && (!track.lyrics || !track.lyrics.length)) {
+        const parsedObj = parseLrc(cand.rawLrc);
+        if (parsedObj.lines.length) {
+          track.lyrics = parsedObj.lines;
+          track.lyricsState = parsedObj.synced ? 'synced' : 'plain';
+        }
+      }
+      if (cand._titleFallback && !track._titleFallbackNotified) {
+        track._titleFallbackNotified = true;
+        const who = cand._titleFallback.candArtist ? `${cand._titleFallback.candArtist}版本` : '同曲其他版本';
+        setTimeout(() => { try { showToast(`原唱音源暂不可用，已为你播放同曲的${who}`); } catch (_) {} }, 0);
+      }
+    };
+
+    const resolveOne = async (cand) => {
+      if (!cand || cand._isShortPreview || cand._bad) return null;
+      let url = '';
+      const feedExp = Number(cand.meta?.feedExpireAt || 0);
+      const cachedOk = cand.audioUrl && !isDeadUrl(cand.audioUrl) && !isUnsupportedAudioUrl(cand.audioUrl, cand.qualityTag);
+      if (cachedOk && (!RESOLVERS[cand.source] || (feedExp && feedExp > nowSec + 20))) {
+        url = cand.audioUrl;
+      } else if (RESOLVERS[cand.source]) {
+        try { url = await RESOLVERS[cand.source](cand); } catch (_) { url = ''; }
+      }
+      if (!url || isDeadUrl(url) || isUnsupportedAudioUrl(url, cand.qualityTag)) return null;
+      if (checkAborted()) return null;
+      return { cand, url, isPrev: isCandidatePreview(cand, url, track) };
+    };
+
+    let previewFallback = null;
+    // 并发竞速：网易云(Meting 320k MP3) / 汽水(M4A) 先发车，QQ 延迟 1.2 秒再参与；
+    // JOOX 必须经 Worker 代理、慢且偶发挂起，默认不参与常规竞速，只在最后兜底时 includeJoox=true。
+    const raceCandidates = (cands, timeoutMs = 6000, includeApple = false, graceMs = 1200, includeJoox = false) => new Promise(resolve => {
+      const all = (cands || []).filter(c => c && !c._bad && !c._isShortPreview && (includeApple || c.source !== 'apple') && (includeJoox || c.source !== 'joox'));
+      if (!all.length) { resolve(null); return; }
+      const FAST_SRCS = new Set(['netease', 'qishui']);
+      const primary = all.filter(c => FAST_SRCS.has(c.source));
+      const secondary = all.filter(c => !FAST_SRCS.has(c.source));
+      let settled = false;
+      let primaryLeft = primary.length;
+      let secondaryLeft = secondary.length;
+      let secondaryStarted = false;
+      let graceTimer = null;
+      const timer = setTimeout(() => { if (!settled) { settled = true; clearTimeout(graceTimer); resolve(null); } }, timeoutMs);
+      const done = val => { if (settled) return; settled = true; clearTimeout(timer); clearTimeout(graceTimer); resolve(val); };
+      const launchSecondary = () => {
+        if (settled || secondaryStarted) return;
+        secondaryStarted = true;
+        clearTimeout(graceTimer);
+        if (!secondaryLeft && primaryLeft === 0) { done(null); return; }
+        launch(secondary, false);
+      };
+      const launch = (list, isPrimary) => {
+        list.forEach(c => {
+          resolveOne(c).then(res => {
+            if (settled) return;
+            if (res) {
+              if (!res.isPrev) { done(res); return; }
+              if (!previewFallback) previewFallback = res;
+            }
+            if (isPrimary) primaryLeft--; else secondaryLeft--;
+            if (isPrimary && primaryLeft === 0 && !secondaryStarted) launchSecondary();
+            if (!isPrimary && secondaryStarted && primaryLeft === 0 && secondaryLeft === 0) done(null);
+            if (isPrimary && secondaryStarted && primaryLeft === 0 && secondaryLeft === 0) done(null);
+          }).catch(() => {
+            if (isPrimary) primaryLeft--; else secondaryLeft--;
+            if (isPrimary && primaryLeft === 0 && !secondaryStarted) launchSecondary();
+            if (secondaryStarted && primaryLeft === 0 && secondaryLeft === 0) done(null);
+          });
+        });
+      };
+      if (!secondary.length) secondaryStarted = true;
+      if (primary.length) {
+        launch(primary, true);
+        if (secondary.length) graceTimer = setTimeout(launchSecondary, Math.max(0, graceMs));
+      } else {
+        secondaryStarted = true;
+        launch(secondary, false);
+      }
+    });
+
+    const tryApplyFull = async (cands, timeout = 6000) => {
+      const res = await raceCandidates(cands, timeout);
+      if (checkAborted()) return false;
+      if (res && res.url) { applyCandidate(res.cand, res.url); return true; }
+      return false;
+    };
+
+    const expandCandidates = async (titleOnly = false) => {
+      if (titleOnly) {
+        if (track._titleExpanded) return false;
+        track._titleExpanded = true;
+      } else {
+        if (track._expanded) return false;
+        track._expanded = true;
+      }
+      const existingSrcs = new Set(track.candidates.map(c => c.source));
+      // 补源只查真正可用的快搜索源（网易云、汽水）。QQ 链接风控、JOOX 搜索/代理慢且易挂，
+      // 若把它们放进 Promise.all，整轮补源会被拖到 4~8 秒，正是用户看到的“一直在搜源加载很久”。
+      const FAST_SEARCH_SRCS = ['netease', 'qishui'];
+      const fastEnabled = FAST_SEARCH_SRCS.filter(s => state.sources[s]?.enabled);
+      const enabledSrcs = fastEnabled.length ? fastEnabled : SOURCE_ORDER.filter(s => s !== 'apple' && s !== 'joox' && s !== 'qq' && state.sources[s]?.enabled);
+      const searchSrcs = titleOnly ? enabledSrcs : enabledSrcs.filter(s => !existingSrcs.has(s));
+      if (!searchSrcs.length) return false;
+      let merged = [];
+      try { merged = await searchAllMerged(titleOnly ? baseTitle : searchQuery, titleOnly ? 6 : 4, null, searchSrcs); } catch (_) { merged = []; }
+      if (checkAborted()) return false;
       const tKey = foldText(track.title);
       const aKey = primaryArtistKey(track.artist);
-      const isArtistMatch = m => !aKey || !m._aKey || m._aKey.includes(aKey) || aKey.includes(m._aKey) || (aKey.length >= 2 && m._aKey.length >= 2 && aKey[0] === m._aKey[0]);
-      // Match exact folded title OR same-artist + same-length title sharing >= 1 char (handles any rare unmapped Traditional chars!)
+      const origArtists = String(track.artist || '').split(/[\/,&、，]|feat\.?/i).map(primaryArtistKey).filter(x => x && x !== '未知歌手' && x !== '自动匹配歌手');
+      const isArtistMatch = m => !aKey || !m._aKey || m._aKey.includes(aKey) || aKey.includes(m._aKey) ||
+        origArtists.some(ak => ak && (m._aKey.includes(ak) || ak.includes(m._aKey))) ||
+        (aKey.length >= 2 && m._aKey.length >= 2 && aKey[0] === m._aKey[0]);
       const isFuzzyTitleMatch = m => {
         if (m._tKey === tKey) return true;
         if (!tKey || !m._tKey || !isArtistMatch(m)) return false;
@@ -2774,174 +3030,139 @@
         }
         return false;
       };
-      const titleMatches = merged.filter(isFuzzyTitleMatch);
-      const exactArtistMatches = aKey ? titleMatches.filter(isArtistMatch) : titleMatches;
-      const pickedGroups = exactArtistMatches.length ? exactArtistMatches : (titleMatches.length ? titleMatches : merged.slice(0, 1));
-      const newCands = pickedGroups.flatMap(g => g.candidates || []);
-      if (newCands.length) {
-        const existing = Array.isArray(track.candidates) ? track.candidates : [];
-        const sortedNew = newCands.slice().sort((a, b) => SOURCE_ORDER.indexOf(a.source) - SOURCE_ORDER.indexOf(b.source));
-        sortedNew.forEach(c => {
-          if (!existing.some(x => x.source === c.source && x.sourceId === c.sourceId)) existing.push(c);
+      const titleMatches = merged.filter(m => isFuzzyTitleMatch(m) && !isLikelyInstrumentalTitle(m.title));
+      let pickedGroups = [];
+      if (!titleOnly) {
+        const exactArtistMatches = aKey ? titleMatches.filter(isArtistMatch) : titleMatches;
+        // 绝不因为「没搜到同曲」就拿 merged 第一条凑数——那会把完全无关的歌塞进候选，
+        // 用户点《A》结果播成《B》。没有同曲命中就返回空，交给后面的同歌名兜底。
+        pickedGroups = exactArtistMatches.length ? exactArtistMatches : titleMatches;
+      } else {
+        // 同歌名兜底：优先原唱歌手/成员版本，其次其它完整翻唱/重录版；已排除伴奏、纯音乐等。
+        const artistFirst = titleMatches.filter(isArtistMatch);
+        const others = titleMatches.filter(m => !isArtistMatch(m));
+        pickedGroups = [...artistFirst, ...others].slice(0, 6);
+      }
+      const existingKeys = new Set(track.candidates.map(c => `${c.source}:${c.sourceId}`));
+      const newCands = [];
+      pickedGroups.forEach(g => {
+        (g.candidates || []).forEach(c => {
+          const k = `${c.source}:${c.sourceId}`;
+          if (existingKeys.has(k) || c.source === 'apple' || isLikelyInstrumentalTitle(c.title || track.title)) return;
+          if (aKey) {
+            const ck = primaryArtistKey(c.artist || g.artist || '');
+            if (ck && !ck.includes(aKey) && !aKey.includes(ck)) {
+              c._titleFallback = { origArtist: track.artist || '', candArtist: c.artist || g.artist || '' };
+            }
+          }
+          existingKeys.add(k);
+          newCands.push(c);
         });
-        existing.sort((a, b) => SOURCE_ORDER.indexOf(a.source) - SOURCE_ORDER.indexOf(b.source));
-        track.candidates = existing;
-        track.activeCandidateIndex = 0;
-        const lead = pickedGroups[0];
-        if (!track.coverUrl && lead?.coverUrl) track.coverUrl = lead.coverUrl;
-        if (!track.duration && lead?.duration) track.duration = lead.duration;
-        if (!track._expectedDuration && lead?.duration >= 75) track._expectedDuration = lead.duration;
+      });
+      const lead = pickedGroups[0];
+      if (lead) {
+        if (!track.coverUrl && lead.coverUrl) track.coverUrl = lead.coverUrl;
+        if (!track.duration && lead.duration) track.duration = lead.duration;
+        if (!track._expectedDuration && lead.duration >= 75) track._expectedDuration = lead.duration;
+      }
+      if (newCands.length) {
+        track.candidates.push(...newCands);
         registerRemote(track);
-        return true;
+        return newCands;
       }
       return false;
     };
 
-    // Proactively expand imported single-candidate NetEase/Apple tracks BEFORE starting playback -> eliminates mid-song 30s jumps!
-    const singleRiskyCand = Array.isArray(track.candidates) && track.candidates.length === 1
-      && (track.candidates[0].source === 'netease' || track.candidates[0].source === 'apple');
-    if ((!Array.isArray(track.candidates) || !track.candidates.length || singleRiskyCand) && !track._expanded) {
-      await expandCandidates();
-      if (checkToken && checkToken() === false) return '';
+    const liveCands = () => track.candidates.filter(c => c && !c._bad && !c._isShortPreview && c.source !== 'apple');
+
+    // 1) 已有快源（网易云/汽水）立刻竞速；若只有 QQ/JOOX 这类慢源/死源，先等后台补齐快源候选，
+    // 再把快源与原候选一起竞速，避免 JOOX 代理慢链接抢先返回、拖到 4 秒以上甚至卡死无声。
+    let existing = liveCands();
+    let expandP = null;
+    if (!existing.length) {
+      let added0 = null;
+      try { added0 = await expandCandidates(false); } catch (_) {}
+      if (checkAborted()) return '';
+      existing = liveCands();
+      if (!existing.length && !added0) {
+        // 连初始候选都没有时，继续走下面的歌名兜底
+      }
+    } else if (!track._expanded) {
+      expandP = expandCandidates(false).catch(() => false);
+    }
+    const isFastCand = c => c && (c.source === 'netease' || c.source === 'qishui');
+    if (existing.length && existing.some(isFastCand)) {
+      if (!track._expanded) expandP = expandCandidates(false).catch(() => false);
+      if (await tryApplyFull(existing, 6000)) return track.audioUrl;
+      if (checkAborted()) return '';
+    } else if (existing.length) {
+      // 只有 QQ/JOOX 等慢源或风控源：不再先等「歌名+歌手」精确补源（多数搜不到同歌手版本，白等 3~4 秒），
+      // 直接用主歌名做全源补源（优先原唱、其次同曲完整版），拿到网易云/汽水快源立刻起播。
+      let added0 = null;
+      if (!track._titleExpanded) {
+        try { added0 = await expandCandidates(true); } catch (_) { added0 = null; }
+      } else if (!track._expanded) {
+        try { added0 = await expandCandidates(false); } catch (_) { added0 = null; }
+      }
+      if (checkAborted()) return '';
+      const pool = [...(added0 || []), ...existing];
+      if (pool.length && await tryApplyFull(pool, 6000)) return track.audioUrl;
+      if (checkAborted()) return '';
     }
 
-    if (Array.isArray(track.candidates) && track.candidates.length) {
-      if (forceResolve) track.audioUrl = '';
-      let resolvedUrl = '';
-      let previewFallback = null;
-      const applyCandidate = (i, cand, url) => {
-        track.activeCandidateIndex = i;
-        track.source = cand.source;
-        track.sourceName = SOURCE_LABELS[cand.source] || cand.source;
-        track.audioUrl = url;
-        track._resolvedAt = Date.now();
-        track.qualityTag = cand.qualityTag || '';
-        if (cand.coverUrl && !track.coverUrl) track.coverUrl = cand.coverUrl;
-        if (cand.duration && cand.duration > 62 && !track.duration) track.duration = cand.duration;
-        if (cand.rawLrc && (!track.lyrics || !track.lyrics.length)) {
-          const parsedObj = parseLrc(cand.rawLrc);
-          if (parsedObj.lines.length) {
-            track.lyrics = parsedObj.lines;
-            track.lyricsState = parsedObj.synced ? 'synced' : 'plain';
-          }
-        }
-      };
+    // 2) 等待后台补源完成（快源分支）、再解析新增候选
+    const added = expandP ? await expandP : false;
+    if (checkAborted()) return '';
+    if (added && added.length && await tryApplyFull(added, 6000)) return track.audioUrl;
+    if (checkAborted()) return '';
 
-      const resolveOne = async (i) => {
-        const cand = track.candidates[i];
-        if (!cand || cand._isShortPreview || cand._bad) return null;
-        let url = '';
-        const feedExp = Number(cand.meta?.feedExpireAt || 0);
-        const cachedOk = cand.audioUrl && !isDeadUrl(cand.audioUrl) && !isUnsupportedAudioUrl(cand.audioUrl, cand.qualityTag);
-        if (cachedOk && (!RESOLVERS[cand.source] || (feedExp && feedExp > nowSec + 20))) {
-          url = cand.audioUrl;
-        } else if (RESOLVERS[cand.source]) {
-          try { url = await RESOLVERS[cand.source](cand); } catch (_) { url = ''; }
-        }
-        if (!url || isDeadUrl(url) || isUnsupportedAudioUrl(url, cand.qualityTag)) return null;
-        return { i, cand, url, isPrev: isCandidatePreview(cand, url, track) };
-      };
-
-      const tryIndices = async (indices) => {
-        if (!indices.length) return 'none';
-        // Fast path: try the #1 priority candidate (usually QQ ~250ms) first!
-        const firstRes = await resolveOne(indices[0]);
-        if (checkToken && checkToken() === false) return 'aborted';
-        if (firstRes) {
-          if (!firstRes.isPrev) {
-            applyCandidate(firstRes.i, firstRes.cand, firstRes.url);
-            resolvedUrl = firstRes.url;
-            return 'ok';
-          }
-          if (!previewFallback) previewFallback = firstRes;
-        }
-        // If #1 missed or returned preview -> proactively expand missing sources (e.g. JOOX with "title artist") IN PARALLEL with remaining full-track candidates!
-        const missingFullPromise = (!track._expanded && !track.candidates.some(c => c.source === 'joox') && state.sources.joox?.enabled)
-          ? expandCandidates().then(added => {
-              if (!added) return null;
-              const jIdx = track.candidates.findIndex(c => c.source === 'joox' && !c._bad && !c._isShortPreview);
-              return jIdx >= 0 ? resolveOne(jIdx) : null;
-            }).catch(() => null)
-          : null;
-        const rest = indices.slice(1).filter(i => track.candidates[i]?.source !== 'apple');
-        const raceTasks = rest.map(idx => resolveOne(idx));
-        if (missingFullPromise) raceTasks.push(missingFullPromise);
-        if (raceTasks.length) {
-          const winner = await new Promise(resolve => {
-            let remaining = raceTasks.length;
-            let settled = false;
-            raceTasks.forEach(p => {
-              p.then(res => {
-                if (settled) return;
-                if (res) {
-                  if (!res.isPrev) {
-                    settled = true;
-                    resolve(res);
-                    return;
-                  }
-                  if (!previewFallback) previewFallback = res;
-                }
-                if (--remaining === 0 && !settled) resolve(null);
-              }).catch(() => {
-                if (--remaining === 0 && !settled) resolve(null);
-              });
-            });
-          });
-          if (checkToken && checkToken() === false) return 'aborted';
-          if (winner) {
-            applyCandidate(winner.i, winner.cand, winner.url);
-            resolvedUrl = winner.url;
-            return 'ok';
-          }
-        }
-        // Check any Apple candidate strictly as fallback
-        const appleIdx = indices.find(i => track.candidates[i]?.source === 'apple');
-        if (appleIdx !== undefined && !previewFallback) {
-          const ap = await resolveOne(appleIdx);
-          if (ap) previewFallback = ap;
-        }
-        return 'none';
-      };
-
-      const startIdx = Math.min(Math.max(0, track.activeCandidateIndex || 0), Math.max(0, track.candidates.length - 1));
-      const idxList1 = [];
-      for (let i = startIdx; i < track.candidates.length; i++) idxList1.push(i);
-      for (let i = 0; i < startIdx; i++) idxList1.push(i);
-      const status1 = await tryIndices(idxList1);
-      if (status1 === 'aborted') return '';
-
-      if (!resolvedUrl && !track._expanded) {
-        const beforeSet = new Set(track.candidates.map(c => `${c.source}:${c.sourceId}`));
-        const added = await expandCandidates();
-        if (checkToken && checkToken() === false) return '';
-        if (added) {
-          const newIndices = [];
-          track.candidates.forEach((c, i) => {
-            if (!beforeSet.has(`${c.source}:${c.sourceId}`)) newIndices.push(i);
-          });
-          const status2 = await tryIndices(newIndices);
-          if (status2 === 'aborted') return '';
-        }
-      }
-
-      // Native Android Bilibili 192k M4A VIP-proof rescue before falling back to any 30s preview!
-      if (!resolvedUrl && isNativeApp()) {
-        const biliCand = await resolveBiliNativeFallback(track);
-        if (checkToken && checkToken() === false) return '';
-        if (biliCand && biliCand.audioUrl) {
-          track.candidates.push(biliCand);
-          applyCandidate(track.candidates.length - 1, biliCand, biliCand.audioUrl);
-          resolvedUrl = biliCand.audioUrl;
-        }
-      }
-
-      if (!resolvedUrl && previewFallback && !rejectPreviewsOnly) {
-        track._fullUpgradeExhausted = true;
-        applyCandidate(previewFallback.i, previewFallback.cand, previewFallback.url);
-      }
-      registerRemote(track);
+    // 3) 同歌名兜底搜索：第一轮全是不可播/伴奏/缺源时，再按歌名找同曲完整版
+    if (!track._titleExpanded) {
+      let added2 = null;
+      try { added2 = await expandCandidates(true); } catch (_) {}
+      if (checkAborted()) return '';
+      if (added2 && added2.length && await tryApplyFull(added2, 6000)) return track.audioUrl;
+      if (checkAborted()) return '';
     }
+
+    // 4) 原生安卓 B 站 192k M4A 兜底（在降级为试听之前）
+    if (isNativeApp()) {
+      const biliCand = await resolveBiliNativeFallback(track);
+      if (checkAborted()) return '';
+      if (biliCand && biliCand.audioUrl) {
+        track.candidates.push(biliCand);
+        applyCandidate(biliCand, biliCand.audioUrl);
+        registerRemote(track);
+        return track.audioUrl;
+      }
+    }
+
+    // 4.5) JOOX 最后兜底：不稳定的代理源不作为常规首选，只有其它完整版源都失败才试一次
+    const jooxCands = track.candidates.filter(c => c && c.source === 'joox' && !c._bad && !c._isShortPreview);
+    if (jooxCands.length && !resolvedSafe(track)) {
+      const jooxRes = await raceCandidates(jooxCands, 3500, false, 0, true);
+      if (checkAborted()) return '';
+      if (jooxRes && !jooxRes.isPrev) { applyCandidate(jooxRes.cand, jooxRes.url); registerRemote(track); return track.audioUrl; }
+      if (jooxRes && !previewFallback) previewFallback = jooxRes;
+    }
+
+    // 5) Apple 试听兜底
+    const appleCands = track.candidates.filter(c => c && c.source === 'apple' && !c._bad && !c._isShortPreview);
+    if (!previewFallback && appleCands.length) {
+      const appleRes = await raceCandidates(appleCands, 3000, true);
+      if (appleRes) previewFallback = appleRes;
+    }
+
+    if (!resolvedSafe(track) && previewFallback && !rejectPreviewsOnly) {
+      track._fullUpgradeExhausted = true;
+      applyCandidate(previewFallback.cand, previewFallback.url);
+    }
+    registerRemote(track);
     return track.audioUrl || '';
+  }
+
+  function resolvedSafe(track) {
+    return !!(track && track.audioUrl && !isDeadUrl(track.audioUrl) && !isUnsupportedAudioUrl(track.audioUrl, track.qualityTag));
   }
 
   function prewarmTracks(trackList, count = 2) {
@@ -2979,6 +3200,28 @@
     if (list.length) prewarmTracks(list, list.length);
   }
 
+  const audioWarmUrls = new Map();
+  // 仅预取下一首开头约 768KB 到浏览器 HTTP 缓存（Range 请求，不创建任何第二个 <audio> 元素，
+  // 不抢 iOS Now Playing）。上一首还没播完时，下一首 URL 已解析、CDN 连接/首包已热好，
+  // 曲终直接 el.src = nextUrl; el.play()，不用再等搜源。
+  function prefetchAudioWarm(url) {
+    const u = String(url || '');
+    if (!/^https?:\/\//i.test(u) || audioWarmUrls.has(u)) return;
+    if (audioWarmUrls.size >= 16) audioWarmUrls.delete(audioWarmUrls.keys().next().value);
+    audioWarmUrls.set(u, Date.now());
+    try {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 12000);
+      fetch(u, { headers: { Range: 'bytes=0-786431' }, signal: ctrl.signal, referrerPolicy: 'no-referrer' })
+        .then(r => {
+          clearTimeout(timer);
+          if (r && r.body) return r.arrayBuffer();
+          return null;
+        })
+        .catch(() => { clearTimeout(timer); });
+    } catch (_) {}
+  }
+
   function scheduleNextPreload() {
     clearTimeout(preloadTimer);
     if (state.playMode === 'single') return;
@@ -2988,8 +3231,8 @@
     if (!dailyContext && state.queue.length < 2) return;
     preloadTimer = setTimeout(() => {
       if (state.currentTrackId !== curId || !state.isPlaying) return;
-      // 并行预解析“真正会切到的那几首”的播放地址与歌词（单飞去重）；只解析 URL，不再用第二个
-      // <audio> 预缓冲，保证 iOS 始终只有一个正在工作的媒体元素。
+      // 预解析“真正会切到的那几首”的播放地址与歌词（单飞去重）；只解析 URL + Range 预热首包，
+      // 不创建第二个 <audio>，保证 iOS 始终只有一个正在工作的媒体元素。
       const nextTracks = [];
       if (dailyContext) {
         const idx = state.dailyTracks.findIndex(t => t.id === curId);
@@ -3009,6 +3252,7 @@
           }
         }
       }
+      const primary = nextTracks[0] || null;
       const nowSec = Math.floor(Date.now() / 1000);
       nextTracks.forEach(nextTrack => {
         if (!nextTrack || !nextTrack.isRemote) return;
@@ -3016,13 +3260,15 @@
         const expiring = exp > 0 && exp <= nowSec + 90;
         const ready = nextTrack.audioUrl && !isDeadUrl(nextTrack.audioUrl) && !isUnsupportedAudioUrl(nextTrack.audioUrl, nextTrack.qualityTag) && !expiring;
         const runner = ready ? Promise.resolve(nextTrack.audioUrl) : resolveTrackMedia(nextTrack, null, false).catch(() => '');
+        if (ready && nextTrack === primary) prefetchAudioWarm(nextTrack.audioUrl);
         runner.then(url => {
           if (!url) return;
           if (state.currentTrackId !== curId || !state.isPlaying) return;
+          if (nextTrack === primary) prefetchAudioWarm(url);
           fetchLyricsForTrack(nextTrack);
         }).catch(() => {});
       });
-    }, 45);
+    }, 35);
   }
 
   let bridgingAudio = null; // 切歌解析期间仍在出声的上一首：让音乐不断流，解析完成后再微淡出切换
@@ -4044,6 +4290,8 @@
     const hasReadyUrl = !opts.forceResolve && !!track.audioUrl && !isDeadUrl(track.audioUrl) && !isUnsupportedAudioUrl(track.audioUrl, track.qualityTag) && (!track.feedExpireAt || Number(track.feedExpireAt) > nowSec + 20);
     unlockMobileAudio(hasReadyUrl);
     track._failoverCount = 0;
+    // 手动点歌/切歌时重新给所有候选一次机会（之前自动容灾失败的 _bad 不带到新一轮）
+    if (track.isRemote && Array.isArray(track.candidates)) track.candidates.forEach(c => { if (c) c._bad = false; });
     if (track.isRemote && !opts.keepCandidate && opts.forceResolve) track.activeCandidateIndex = 0;
     const queueAdded = !state.queue.includes(trackId);
     if (queueAdded) state.queue.push(trackId);
@@ -4093,6 +4341,8 @@
     persistState();
 
     startAudioForTrack(track, true, null, !!opts.forceResolve);
+    // 不等 playing 事件：起播后 300ms 就预解析并预热下一首，避免短歌/网络慢时下一首还没就绪
+    setTimeout(() => { if (state.currentTrackId === trackId && state.isPlaying) scheduleNextPreload(); }, 300);
     if (opts.openPlayer) openPlayerOverlay('cover');
     syncPlayingRowClasses();
     if ($('badge-history')) $('badge-history').textContent = state.history.length;
@@ -4692,6 +4942,7 @@
     }
 
     if (state.apiCache[q]) {
+      state.apiCache[q] = state.apiCache[q].map(t => registerRemote(t) || t);
       state.searchResults = state.apiCache[q];
       state.searchLoading = false;
       renderSearch();
@@ -4705,21 +4956,21 @@
     // Progressive search: render immediately as the fastest source responds (~200ms)!
     const merged = await searchAllMerged(q, 8, (partial) => {
       if (state.searchQuery.trim() !== q || !partial.length) return;
-      partial.forEach(registerRemote);
-      state.searchResults = partial;
+      const canon = partial.map(t => registerRemote(t) || t);
+      state.searchResults = canon;
       state.searchLoading = false;
       renderSearch();
     });
     if (state.searchQuery.trim() !== q) return;
 
-    merged.forEach(registerRemote);
-    state.apiCache[q] = merged;
-    state.searchResults = merged;
+    const canonMerged = merged.map(t => registerRemote(t) || t);
+    state.apiCache[q] = canonMerged;
+    state.searchResults = canonMerged;
     state.searchLoading = false;
     persistState();
     renderSearch();
     // Silently pre-resolve top 2 search results so tapping them plays in 0ms!
-    prewarmTracks(merged, 2);
+    prewarmTracks(canonMerged, 2);
   }
 
   // =========================================================================
