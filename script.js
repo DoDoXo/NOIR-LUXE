@@ -3,8 +3,8 @@
 
   const STORE_KEY = 'noir-luxe-ios27-v5';
   const CACHE_SCHEMA = 11;
-  const CLIENT_VERSION = '2026.12.26.47';
-  const CLIENT_BUILD = 2026122647;
+  const CLIENT_VERSION = '2026.12.26.48';
+  const CLIENT_BUILD = 2026122648;
   const PROMPTED_UPDATE_KEY = 'noir-last-prompted-update';
   const PLAYBACK_KEY = 'sonora_playback_v1';
   const IOS_INSTALL_KEY = 'sonora_ios_install_tip_v1';
@@ -3022,19 +3022,23 @@
       if (res && res.url) { applyCandidate(res.cand, res.url); return true; }
       return false;
     };
-    // 原唱/同歌手候选优先：先只竞速同歌手版本，全部失败才轮到同曲其他歌手版本。
-    // 不能把原唱和翻唱放在同一轮竞速里——汽水翻唱往往比网易云原唱先返回，会“点张雨生播成别人”。
-    const tryApplyPreferred = async (pool, timeout = 6000) => {
-      const arr = (pool || []).filter(c => c && !c._bad && !c._isShortPreview && c.source !== 'apple' && c.source !== 'joox');
-      const tierOf = c => (c._artistTier === 1) ? 1 : (c._artistFallback ? 2 : 0);
-      const t0 = arr.filter(c => tierOf(c) === 0); // 含主唱（完整原唱/合唱版）
-      const t1 = arr.filter(c => tierOf(c) === 1); // 仅含原曲其他成员（如单人独唱版）
-      const t2 = arr.filter(c => tierOf(c) === 2); // 同曲其他歌手翻唱
+    // 原唱候选严格分阶段：先只竞速含主唱的完整原唱（tier 0），在所有补源/同歌名兜底都试完之前
+    // 绝不提前播放其他成员独唱或翻唱。之前把 t0/t1/t2 串在一个函数里，导致已有候选中只要混进
+    // 一条翻唱（如《永远不回头》的知予版），原唱 QQ 一失败就立刻播翻唱，根本没等网易云原唱补源完成。
+    const candTier = c => (c._artistTier === 1) ? 1 : (c._artistFallback ? 2 : 0);
+    const playableCands = pool => (pool || []).filter(c => c && !c._bad && !c._isShortPreview && c.source !== 'apple' && c.source !== 'joox');
+    const tryApplyOriginal = async (pool, timeout = 6000) => {
+      const t0 = playableCands(pool).filter(c => candTier(c) === 0);
       if (t0.length && await tryApplyFull(t0, timeout)) return true;
-      if (checkAborted()) return false;
+      return false;
+    };
+    const tryApplyFallback = async (pool, timeout = 5000) => {
       // 预热阶段（allowArtistFallback=false）绝不把其他成员独唱/翻唱写进曲目并当成原唱；
-      // 只有用户真正点了播放 / 自动切到这首歌时，完整原唱确实不可用才逐级降级并提示。
+      // 只有用户真正点了播放 / 自动切到这首歌，且所有补源都找不到完整原唱时才逐级降级并提示。
       if (!allowArtistFallback) return false;
+      const arr = playableCands(pool);
+      const t1 = arr.filter(c => candTier(c) === 1); // 仅含原曲其他成员（如单人独唱版）
+      const t2 = arr.filter(c => candTier(c) === 2); // 同曲其他歌手翻唱
       if (t1.length && await tryApplyFull(t1, Math.min(timeout, 4500))) return true;
       if (checkAborted()) return false;
       if (t2.length && await tryApplyFull(t2, Math.min(timeout, 4000))) return true;
@@ -3160,7 +3164,7 @@
     const isFastCand = c => c && (c.source === 'netease' || c.source === 'qishui');
     if (existing.length && existing.some(isFastCand)) {
       if (!track._expanded) expandP = expandCandidates(false).catch(() => false);
-      if (await tryApplyPreferred(existing, 6000)) return track.audioUrl;
+      if (await tryApplyOriginal(existing, 6000)) return track.audioUrl;
       if (checkAborted()) return '';
     } else if (existing.length) {
       // 只有 QQ/JOOX 等慢源或风控源：不再先等「歌名+歌手」精确补源（多数搜不到同歌手版本，白等 3~4 秒），
@@ -3173,14 +3177,14 @@
       }
       if (checkAborted()) return '';
       const pool = [...(added0 || []), ...existing];
-      if (pool.length && await tryApplyPreferred(pool, 6000)) return track.audioUrl;
+      if (pool.length && await tryApplyOriginal(pool, 6000)) return track.audioUrl;
       if (checkAborted()) return '';
     }
 
     // 2) 等待后台补源完成（快源分支）、再解析新增候选
     const added = expandP ? await expandP : false;
     if (checkAborted()) return '';
-    if (added && added.length && await tryApplyPreferred(added, 6000)) return track.audioUrl;
+    if (added && added.length && await tryApplyOriginal(added, 6000)) return track.audioUrl;
     if (checkAborted()) return '';
 
     // 3) 同歌名兜底搜索：第一轮全是不可播/伴奏/缺源时，再按歌名找同曲完整版
@@ -3188,7 +3192,14 @@
       let added2 = null;
       try { added2 = await expandCandidates(true); } catch (_) {}
       if (checkAborted()) return '';
-      if (added2 && added2.length && await tryApplyPreferred(added2, 6000)) return track.audioUrl;
+      if (added2 && added2.length && await tryApplyOriginal(added2, 6000)) return track.audioUrl;
+      if (checkAborted()) return '';
+    }
+
+    // 3.5) 所有原唱补源路径（已有候选 + 歌名歌手补源 + 同歌名兜底）都失败后，才允许降级到
+    // 原曲其他成员独唱/同曲其它歌手翻唱，并走 applyCandidate 的提示。
+    if (allowArtistFallback && !resolvedSafe(track)) {
+      if (await tryApplyFallback(liveCands(), 5000)) return track.audioUrl;
       if (checkAborted()) return '';
     }
 
