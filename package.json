@@ -5,6 +5,7 @@
   "description": "声匣 · SONORA — 高定液态玻璃音乐播放器（Web / PWA / 纯 Kotlin 原生 WebView 安卓壳）",
   "scripts": {
     "sync:www": "node scripts/sync-www.mjs",
-    "cap:sync": "node -e \"console.log('[native-shell] 纯 Kotlin 原生 WebView 壳无需 Capacitor 同步，跳过')\""
+    "check": "node scripts/ci-static-check.mjs",
+    "test": "node --test tests/*.test.mjs"
   }
 }

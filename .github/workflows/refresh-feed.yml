@@ -13,24 +13,36 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: '20'
+          node-version: '22'
 
       - name: Generate verified full-length feed_catalog.json
         run: node scripts/refresh-feed.mjs
 
-      - name: Commit updated feed_catalog.json
+      - name: Push snapshot to dedicated feed-snapshots branch
         run: |
-          if git diff --quiet feed_catalog.json; then
-            echo "No changes to feed_catalog.json"
-            exit 0
-          fi
+          cp feed_catalog.json /tmp/feed_catalog.json
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
+
+          if git ls-remote --exit-code --heads origin feed-snapshots >/dev/null 2>&1; then
+            git fetch origin feed-snapshots:refs/remotes/origin/feed-snapshots
+            git checkout -B feed-snapshots origin/feed-snapshots
+          else
+            git checkout --orphan feed-snapshots
+            git rm -rf . >/dev/null 2>&1 || true
+          fi
+
+          cp /tmp/feed_catalog.json feed_catalog.json
+          if git diff --quiet -- feed_catalog.json && git ls-files --error-unmatch feed_catalog.json >/dev/null 2>&1; then
+            echo "No changes to feed_catalog.json on feed-snapshots"
+            exit 0
+          fi
+
           git add feed_catalog.json
           git commit -m "chore: refresh pre-resolved daily feed snapshot"
-          git push
+          git push origin HEAD:refs/heads/feed-snapshots

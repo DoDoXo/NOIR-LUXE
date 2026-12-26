@@ -12,7 +12,6 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import android.provider.Settings
-import android.view.View
 import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.DownloadListener
@@ -33,32 +32,49 @@ import androidx.core.view.WindowCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import org.json.JSONArray
+import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
 import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.MessageDigest
+import java.util.Locale
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
 /**
- * 声匣 · SONORA 安卓原生壳（v1）
+ * 声匣 · SONORA 安卓原生壳（v2 安全加固版）
  *
  * 纯 Kotlin + 系统 WebView：
- *  - 直接热更加载 https://noirluxe.dpdns.org/ ，界面与音源解析逻辑全部在网页层（推 main 即生效）
- *  - 保留旧版 Capacitor 壳的 NoirAndroid JS 桥（版本号 / 应用内下载并安装 APK / 清缓存重载）
- *  - 兼容旧版网页使用的 window.Capacitor 判定（isNativePlatform / getPlatform / App.addListener backButton / minimizeApp / exitApp）
- *  - 系统返回手势、启动闪屏、离线兜底页、站外链接交系统浏览器、安全基线（禁明文 / 禁备份 / Safe Browsing）
+ *  - 强制 HTTPS 传输安全（MIXED_CONTENT_NEVER_ALLOW / 禁用第三方 Cookie / 严格域名白名单）
+ *  - 校验 clearWebViewCacheAndReload 仅允许官方 HTTPS 源，拒绝 javascript: 与任意站外 URL
+ *  - 校验 APK 应用内更新全链路 HTTPS + 逐跳重定向白名单 + 可选 SHA-256 完整性校验
+ *  - 修复旧版 4 参 onReceivedError 子资源报错误切离线页的问题
  */
 class MainActivity : AppCompatActivity() {
 
     companion object {
         private const val START_URL = "https://noirluxe.dpdns.org/"
         private const val BG_COLOR = "#07080f"
+
         private val ALLOWED_HOSTS = setOf(
             "noirluxe.dpdns.org",
             "www.noirluxe.dpdns.org",
             "api.noirluxe.dpdns.org"
+        )
+
+        private val RELOAD_ALLOWED_HOSTS = setOf(
+            "noirluxe.dpdns.org",
+            "www.noirluxe.dpdns.org"
+        )
+
+        private val APK_DOWNLOAD_ALLOWED_HOSTS = setOf(
+            "api.noirluxe.dpdns.org",
+            "github.com",
+            "objects.githubusercontent.com",
+            "release-assets.githubusercontent.com",
+            "github-releases.githubusercontent.com"
         )
 
         /**
@@ -118,7 +134,6 @@ button{margin-top:12px;padding:12px 30px;border-radius:999px;border:0;background
         installSplashScreen()
         super.onCreate(savedInstanceState)
 
-        // 与旧 Capacitor 壳一致的深色系统栏（内容区交给系统栏 inset，不重叠网页）
         WindowCompat.setDecorFitsSystemWindows(window, true)
         window.statusBarColor = Color.parseColor(BG_COLOR)
         window.navigationBarColor = Color.parseColor(BG_COLOR)
@@ -138,7 +153,6 @@ button{margin-top:12px;padding:12px 30px;border-radius:999px;border:0;background
         )
         wv.setBackgroundColor(Color.parseColor(BG_COLOR))
         wv.overScrollMode = View.OVER_SCROLL_NEVER
-        wv.setLayerType(View.LAYER_TYPE_HARDWARE, null)
         wv.isVerticalScrollBarEnabled = false
         wv.isHorizontalScrollBarEnabled = false
         wv.setDownloadListener(downloadListener)
@@ -148,7 +162,7 @@ button{margin-top:12px;padding:12px 30px;border-radius:999px;border:0;background
             domStorageEnabled = true
             databaseEnabled = true
             mediaPlaybackRequiresUserGesture = false
-            mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+            mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
             cacheMode = WebSettings.LOAD_DEFAULT
             useWideViewPort = true
             loadWithOverviewMode = true
@@ -166,7 +180,7 @@ button{margin-top:12px;padding:12px 30px;border-radius:999px;border:0;background
 
         CookieManager.getInstance().apply {
             setAcceptCookie(true)
-            setAcceptThirdPartyCookies(wv, true)
+            setAcceptThirdPartyCookies(wv, false)
         }
 
         wv.addJavascriptInterface(NoirAndroidBridge(), "NoirAndroid")
@@ -226,7 +240,6 @@ button{margin-top:12px;padding:12px 30px;border-radius:999px;border:0;background
         super.onDestroy()
     }
 
-    /** 系统返回：先交给网页（关闭播放页/抽屉/弹层），网页不处理则退到后台（音乐继续播放） */
     private fun handleBack() {
         val wv = webView
         if (wv == null) {
@@ -243,17 +256,53 @@ button{margin-top:12px;padding:12px 30px;border-radius:999px;border:0;background
         }
     }
 
-    private fun isValidHost(host: String?): Boolean {
-        val h = (host ?: "").lowercase()
-        return h in ALLOWED_HOSTS || h.endsWith(".noirluxe.dpdns.org")
+    private fun normalizeHost(host: String?): String {
+        var h = (host ?: "").trim().lowercase(Locale.ROOT)
+        if (h.endsWith(".") && !h.endsWith("..")) {
+            h = h.dropLast(1)
+        }
+        return h
     }
 
-    /** 返回值 true 表示已被外侧接管（系统浏览器等），false 交给 WebView 自己加载 */
+    private fun isValidHost(host: String?): Boolean {
+        val h = normalizeHost(host)
+        return h.isNotEmpty() && h in ALLOWED_HOSTS
+    }
+
+    private fun isAllowedHttpsUrl(rawUrl: String?, allowedHosts: Set<String>): Boolean {
+        if (rawUrl.isNullOrBlank()) return false
+        val trimmed = rawUrl.trim()
+        if (trimmed.any { it.isWhitespace() || it.code < 0x20 }) return false
+        return try {
+            val u = URL(trimmed)
+            if (!u.protocol.equals("https", ignoreCase = true)) return false
+            if (!u.userInfo.isNullOrEmpty()) return false
+            if (u.port != -1 && u.port != 443) return false
+            val h = normalizeHost(u.host)
+            h.isNotEmpty() && h in allowedHosts
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    private fun isAllowedReloadUrl(rawUrl: String?): Boolean {
+        return isAllowedHttpsUrl(rawUrl, RELOAD_ALLOWED_HOSTS)
+    }
+
+    private fun isAllowedApkDownloadUrl(rawUrl: String?): Boolean {
+        return isAllowedHttpsUrl(rawUrl, APK_DOWNLOAD_ALLOWED_HOSTS)
+    }
+
+    /** 返回值 true 表示已被拦截/交外部处理，false 交给 WebView 自己加载（仅放行白名单 HTTPS） */
     private fun interceptUri(uri: Uri): Boolean {
-        val scheme = (uri.scheme ?: "").lowercase()
+        val scheme = (uri.scheme ?: "").lowercase(Locale.ROOT)
         val host = uri.host
-        if ((scheme == "https" || scheme == "http") && isValidHost(host)) return false
-        if (scheme == "about" || scheme == "javascript" || scheme == "data" || scheme == "blob") return false
+        if (scheme == "https" && isValidHost(host)) return false
+        if (scheme == "about" || scheme == "blob") return false
+        // 拒绝在 WebView 内加载 javascript:/file:/content:/data: 或非白名单 http:
+        if (scheme == "javascript" || scheme == "file" || scheme == "content" || scheme == "data" || scheme == "http") {
+            return true
+        }
         return try {
             val intent: Intent = when (scheme) {
                 "intent" -> Intent.parseUri(uri.toString(), Intent.URI_INTENT_SCHEME).apply {
@@ -280,13 +329,12 @@ button{margin-top:12px;padding:12px 30px;border-radius:999px;border:0;background
             return try {
                 interceptUri(Uri.parse(url))
             } catch (_: Throwable) {
-                false
+                true
             }
         }
 
         override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
             super.onPageStarted(view, url, favicon)
-            // 兜底注入（老 WebView 不支持 document-start 脚本时，在页面脚本执行前的最大努力时机注入）
             if (!shimSupported) {
                 view.evaluateJavascript(SHIM_JS, null)
             }
@@ -295,6 +343,11 @@ button{margin-top:12px;padding:12px 30px;border-radius:999px;border:0;background
         @Deprecated("Deprecated in Java")
         override fun onReceivedError(view: WebView, errorCode: Int, description: String?, failingUrl: String?) {
             super.onReceivedError(view, errorCode, description, failingUrl)
+            // API 23+ 统一由 3 参 onReceivedError(request.isForMainFrame) 精确处理，避免子资源报错误切离线页
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) return
+            val currentMainUrl = view.url
+            val isMainDoc = failingUrl.isNullOrEmpty() || failingUrl == currentMainUrl || isAllowedReloadUrl(failingUrl)
+            if (!isMainDoc) return
             if (errorCode == ERROR_HOST_LOOKUP || errorCode == ERROR_CONNECT || errorCode == ERROR_TIMEOUT || errorCode == ERROR_FAILED_SSL_HANDSHAKE) {
                 try {
                     view.loadDataWithBaseURL(null, offlineHtml, "text/html", "utf-8", null)
@@ -305,10 +358,9 @@ button{margin-top:12px;padding:12px 30px;border-radius:999px;border:0;background
 
         override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
             super.onReceivedError(view, request, error)
-            // 仅主文档加载失败才展示离线页；子资源失败不影响
             if (!request.isForMainFrame) return
             val failed = request.url
-            if (failed != null && failed.scheme != null && (failed.scheme == "http" || failed.scheme == "https") && !isValidHost(failed.host)) return
+            if (failed != null && failed.scheme != null && failed.scheme.equals("https", ignoreCase = true) && !isValidHost(failed.host)) return
             try {
                 view.loadDataWithBaseURL(null, offlineHtml, "text/html", "utf-8", null)
             } catch (_: Throwable) {
@@ -317,7 +369,7 @@ button{margin-top:12px;padding:12px 30px;border-radius:999px;border:0;background
     }
 
     private val downloadListener = DownloadListener { url, userAgent, contentDisposition, mimetype, _ ->
-        if (url.startsWith("http://") || url.startsWith("https://")) {
+        if (url.startsWith("https://", ignoreCase = true)) {
             try {
                 val fileName = URLUtil.guessFileName(url, contentDisposition, mimetype)
                 val dm = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
@@ -382,17 +434,33 @@ button{margin-top:12px;padding:12px 30px;border-radius:999px;border:0;background
         }
     }
 
+    private fun bytesToHex(bytes: ByteArray): String {
+        val sb = StringBuilder(bytes.size * 2)
+        for (b in bytes) {
+            sb.append(String.format(Locale.ROOT, "%02x", b))
+        }
+        return sb.toString()
+    }
+
     @Throws(Exception::class)
-    private fun downloadFromUrl(rawUrl: String, targetFile: File): File {
-        var currentUrl = rawUrl
+    private fun downloadFromUrl(rawUrl: String, targetFile: File, expectedSha256: String? = null): File {
+        var currentUrl = rawUrl.trim()
         var conn: HttpURLConnection? = null
+        val visited = HashSet<String>()
+
         for (hops in 0 until 6) {
+            if (!isAllowedApkDownloadUrl(currentUrl)) {
+                throw SecurityException("APK URL host/scheme not allowed")
+            }
+            if (!visited.add(currentUrl)) {
+                throw SecurityException("APK redirect loop detected")
+            }
             val url = URL(currentUrl)
             conn = (url.openConnection() as HttpURLConnection).apply {
                 instanceFollowRedirects = false
                 connectTimeout = 8000
                 readTimeout = 20000
-                setRequestProperty("User-Agent", "NOIR-LUXE-Updater/2.0 Android")
+                setRequestProperty("User-Agent", "NOIR-LUXE-Updater/3.0 Android")
             }
             val code = conn.responseCode
             if (code == HttpURLConnection.HTTP_MOVED_PERM || code == HttpURLConnection.HTTP_MOVED_TEMP || code == 307 || code == 308) {
@@ -400,6 +468,7 @@ button{margin-top:12px;padding:12px 30px;border-radius:999px;border:0;background
                 conn.disconnect()
                 if (next.isNullOrEmpty()) throw Exception("Empty redirect")
                 currentUrl = URL(url, next).toString()
+                if (hops == 5) throw SecurityException("Too many APK redirects")
                 continue
             }
             if (code < 200 || code >= 300) {
@@ -417,6 +486,7 @@ button{margin-top:12px;padding:12px 30px;border-radius:999px;border:0;background
         }
         val tmpFile = File(targetFile.parentFile, targetFile.name + ".part")
         if (tmpFile.exists()) tmpFile.delete()
+        val digest = MessageDigest.getInstance("SHA-256")
 
         try {
             c.inputStream.use { input: InputStream ->
@@ -435,6 +505,7 @@ button{margin-top:12px;padding:12px 30px;border-radius:999px;border:0;background
                             }
                             headerChecked = true
                         }
+                        digest.update(buf, 0, n)
                         out.write(buf, 0, n)
                         read += n
                         val elapsed = System.currentTimeMillis() - startMs
@@ -448,12 +519,12 @@ button{margin-top:12px;padding:12px 30px;border-radius:999px;border:0;background
                                 val mbRead = read / (1024.0 * 1024.0)
                                 val mbTotal = Math.max(mbRead, total / (1024.0 * 1024.0))
                                 val kbPerSec = if (elapsed > 200) (read / 1024.0) / (elapsed / 1000.0) else 0.0
-                                val speedStr = if (kbPerSec >= 1024) String.format("%.1fMB/s", kbPerSec / 1024.0) else String.format("%.0fKB/s", kbPerSec)
-                                emitProgress(pct, String.format("下载中 %.1f / %.1fMB (%s)", mbRead, mbTotal, speedStr))
+                                val speedStr = if (kbPerSec >= 1024) String.format(Locale.ROOT, "%.1fMB/s", kbPerSec / 1024.0) else String.format(Locale.ROOT, "%.0fKB/s", kbPerSec)
+                                emitProgress(pct, String.format(Locale.ROOT, "下载中 %.1f / %.1fMB (%s)", mbRead, mbTotal, speedStr))
                             }
                         } else if (lastPct < 0 || read % (256 * 1024) < 32768) {
                             lastPct = 50
-                            emitProgress(50, String.format("正在高速下载 %.1fMB…", read / (1024.0 * 1024.0)))
+                            emitProgress(50, String.format(Locale.ROOT, "正在高速下载 %.1fMB…", read / (1024.0 * 1024.0)))
                         }
                     }
                     out.flush()
@@ -467,11 +538,57 @@ button{margin-top:12px;padding:12px 30px;border-radius:999px;border:0;background
             tmpFile.delete()
             throw Exception("APK size invalid")
         }
+
+        val cleanExpected = (expectedSha256 ?: "").trim().lowercase(Locale.ROOT)
+        if (cleanExpected.isNotEmpty()) {
+            if (!Regex("^[0-9a-f]{64}$").matches(cleanExpected)) {
+                tmpFile.delete()
+                throw SecurityException("Invalid expected SHA-256 format")
+            }
+            val actualHash = bytesToHex(digest.digest())
+            if (actualHash != cleanExpected) {
+                tmpFile.delete()
+                throw SecurityException("APK SHA-256 checksum mismatch")
+            }
+        }
+
         if (targetFile.exists()) targetFile.delete()
         if (!tmpFile.renameTo(targetFile)) {
             throw Exception("Failed to finalize APK file")
         }
         return targetFile
+    }
+
+    private fun startApkDownloadTask(urls: List<String>, expectedSha256: String?) {
+        if (isDownloadingApk) return
+        isDownloadingApk = true
+        apkExecutor.execute {
+            try {
+                val dir = File(cacheDir, "updates")
+                if (!dir.exists()) dir.mkdirs()
+                val target = File(dir, "NOIR-LUXE-update.apk")
+
+                var lastErr: Exception? = null
+                for (i in urls.indices) {
+                    val u = urls[i].trim()
+                    if (u.isEmpty() || !isAllowedApkDownloadUrl(u)) continue
+                    try {
+                        emitProgress(3, if (i == 0) "正在连接高速节点下载…" else "当前节点较慢，已自动切换备用线路…")
+                        val downloaded = downloadFromUrl(u, target, expectedSha256)
+                        emitProgress(100, "校验通过，正在拉起系统安装器…")
+                        runOnUiThread { launchApkInstaller(downloaded) }
+                        return@execute
+                    } catch (ex: Exception) {
+                        lastErr = ex
+                    }
+                }
+                throw lastErr ?: Exception("All allowed mirrors failed")
+            } catch (_: Exception) {
+                emitProgress(-1, "ERROR")
+            } finally {
+                isDownloadingApk = false
+            }
+        }
     }
 
     private inner class ReloadBridge {
@@ -483,7 +600,7 @@ button{margin-top:12px;padding:12px 30px;border-radius:999px;border:0;background
         }
     }
 
-    /** 与旧版 Capacitor 壳完全同名的 JS 桥：网页里的自更新/清缓存/版本检测代码零改动即可工作 */
+    /** 与旧版壳完全同名的 JS 桥，且加固重载与 APK 更新校验边界 */
     inner class NoirAndroidBridge {
         @JavascriptInterface
         fun setSystemBarsColor(topColor: String?, bottomColor: String?) {
@@ -558,7 +675,11 @@ button{margin-top:12px;padding:12px 30px;border-radius:999px;border:0;background
                     wv.clearCache(true)
                 } catch (_: Throwable) {
                 }
-                if (!targetUrl.isNullOrEmpty()) wv.loadUrl(targetUrl) else wv.reload()
+                if (isAllowedReloadUrl(targetUrl)) {
+                    wv.loadUrl(targetUrl!!.trim())
+                } else {
+                    wv.loadUrl(START_URL)
+                }
             }
         }
 
@@ -577,36 +698,37 @@ button{margin-top:12px;padding:12px 30px;border-radius:999px;border:0;background
         }
 
         @JavascriptInterface
-        fun downloadAndInstallApk(urlsJson: String) {
-            if (isDownloadingApk) return
-            isDownloadingApk = true
-            apkExecutor.execute {
-                try {
-                    val arr = JSONArray(urlsJson)
-                    val dir = File(cacheDir, "updates")
-                    if (!dir.exists()) dir.mkdirs()
-                    val target = File(dir, "NOIR-LUXE-update.apk")
-
-                    var lastErr: Exception? = null
-                    for (i in 0 until arr.length()) {
-                        val u = arr.optString(i, "").trim()
-                        if (u.isEmpty()) continue
-                        try {
-                            emitProgress(3, if (i == 0) "正在连接高速节点下载…" else "当前节点较慢，已自动切换备用线路…")
-                            val downloaded = downloadFromUrl(u, target)
-                            emitProgress(100, "下载完成，正在拉起系统安装器…")
-                            runOnUiThread { launchApkInstaller(downloaded) }
-                            return@execute
-                        } catch (ex: Exception) {
-                            lastErr = ex
-                        }
+        fun downloadAndInstallApk(payloadJson: String) {
+            try {
+                val trimmed = payloadJson.trim()
+                val urls = ArrayList<String>()
+                var sha: String? = null
+                if (trimmed.startsWith("{")) {
+                    val obj = JSONObject(trimmed)
+                    val arr = obj.optJSONArray("urls")
+                    if (arr != null) {
+                        for (i in 0 until arr.length()) urls.add(arr.optString(i, ""))
                     }
-                    throw lastErr ?: Exception("All mirrors failed")
-                } catch (_: Exception) {
-                    emitProgress(-1, "ERROR")
-                } finally {
-                    isDownloadingApk = false
+                    sha = obj.optString("sha256", "").trim().ifEmpty { null }
+                } else {
+                    val arr = JSONArray(trimmed)
+                    for (i in 0 until arr.length()) urls.add(arr.optString(i, ""))
                 }
+                startApkDownloadTask(urls, sha)
+            } catch (_: Exception) {
+                emitProgress(-1, "ERROR")
+            }
+        }
+
+        @JavascriptInterface
+        fun downloadAndInstallApkVerified(urlsJson: String, expectedSha256: String?) {
+            try {
+                val arr = JSONArray(urlsJson)
+                val urls = ArrayList<String>(arr.length())
+                for (i in 0 until arr.length()) urls.add(arr.optString(i, ""))
+                startApkDownloadTask(urls, expectedSha256)
+            } catch (_: Exception) {
+                emitProgress(-1, "ERROR")
             }
         }
 

@@ -11,8 +11,8 @@ android {
         applicationId "com.dodoxo.noirluxe"
         minSdk 22
         targetSdk 34
-        versionCode 8
-        versionName "2026.12.24.28"
+        versionCode 9
+        versionName "2026.12.26.49"
     }
 
     signingConfigs {
@@ -25,6 +25,21 @@ android {
                 keyPassword "android"
             }
         }
+        release {
+            def releaseStorePath = System.getenv("ANDROID_RELEASE_KEYSTORE_PATH") ?: "noir-release.keystore"
+            def releaseStoreFile = file(releaseStorePath)
+            def releaseStorePass = System.getenv("ANDROID_RELEASE_KEYSTORE_PASSWORD")
+            def releaseKeyAlias = System.getenv("ANDROID_RELEASE_KEY_ALIAS")
+            def releaseKeyPass = System.getenv("ANDROID_RELEASE_KEY_PASSWORD")
+            if (releaseStoreFile.exists() && releaseStorePass && releaseKeyAlias && releaseKeyPass) {
+                storeFile releaseStoreFile
+                storePassword releaseStorePass
+                keyAlias releaseKeyAlias
+                keyPassword releaseKeyPass
+                enableV1Signing true
+                enableV2Signing true
+            }
+        }
     }
 
     buildTypes {
@@ -32,9 +47,12 @@ android {
             signingConfig signingConfigs.debug
         }
         release {
+            debuggable false
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
-            signingConfig signingConfigs.debug
+            if (signingConfigs.release.storeFile != null && signingConfigs.release.storeFile.exists()) {
+                signingConfig signingConfigs.release
+            }
         }
     }
 
