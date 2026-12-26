@@ -2,7 +2,9 @@
   'use strict';
 
   const STORE_KEY = 'noir-luxe-ios27-v5';
+  const CORRUPT_BACKUP_KEY = 'noir-luxe-corrupt-backup';
   const CACHE_SCHEMA = 11;
+  const CONFIG_SCHEMA = 12;
   const CLIENT_VERSION = '2026.12.26.48';
   const CLIENT_BUILD = 2026122648;
   const PROMPTED_UPDATE_KEY = 'noir-last-prompted-update';
@@ -182,6 +184,7 @@
     sources: JSON.parse(JSON.stringify(DEFAULT_SOURCES)),
     sourceHealth: {},
     playToken: 0,
+    playEpoch: 0,
     db: null,
     updateInfo: {
       hasUpdate: false,
@@ -198,9 +201,43 @@
     }
   };
 
-  function loadPersisted() {
+  function isSafeHttpsEndpoint(rawUrl) {
+    if (typeof rawUrl !== 'string') return false;
+    const s = rawUrl.trim();
+    if (!s || /[\s\u0000-\u001f]/.test(s)) return false;
     try {
-      const raw = JSON.parse(localStorage.getItem(STORE_KEY) || '{}');
+      const u = new URL(s);
+      return u.protocol === 'https:' && !!u.hostname && !u.username && !u.password;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function stripTransientProps(obj) {
+    if (!obj || typeof obj !== 'object') return;
+    Object.keys(obj).forEach(k => {
+      if (k.startsWith('_')) delete obj[k];
+    });
+  }
+
+  function loadPersisted() {
+    let rawStr = '';
+    try {
+      rawStr = localStorage.getItem(STORE_KEY) || '';
+    } catch (_) {
+      return;
+    }
+    if (!rawStr) return;
+    let raw = null;
+    try {
+      raw = JSON.parse(rawStr);
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('Invalid persisted root');
+    } catch (_) {
+      try { localStorage.setItem(CORRUPT_BACKUP_KEY, rawStr); } catch (_) {}
+      return;
+    }
+    try {
+      const savedConfigSchema = Number(raw.configSchema || 0);
       if (raw.theme) state.theme = raw.theme;
       if (raw.appearance === 'light' || raw.appearance === 'dark') state.appearance = raw.appearance;
       if (QUALITY_LABELS[raw.quality]) state.quality = raw.quality;
@@ -216,7 +253,8 @@
       if (typeof raw.volume === 'number') state.volume = Math.max(0, Math.min(1, raw.volume));
       if (typeof raw.workerUrl === 'string' && raw.workerUrl.trim()) {
         const w = raw.workerUrl.trim().replace(/\/+$/, '');
-        state.workerUrl = /noir-luxe-api\.lidodoxoxo\.workers\.dev/i.test(w) ? DEFAULT_WORKER_URL : w;
+        if (/noir-luxe-api\.lidodoxoxo\.workers\.dev/i.test(w)) state.workerUrl = DEFAULT_WORKER_URL;
+        else if (isSafeHttpsEndpoint(w)) state.workerUrl = w;
       }
       if (typeof raw.qishuiCookie === 'string') state.qishuiCookie = raw.qishuiCookie.trim();
       if (Array.isArray(raw.favorites)) state.favorites = raw.favorites.filter(id => !REMOVED_ORIGINAL_IDS.has(id));
@@ -234,19 +272,14 @@
         const iosNow = document.documentElement.classList.contains('platform-ios');
         Object.values(raw.remote).forEach(t => {
           if (!t || !t.isRemote) return;
-          delete t._failoverCount;
-          delete t._reexpandedMissing;
-          delete t._upgradingShortPreview;
-          // 每次冷启动都允许重新补齐缺失平台/同歌名兜底，避免上次失败后 _expanded=true 永久锁死
-          delete t._expanded;
-          delete t._titleExpanded;
+          // 清理所有瞬态下划线属性（包括历史版本意外落盘的 _resolvePromise: {}，根治冷启动 TypeError 崩溃）
+          delete t._resolvePromise;
+          stripTransientProps(t);
           const badIosFlac = iosNow && (/\.flac(\?|$)/i.test(String(t.audioUrl || '')) || /\bflac\b/i.test(String(t.qualityTag || '')));
           if (needAudioReset || badIosFlac) {
             t.audioUrl = '';
             delete t.qualityTag;
             delete t.feedExpireAt;
-            delete t._fullUpgradeExhausted;
-            delete t._expanded;
             t.activeCandidateIndex = 0;
           }
           if (Array.isArray(t.candidates)) {
@@ -254,8 +287,7 @@
               .filter(c => c && SOURCE_ORDER.includes(c.source))
               .map(c => {
                 const cc = Object.assign({}, c);
-                delete cc._bad;
-                delete cc._isShortPreview;
+                stripTransientProps(cc);
                 if (needAudioReset || (iosNow && (/\.flac(\?|$)/i.test(String(cc.audioUrl || '')) || /\bflac\b/i.test(String(cc.qualityTag || ''))))) {
                   if (cc.source !== 'apple') cc.audioUrl = '';
                   delete cc.qualityTag;
@@ -269,9 +301,17 @@
       }
       if (raw.sources && typeof raw.sources === 'object') {
         Object.keys(DEFAULT_SOURCES).forEach(k => {
-          if (raw.sources[k]) {
-            state.sources[k] = Object.assign({}, DEFAULT_SOURCES[k], { enabled: raw.sources[k].enabled !== false });
+          const saved = raw.sources[k];
+          if (!saved || typeof saved !== 'object') return;
+          const merged = Object.assign({}, DEFAULT_SOURCES[k], { enabled: saved.enabled !== false });
+          delete merged.token;
+          const savedEp = typeof saved.endpoint === 'string' ? saved.endpoint.trim().replace(/\/+$/, '') : '';
+          const legacyJoox = k === 'joox' && savedConfigSchema < CONFIG_SCHEMA && /apicx\.asia/i.test(savedEp);
+          const legacyWorker = /noir-luxe-api\.lidodoxoxo\.workers\.dev/i.test(savedEp);
+          if (savedEp && !legacyJoox && !legacyWorker && isSafeHttpsEndpoint(savedEp)) {
+            merged.endpoint = savedEp;
           }
+          state.sources[k] = merged;
         });
       }
     } catch (_) {}
@@ -286,16 +326,14 @@
         if (!t) return t;
         const copy = Object.assign({}, t);
         delete copy.lyrics;
-        delete copy._failoverCount;
-        delete copy._reexpandedMissing;
-        delete copy._upgradingShortPreview;
-        delete copy._lyricsReqId;
+        delete copy._resolvePromise;
+        stripTransientProps(copy);
         if (copy.lyricsState === 'loading') copy.lyricsState = '';
         if (Array.isArray(copy.candidates)) {
           copy.candidates = copy.candidates.map(c => {
             const cc = Object.assign({}, c);
             delete cc.rawLrc;
-            delete cc._bad;
+            stripTransientProps(cc);
             return cc;
           });
         }
@@ -304,8 +342,17 @@
       Object.keys(state.remote).slice(-80).forEach(k => { compact[k] = stripHeavy(state.remote[k]); });
       keep.forEach(id => { if (state.remote[id]) compact[id] = stripHeavy(state.remote[id]); });
 
+      const safeSources = {};
+      Object.keys(DEFAULT_SOURCES).forEach(k => {
+        const s = state.sources[k] || DEFAULT_SOURCES[k];
+        const copy = Object.assign({}, s);
+        delete copy.token;
+        safeSources[k] = copy;
+      });
+
       localStorage.setItem(STORE_KEY, JSON.stringify({
         cacheSchema: CACHE_SCHEMA,
+        configSchema: CONFIG_SCHEMA,
         theme: state.theme,
         appearance: state.appearance,
         quality: state.quality,
@@ -323,7 +370,7 @@
         playlists: state.playlists,
         history: state.history.slice(0, 40),
         remote: compact,
-        sources: state.sources
+        sources: safeSources
       }));
     } catch (_) {}
   }
@@ -2432,9 +2479,12 @@
     } catch (_) {}
   }
 
-  function triggerSourceFailover(cur, reason = '') {
+  function triggerSourceFailover(cur, reason = '', expectedEpoch = null) {
+    if (expectedEpoch !== null && expectedEpoch !== state.playToken) return false;
+    if (cur && state.currentTrackId && cur.id !== state.currentTrackId) return false;
     clearPlayStallTimer();
     const failStop = msg => {
+      if (expectedEpoch !== null && expectedEpoch !== state.playToken) return false;
       state.isPlaying = false;
       state._startInFlight = false;
       state._resolving = false;
@@ -2459,6 +2509,7 @@
       }
       cur.audioUrl = '';
       delete cur.feedExpireAt;
+      prewarmCache.delete(cur.id);
       const tryCount = cur._failoverCount || 0;
       if (tryCount >= 3) return failStop('当前歌曲暂无可播音源，请换一首或手动换源');
       cur._failoverCount = tryCount + 1;
@@ -2512,7 +2563,8 @@
   }
 
   function bindAudioEvents(el) {
-    const isActiveReal = () => !switchingSrc && el === activeAudio && activeSrc && activeSrc !== SILENT_WAV;
+    const isActiveReal = () => !switchingSrc && el === activeAudio && activeSrc && activeSrc !== SILENT_WAV
+      && (!el._playEpoch || el._playEpoch === state.playToken);
     el._manualSeek = false;
     el._manualSeekTarget = null;
     el._lastGoodTime = 0;
@@ -2622,13 +2674,14 @@
         syncMediaSessionState(true);
       }
       // 系统锁屏/小组件状态偶尔滞后：开始出声后 260ms 再强制对齐一次
+      const playEpoch = state.playToken;
       clearTimeout(window.__msReassertTimer);
       window.__msReassertTimer = setTimeout(() => {
-        if (!state.isPlaying) return;
+        if (playEpoch !== state.playToken || !state.isPlaying || activeAudio !== el) return;
         bindMediaSessionHandlers();
         syncMediaSessionState(true);
       }, 260);
-      schedulePlaybackHealthProbe(900);
+      schedulePlaybackHealthProbe(900, playEpoch);
       scheduleNextPreload();
       persistPlaybackSnapshot(true);
     });
@@ -2639,7 +2692,7 @@
     el.addEventListener('timeupdate', () => {
       if (el._silentPaused && el === activeAudio) {
         // 静音暂停：元素正在播放等长无声 WAV，iOS 会拿元素的 currentTime/duration 刷新锁屏进度。
-        // 把元素时间钉在暂停点（允许 0.3s 内的墙钟漂移），避免锁屏进度自己往前走或循环回 0:00。
+        // 把元素时间钉在暂停点（允许 0.12s 内的墙钟漂移），避免锁屏进度自己往前走或循环回 0:00。
         const target = typeof state._silentPauseAt === 'number' ? state._silentPauseAt : (Number(state.currentTime) || 0);
         const cur = Number(el.currentTime) || 0;
         if (Math.abs(cur - target) > 0.12) {
@@ -2649,12 +2702,6 @@
         return;
       }
       if (!isActiveReal()) return;
-      if (el._silentPaused) {
-        // 静音暂停：音频元素在后台继续走（不真正 pause，绕开 iOS 26 pause→play 冻结），
-        // 但界面/进度/持久化必须停在暂停位置。
-        el._lastGoodTime = el.currentTime || 0;
-        return;
-      }
       const curT = Number(el.currentTime) || 0;
       if (el._manualSeek) {
         const dur = Number(el.duration) || 0;
@@ -2680,37 +2727,46 @@
       if (el.duration && isFinite(el.duration)) {
         state.duration = el.duration;
         const cur = getTrackById(state.currentTrackId);
-        if (cur && el.duration > 62) cur.duration = Math.floor(el.duration);
+        if (cur && cur.id === state._audioTrackId && el.duration > 62) cur.duration = Math.floor(el.duration);
       }
       updateProgressUI();
       persistPlaybackSnapshot();
     });
     el.addEventListener('loadedmetadata', () => {
       if (!isActiveReal()) return;
+      const epoch = state.playToken;
       if (el.duration && isFinite(el.duration)) {
-        state.duration = el.duration;
         const cur = getTrackById(state.currentTrackId);
-        // LAYER 2 RUNTIME 30s-PREVIEW GUARD:
+        if (!cur || (state._audioTrackId && cur.id !== state._audioTrackId)) return;
+        state.duration = el.duration;
+        // LAYER 2 RUNTIME 30s-PREVIEW GUARD (aligned with isCandidatePreview):
         // If a remote non-Apple track actually loaded a 18~62s VIP preview clip, transparently upgrade to a full-length source!
-        if (cur && cur.isRemote && cur.source !== 'apple' && !cur._fullUpgradeExhausted && !cur._upgradingShortPreview) {
+        if (cur.isRemote && cur.source !== 'apple' && !cur._fullUpgradeExhausted && !cur._upgradingShortPreview) {
+          const activeCand = Array.isArray(cur.candidates) ? cur.candidates[cur.activeCandidateIndex || 0] : null;
+          const syntheticCand = activeCand
+            ? Object.assign({}, activeCand, { duration: el.duration })
+            : { source: cur.source, duration: el.duration, qualityTag: cur.qualityTag };
           const expected = Number(cur._expectedDuration || cur.duration || 0);
-          const isShortClip = el.duration >= 18 && el.duration <= 62 && (!expected || expected >= 75 || (el.duration >= 25 && el.duration <= 48));
+          const isShortClip = el.duration >= 18 && el.duration <= 62
+            && (isCandidatePreview(syntheticCand, activeSrc || cur.audioUrl, cur) || !expected || expected >= 75 || (el.duration >= 25 && el.duration <= 48));
           if (isShortClip) {
             const keepPos = state.currentTime > 1 && state.currentTime < el.duration - 0.8 ? state.currentTime : 0;
-            upgradeShortPreviewTrack(cur, Math.round(el.duration), keepPos);
+            upgradeShortPreviewTrack(cur, Math.round(el.duration), keepPos, epoch);
             return;
           }
         }
-        if (cur && el.duration > 62) cur.duration = Math.floor(el.duration);
+        if (el.duration > 62) cur.duration = Math.floor(el.duration);
         updateProgressUI();
       }
     });
     el.addEventListener('error', () => {
       if (!isActiveReal()) return;
+      const epoch = state.playToken;
       const cur = getTrackById(state.currentTrackId);
+      if (!cur || (state._audioTrackId && cur.id !== state._audioTrackId)) return;
       const brokenUrl = activeSrc;
       // Only proxy hosts confirmed working through Worker /proxy (joox, qqmusic, 126.net) — NOT douyinvod (returns 530)!
-      if (cur && cur.isRemote && state.workerUrl && brokenUrl && !brokenUrl.includes('/proxy?') && /^https?:/i.test(brokenUrl)) {
+      if (cur.isRemote && state.workerUrl && brokenUrl && !brokenUrl.includes('/proxy?') && /^https?:/i.test(brokenUrl)) {
         try {
           const host = new URL(brokenUrl).hostname.toLowerCase();
           if (/joox\.com|126\.net|qqmusic\.qq\.com/.test(host)) {
@@ -2718,24 +2774,34 @@
             if (!isDeadUrl(proxied)) {
               cur.audioUrl = proxied;
               activeSrc = proxied;
+              el._playEpoch = epoch;
               el._loadingNewSrc = true;
               if (!el.paused) el._expectedPause = true;
               el.src = proxied;
               el.load();
-              el.play().then(() => { el._loadingNewSrc = false; el._expectedPause = false; }).catch(() => { el._loadingNewSrc = false; });
+              el.play().then(() => {
+                if (epoch !== state.playToken || activeAudio !== el) return;
+                el._loadingNewSrc = false;
+                el._expectedPause = false;
+              }).catch(() => {
+                if (epoch !== state.playToken || activeAudio !== el) return;
+                el._loadingNewSrc = false;
+                triggerSourceFailover(cur, '代理线路加载失败', epoch);
+              });
               return;
             }
           }
         } catch (_) {}
       }
-      triggerSourceFailover(cur, '音源加载失败');
+      triggerSourceFailover(cur, '音源加载失败', epoch);
     });
   }
 
-  async function upgradeShortPreviewTrack(track, actualSec, resumePos = 0) {
+  async function upgradeShortPreviewTrack(track, actualSec, resumePos = 0, expectedEpoch = null) {
     if (!track || track._upgradingShortPreview || track._fullUpgradeExhausted) return;
+    const token = expectedEpoch !== null ? expectedEpoch : state.playToken;
+    if (token !== state.playToken || state.currentTrackId !== track.id) return;
     track._upgradingShortPreview = true;
-    const token = state.playToken;
     const curIdx = track.activeCandidateIndex || 0;
     const curCand = Array.isArray(track.candidates) ? track.candidates[curIdx] : null;
     const savedPreview = {
@@ -2754,8 +2820,9 @@
       // Advance index past this short preview and ask resolveTrackMedia for a non-preview full-length track
       track.activeCandidateIndex = curIdx + 1;
       track.audioUrl = '';
+      prewarmCache.delete(track.id);
       const fullUrl = await resolveTrackMedia(track, () => token === state.playToken, true, true);
-      if (token !== state.playToken) return;
+      if (token !== state.playToken || state.currentTrackId !== track.id) return;
       if (fullUrl && fullUrl !== savedPreview.url) {
         const nextLabel = SOURCE_LABELS[track.source] || track.sourceName || '备用源';
         showToast(`原源为 ${actualSec}s 试听，已自动切至 ${nextLabel} 完整版`);
@@ -2858,15 +2925,98 @@
     });
   }
 
-  // 单飞去重：同一首歌正在解析时，预加载与切歌共用同一个 Promise，避免重复请求与重复等待
+  // 独立预热缓存：预热结果只写此处，绝不直接修改正在播放的曲目对象/音源/进度/Toast
+  const prewarmCache = new Map();
+  const PREWARM_MAX = 64;
+  const PREWARM_TTL_MS = 20 * 60 * 1000;
+
+  function setPrewarmEntry(trackId, entry) {
+    if (!trackId || !entry) return;
+    if (prewarmCache.has(trackId)) prewarmCache.delete(trackId);
+    while (prewarmCache.size >= PREWARM_MAX) {
+      const oldest = prewarmCache.keys().next().value;
+      prewarmCache.delete(oldest);
+    }
+    prewarmCache.set(trackId, Object.assign({ cachedAt: Date.now() }, entry));
+  }
+
+  function getPrewarmEntry(trackId) {
+    if (!trackId || !prewarmCache.has(trackId)) return null;
+    const entry = prewarmCache.get(trackId);
+    if (!entry) return null;
+    const now = Date.now();
+    const nowSec = Math.floor(now / 1000);
+    if (now - (entry.cachedAt || 0) > PREWARM_TTL_MS) {
+      prewarmCache.delete(trackId);
+      return null;
+    }
+    if (entry.expireAt && Number(entry.expireAt) <= nowSec + 20) {
+      prewarmCache.delete(trackId);
+      return null;
+    }
+    if (entry.audioUrl && (isDeadUrl(entry.audioUrl) || isUnsupportedAudioUrl(entry.audioUrl, entry.qualityTag))) {
+      prewarmCache.delete(trackId);
+      return null;
+    }
+    return entry;
+  }
+
+  function consumePrewarmCache(track) {
+    if (!track || !track.id || !track.isRemote) return false;
+    const entry = getPrewarmEntry(track.id);
+    if (!entry) return false;
+    if (entry.lyrics && entry.lyrics.length && (!track.lyrics || !track.lyrics.length)) {
+      track.lyrics = entry.lyrics;
+      track.lyricsState = entry.lyricsState || 'synced';
+    }
+    if (!entry.audioUrl) return false;
+    if (!Array.isArray(track.candidates)) track.candidates = [];
+    if (entry.candidate && !track.candidates.some(c => c && c.source === entry.candidate.source && String(c.sourceId || '') === String(entry.candidate.sourceId || ''))) {
+      track.candidates.push(Object.assign({}, entry.candidate));
+    }
+    const idx = track.candidates.findIndex(c => c && c.source === entry.source && (!entry.candidateSourceId || String(c.sourceId || '') === String(entry.candidateSourceId)));
+    if (idx >= 0) {
+      track.activeCandidateIndex = idx;
+      track.candidates[idx].audioUrl = entry.audioUrl;
+      if (entry.qualityTag) track.candidates[idx].qualityTag = entry.qualityTag;
+    }
+    track.audioUrl = entry.audioUrl;
+    if (entry.source) {
+      track.source = entry.source;
+      track.sourceName = entry.sourceName || SOURCE_LABELS[entry.source] || entry.source;
+    }
+    if (entry.qualityTag) track.qualityTag = entry.qualityTag;
+    if (entry.expireAt) track.feedExpireAt = entry.expireAt;
+    if (entry.coverUrl && !track.coverUrl) track.coverUrl = entry.coverUrl;
+    if (entry.duration && entry.duration > 62 && !track.duration) track.duration = entry.duration;
+    track._resolvedAt = entry.cachedAt || Date.now();
+    prewarmCache.delete(track.id);
+    return true;
+  }
+
+  // 单飞去重：同一首歌正在解析时共用 Promise；forceResolve 也保留 checkToken 取消检查与单飞锁
   function resolveTrackMedia(track, checkToken = null, forceResolve = false, rejectPreviewsOnly = false, allowArtistFallback = true) {
     if (!track || !track.isRemote) return Promise.resolve(track?.audioUrl || '');
-    if (forceResolve) {
+    if (track._resolvePromise && typeof track._resolvePromise.then !== 'function') {
       track._resolvePromise = null;
-      return _resolveTrackMediaCore(track, null, true, rejectPreviewsOnly, allowArtistFallback);
     }
-    if (track._resolvePromise) {
-      return track._resolvePromise.then(url => (url ? url : _resolveTrackMediaCore(track, checkToken, false, rejectPreviewsOnly, allowArtistFallback).catch(() => '')));
+    if (forceResolve) {
+      const p = _resolveTrackMediaCore(track, checkToken, true, rejectPreviewsOnly, allowArtistFallback).finally(() => {
+        if (track._resolvePromise === p) track._resolvePromise = null;
+      });
+      track._resolvePromise = p;
+      return p;
+    }
+    if (track._resolvePromise && typeof track._resolvePromise.then === 'function') {
+      return track._resolvePromise.then(url => {
+        if (checkToken && checkToken() === false) return '';
+        if (url) return url;
+        const retryP = _resolveTrackMediaCore(track, checkToken, false, rejectPreviewsOnly, allowArtistFallback).finally(() => {
+          if (track._resolvePromise === retryP) track._resolvePromise = null;
+        });
+        track._resolvePromise = retryP;
+        return retryP.catch(() => '');
+      });
     }
     const p = _resolveTrackMediaCore(track, checkToken, false, rejectPreviewsOnly, allowArtistFallback).finally(() => {
       if (track._resolvePromise === p) track._resolvePromise = null;
@@ -2879,9 +3029,13 @@
     return /伴奏|纯音乐|instrumental|karaoke|卡拉ok|消音|铃声|片段|串烧|dj版/i.test(String(title || ''));
   }
 
-  async function _resolveTrackMediaCore(track, checkToken = null, forceResolve = false, rejectPreviewsOnly = false, allowArtistFallback = true) {
+  async function _resolveTrackMediaCore(track, checkToken = null, forceResolve = false, rejectPreviewsOnly = false, allowArtistFallback = true, opts = {}) {
     if (!track || !track.isRemote) return track?.audioUrl || '';
+    const silent = !!opts.silent;
     const nowSec = Math.floor(Date.now() / 1000);
+    if (!forceResolve && !silent && !track.audioUrl) {
+      consumePrewarmCache(track);
+    }
     const freshResolved = track._resolvedAt && (Date.now() - track._resolvedAt < 20 * 60 * 1000);
     if (!forceResolve && track.audioUrl && !isDeadUrl(track.audioUrl) && !isUnsupportedAudioUrl(track.audioUrl, track.qualityTag)) {
       const exp = Number(track.feedExpireAt || 0);
@@ -2925,6 +3079,7 @@
     const checkAborted = () => !!(checkToken && checkToken() === false);
 
     const applyCandidate = (cand, url) => {
+      if (checkAborted()) return;
       let idx = track.candidates.indexOf(cand);
       if (idx < 0) { track.candidates.push(cand); idx = track.candidates.length - 1; }
       track.activeCandidateIndex = idx;
@@ -2942,10 +3097,14 @@
           track.lyricsState = parsedObj.synced ? 'synced' : 'plain';
         }
       }
-      if (cand._titleFallback && !track._titleFallbackNotified && track.id === state.currentTrackId && state.isPlaying) {
+      if (!silent && cand._titleFallback && !track._titleFallbackNotified && track.id === state.currentTrackId && state.isPlaying) {
         track._titleFallbackNotified = true;
         const who = cand._titleFallback.candArtist ? `${cand._titleFallback.candArtist}版本` : '同曲其他版本';
-        setTimeout(() => { try { showToast(`原唱音源暂不可用，已为你播放同曲的${who}`); } catch (_) {} }, 0);
+        const notifyEpoch = state.playToken;
+        setTimeout(() => {
+          if (notifyEpoch !== state.playToken || track.id !== state.currentTrackId) return;
+          try { showToast(`原唱音源暂不可用，已为你播放同曲的${who}`); } catch (_) {}
+        }, 0);
       }
     };
 
@@ -3138,7 +3297,7 @@
       }
       if (newCands.length) {
         track.candidates.push(...newCands);
-        registerRemote(track);
+        if (!silent) registerRemote(track);
         return newCands;
       }
       return false;
@@ -3210,7 +3369,7 @@
       if (biliCand && biliCand.audioUrl) {
         track.candidates.push(biliCand);
         applyCandidate(biliCand, biliCand.audioUrl);
-        registerRemote(track);
+        if (!silent) registerRemote(track);
         return track.audioUrl;
       }
     }
@@ -3220,7 +3379,7 @@
     if (allowArtistFallback && jooxCands.length && !resolvedSafe(track)) {
       const jooxRes = await raceCandidates(jooxCands, 3500, false, 0, true);
       if (checkAborted()) return '';
-      if (jooxRes && !jooxRes.isPrev) { applyCandidate(jooxRes.cand, jooxRes.url); registerRemote(track); return track.audioUrl; }
+      if (jooxRes && !jooxRes.isPrev) { applyCandidate(jooxRes.cand, jooxRes.url); if (!silent) registerRemote(track); return track.audioUrl; }
       if (jooxRes && !previewFallback) previewFallback = jooxRes;
     }
 
@@ -3228,14 +3387,16 @@
     const appleCands = track.candidates.filter(c => c && c.source === 'apple' && !c._bad && !c._isShortPreview);
     if (allowArtistFallback && !previewFallback && appleCands.length) {
       const appleRes = await raceCandidates(appleCands, 3000, true);
+      if (checkAborted()) return '';
       if (appleRes) previewFallback = appleRes;
     }
 
+    if (checkAborted()) return '';
     if (!resolvedSafe(track) && previewFallback && !rejectPreviewsOnly && allowArtistFallback) {
       track._fullUpgradeExhausted = true;
       applyCandidate(previewFallback.cand, previewFallback.url);
     }
-    registerRemote(track);
+    if (!silent) registerRemote(track);
     return track.audioUrl || '';
   }
 
@@ -3243,35 +3404,80 @@
     return !!(track && track.audioUrl && !isDeadUrl(track.audioUrl) && !isUnsupportedAudioUrl(track.audioUrl, track.qualityTag));
   }
 
+  const prewarmInFlight = new Map();
+
+  function cloneTrackForPrewarm(track) {
+    const copy = Object.assign({}, track);
+    delete copy._resolvePromise;
+    copy.candidates = Array.isArray(track.candidates) ? track.candidates.map(c => Object.assign({}, c)) : [];
+    return copy;
+  }
+
+  function prewarmSingleTrack(track) {
+    if (!track || !track.id || !track.isRemote) return Promise.resolve('');
+    // 绝不预热覆盖正在播放的当前曲目
+    if (track.id === state.currentTrackId && state.isPlaying) return Promise.resolve('');
+    const cached = getPrewarmEntry(track.id);
+    if (cached && cached.audioUrl) return Promise.resolve(cached.audioUrl);
+    if (prewarmInFlight.has(track.id)) return prewarmInFlight.get(track.id);
+    const detached = cloneTrackForPrewarm(track);
+    const p = _resolveTrackMediaCore(detached, null, false, false, false, { silent: true })
+      .then(url => {
+        if (!url) return '';
+        const cand = Array.isArray(detached.candidates) ? detached.candidates[detached.activeCandidateIndex || 0] : null;
+        setPrewarmEntry(track.id, {
+          audioUrl: url,
+          source: detached.source || cand?.source || '',
+          sourceName: detached.sourceName || SOURCE_LABELS[detached.source] || '',
+          qualityTag: detached.qualityTag || cand?.qualityTag || '',
+          expireAt: Number(detached.feedExpireAt || cand?.meta?.feedExpireAt || 0),
+          lyrics: Array.isArray(detached.lyrics) && detached.lyrics.length ? detached.lyrics : null,
+          lyricsState: detached.lyricsState || '',
+          coverUrl: detached.coverUrl || '',
+          duration: detached.duration || 0,
+          candidate: cand ? Object.assign({}, cand) : null,
+          candidateSourceId: cand ? String(cand.sourceId || '') : ''
+        });
+        return url;
+      })
+      .catch(() => '')
+      .finally(() => {
+        if (prewarmInFlight.get(track.id) === p) prewarmInFlight.delete(track.id);
+      });
+    prewarmInFlight.set(track.id, p);
+    return p;
+  }
+
   function prewarmTracks(trackList, count = 2) {
     if (!Array.isArray(trackList) || !trackList.length) return;
     const nowSec = Math.floor(Date.now() / 1000);
     trackList.slice(0, count).forEach((t, idx) => {
       if (!t || !t.isRemote) return;
+      if (t.id === state.currentTrackId && state.isPlaying) return;
+      const cached = getPrewarmEntry(t.id);
+      if (cached && cached.audioUrl) return;
       const exp = Number(t.feedExpireAt || 0);
       const expiring = exp > 0 && exp <= nowSec + 90;
       const ready = t.audioUrl && !isDeadUrl(t.audioUrl) && !isUnsupportedAudioUrl(t.audioUrl, t.qualityTag);
       if (ready && !expiring) return;
-      // 正在播放的当前曲目即使临近过期也不清空原 URL（避免正在唱的歌被中途重置），只刷新后面的歌
-      if (ready && t.id === state.currentTrackId) return;
       setTimeout(() => {
-        resolveTrackMedia(t, null, false, false, false).catch(() => {});
+        prewarmSingleTrack(t).catch(() => {});
       }, idx * 35);
     });
   }
 
-  // 随听流：后台提前解析当前卡片之后 3 首的音源地址 —— 上下滑动切歌时基本 0 等待
+  // 随听流：后台提前解析当前卡片之后 3 首的音源地址至独立 prewarmCache —— 切歌 0 等待且绝不干扰当前播放
   function prewarmFeedAhead() {
     if (!state.dailyTracks.length || state.feedMode === 'familiar') return;
     const curIdx = state.dailyTracks.findIndex(t => t.id === state.currentTrackId);
     const from = curIdx >= 0 ? curIdx : Math.max(0, state.feedIndex || 0);
     const list = [];
-    // 当前展示的第一首也立即解析：点播放秒出声；后面 3 首并行预解析保证切歌 0 等待
-    for (let k = 0; k <= 3; k++) {
+    // 未在播放时可预热当前卡片到 prewarmCache；已播放时只预热后续卡片
+    const startOffset = state.isPlaying ? 1 : 0;
+    for (let k = startOffset; k <= 3; k++) {
       const t = state.dailyTracks[from + k];
       if (t && t.isRemote) list.push(t);
     }
-    // 上一首也提前解析：锁屏点“上一首”时不用等音源接口
     const prevIdx = (from - 1 + state.dailyTracks.length) % state.dailyTracks.length;
     const prevT = state.dailyTracks[prevIdx];
     if (prevT && prevT.id !== state.currentTrackId && !list.some(x => x.id === prevT.id)) list.push(prevT);
@@ -3280,8 +3486,8 @@
 
   const audioWarmUrls = new Map();
   // 仅预取下一首开头约 768KB 到浏览器 HTTP 缓存（Range 请求，不创建任何第二个 <audio> 元素，
-  // 不抢 iOS Now Playing）。上一首还没播完时，下一首 URL 已解析、CDN 连接/首包已热好，
-  // 曲终直接 el.src = nextUrl; el.play()，不用再等搜源。
+  // 不抢 iOS Now Playing）。上一首还没播完时，下一首 URL 已进入 prewarmCache、首包已热好，
+  // 曲终由主播放流程消费 prewarmCache 直接起播，绝不修改正在播放曲目的状态。
   function prefetchAudioWarm(url) {
     const u = String(url || '');
     if (!/^https?:\/\//i.test(u) || audioWarmUrls.has(u)) return;
@@ -3304,13 +3510,13 @@
     clearTimeout(preloadTimer);
     if (state.playMode === 'single') return;
     const curId = state.currentTrackId;
+    const epoch = state.playToken;
     if (!curId) return;
     const dailyContext = isCurrentInDaily() && state.dailyTracks.length > 1;
     if (!dailyContext && state.queue.length < 2) return;
     preloadTimer = setTimeout(() => {
-      if (state.currentTrackId !== curId || !state.isPlaying) return;
-      // 预解析“真正会切到的那几首”的播放地址与歌词（单飞去重）；只解析 URL + Range 预热首包，
-      // 不创建第二个 <audio>，保证 iOS 始终只有一个正在工作的媒体元素。
+      if (epoch !== state.playToken || state.currentTrackId !== curId || !state.isPlaying) return;
+      // 预解析“真正会切到的那几首”到独立 prewarmCache，不直接改动 live track 对象
       const nextTracks = [];
       if (dailyContext) {
         const idx = state.dailyTracks.findIndex(t => t.id === curId);
@@ -3334,16 +3540,17 @@
       const nowSec = Math.floor(Date.now() / 1000);
       nextTracks.forEach(nextTrack => {
         if (!nextTrack || !nextTrack.isRemote) return;
+        const cached = getPrewarmEntry(nextTrack.id);
         const exp = Number(nextTrack.feedExpireAt || 0);
         const expiring = exp > 0 && exp <= nowSec + 90;
-        const ready = nextTrack.audioUrl && !isDeadUrl(nextTrack.audioUrl) && !isUnsupportedAudioUrl(nextTrack.audioUrl, nextTrack.qualityTag) && !expiring;
-        const runner = ready ? Promise.resolve(nextTrack.audioUrl) : resolveTrackMedia(nextTrack, null, false, false, false).catch(() => '');
-        if (ready && nextTrack === primary) prefetchAudioWarm(nextTrack.audioUrl);
+        const readyUrl = (cached && cached.audioUrl)
+          || ((nextTrack.audioUrl && !isDeadUrl(nextTrack.audioUrl) && !isUnsupportedAudioUrl(nextTrack.audioUrl, nextTrack.qualityTag) && !expiring) ? nextTrack.audioUrl : '');
+        const runner = readyUrl ? Promise.resolve(readyUrl) : prewarmSingleTrack(nextTrack);
+        if (readyUrl && nextTrack === primary) prefetchAudioWarm(readyUrl);
         runner.then(url => {
           if (!url) return;
-          if (state.currentTrackId !== curId || !state.isPlaying) return;
+          if (epoch !== state.playToken || state.currentTrackId !== curId || !state.isPlaying) return;
           if (nextTrack === primary) prefetchAudioWarm(url);
-          fetchLyricsForTrack(nextTrack);
         }).catch(() => {});
       });
     }, 35);
@@ -3433,6 +3640,7 @@
 
   async function startAudioForTrack(track, resetTime = true, seekTarget = null, forceResolve = false, opts = {}) {
     const token = ++state.playToken;
+    state.playEpoch = token;
     const hardRestart = !!opts.hardRestart;
     state._startInFlight = true;
     state._startAt = Date.now();
@@ -3440,10 +3648,14 @@
     setPlaybackAudioSessionType('playback');
     clearPlayStallTimer();
 
+    // 若非强制重解析且主曲目尚无 URL，优先消费独立 prewarmCache 里的预热结果
+    if (track.isRemote && !forceResolve && (!track.audioUrl || isDeadUrl(track.audioUrl) || isUnsupportedAudioUrl(track.audioUrl, track.qualityTag))) {
+      consumePrewarmCache(track);
+    }
+
     const unsupportedOnIOS = isUnsupportedAudioUrl(track.audioUrl, track.qualityTag);
     const hasPlayableUrl = !!track.audioUrl && !isDeadUrl(track.audioUrl) && !unsupportedOnIOS;
     // 锁屏点下一首/上一首必须在同一个事件里同步切源并 play()：只要有可用 URL 就直接切，
-    // 不再因为 feedExpireAt 临近而过期重解析（异步 await 之后 iOS 后台会拒绝起播，表现为“点下一首没反应/不切歌”）。
     // 若 URL 真的失效，播放出错会走 triggerSourceFailover 自动刷新换源。
     const needsResolve = track.isRemote && (forceResolve || !hasPlayableUrl);
     // 必须在任何 updateProgressUI/syncMediaSessionState 之前写好：解析期间媒体会话保持 paused
@@ -3463,7 +3675,7 @@
     clearSilentPauseTimer();
     state._silentPauseAt = null;
     state._silentDuration = null;
-    // 记住正在出声的音频：解析新歌期间旧歌继续响（不再先掐断再等加载），解析完成后再切
+    // 记录旧音频元素：需要异步解析时立即停掉旧曲（防止新歌名+旧声音错位）；已有可用 URL 时同步切源
     const prevAudio = activeAudio || bridgingAudio;
     const prevWasSilent = !!(prevAudio && prevAudio._silentPaused);
     bridgingAudio = null;
@@ -3471,11 +3683,8 @@
 
     if (needsResolve) {
       setAudioLoadingUI(true);
-      state._resolving = true;
       const prevWasSilentWav = !!(prevAudio && prevAudio._silentPaused && activeSrc === SILENT_WAV);
       if (prevAudio) {
-        // 切到还没解析好音源的新歌：立刻停掉旧歌（不能标题已换新、耳朵里还是上一首），
-        // 解析期间锁屏显示新曲 paused，等新音源真正起播再变 playing。
         switchingSrc = true;
         activeAudio = null;
         activeSrc = '';
@@ -3494,7 +3703,6 @@
           } catch (_) {}
         }
       }
-      bridgingAudio = null;
       syncMediaSessionState(true);
       renderTransportUI();
       const toastTimer = setTimeout(() => {
@@ -3507,7 +3715,6 @@
       // 解析音源期间用户点了暂停/锁屏暂停：不要再把它自动播出来
       if (!state.isPlaying) {
         setAudioLoadingUI(false);
-        bridgingAudio = null;
         state._startInFlight = false;
         if (prevWasSilentWav && prevAudio) {
           // 解析途中又被暂停：保持/恢复无声 WAV 保活态（保持锁屏卡片不被 QQ 音乐接管）
@@ -3525,11 +3732,11 @@
       }
     }
 
+    if (token !== state.playToken) return;
     if (!track.audioUrl) {
       setAudioLoadingUI(false);
       state._resolving = false;
       if (prevAudio) { try { prevAudio._silentPaused = false; prevAudio.muted = true; prevAudio.pause(); } catch (_) {} }
-      bridgingAudio = null;
       state.isPlaying = false;
       state._startInFlight = false;
       syncMediaSessionState(true);
@@ -3548,6 +3755,8 @@
     // 媒体元素，换槽位会让系统小组件继续盯着旧元素（显示暂停/点按没反应/声音被按停）。
     const el = sameOrigin ? ensureWaAudio() : ensurePlainAudio();
     el._silentPaused = false;
+    el._playEpoch = token;
+    el._trackId = track.id;
     // 从静音暂停切到新歌：先把静音状态解掉，稍后 applyVolume 会按 state 恢复音量；
     // 不要等 play() resolve 再解静音，否则 iOS 后台可能一直保持 muted 播放。
     try { el.muted = !!state.muted; } catch (_) {}
@@ -3565,7 +3774,6 @@
         try { if (!slot.paused) slot._expectedPause = true; slot.pause(); } catch (_) {}
       }
     });
-    bridgingAudio = null;
 
     switchingSrc = true;
     activeAudio = el;
@@ -3602,6 +3810,7 @@
     if (typeof seekTarget === 'number' && seekTarget > 0) {
       const wantPos = seekTarget;
       const restorePos = () => {
+        if (token !== state.playToken || activeAudio !== el) return;
         try {
           if (Math.abs((el.currentTime || 0) - wantPos) > 1) { el._manualSeek = true; el.currentTime = wantPos; }
         } catch (_) {}
@@ -3615,21 +3824,21 @@
     // 4.6-second playback stall watchdog: if a CDN hangs silently without firing error, auto-failover!
     if (track.isRemote) {
       playStallTimer = setTimeout(() => {
-        if (token !== state.playToken || !state.isPlaying) return;
+        if (token !== state.playToken || !state.isPlaying || activeAudio !== el) return;
         if (el.readyState < 3 && (el.currentTime || 0) < 0.2) {
-          triggerSourceFailover(track, '当前线路连接超时');
+          triggerSourceFailover(track, '当前线路连接超时', token);
         }
       }, 4600);
     }
 
-    schedulePlaybackHealthProbe(1000);
+    schedulePlaybackHealthProbe(1000, token);
     let playPromise;
     try { playPromise = el.play(); } catch (err) { playPromise = Promise.reject(err); }
     // 立刻挂起“真在播”校验：iOS 后台的 play() Promise 可能既不 resolve 也不 reject，
     // 不能只等 then/catch；若 1 秒内元素仍 paused/muted 或进度不动，就硬重载一次并重试。
     armLivePlaybackVerify(track, el, token, typeof seekTarget === 'number' ? seekTarget : 0);
     Promise.resolve(playPromise).then(() => {
-      if (token !== state.playToken) return;
+      if (token !== state.playToken || activeAudio !== el) return;
       state._startInFlight = false;
       el._loadingNewSrc = false;
       el._expectedPause = false;
@@ -3654,7 +3863,7 @@
       scheduleNextPreload();
       armLivePlaybackVerify(track, el, token, typeof seekTarget === 'number' ? seekTarget : 0);
     }).catch(err => {
-      if (token !== state.playToken) return;
+      if (token !== state.playToken || activeAudio !== el) return;
       state._startInFlight = false;
       el._loadingNewSrc = false;
       clearPlayStallTimer();
@@ -3698,10 +3907,10 @@
         if (!fromSwipe) showToast('轻点播放按钮开始出声', 1800);
         return;
       }
-      triggerSourceFailover(track, '当前格式不支持');
+      triggerSourceFailover(track, '当前格式不支持', token);
     });
 
-    fetchLyricsForTrack(track);
+    fetchLyricsForTrack(track, false, token);
     renderTransportUI();
     startSpectrumLoop();
     if (token === state.playToken) persistPlaybackSnapshot(true);
@@ -3732,6 +3941,7 @@
     Object.values(state.remote).forEach(clearCandCache);
     state.dailyTracks.forEach(clearCandCache);
     state.searchResults.forEach(clearCandCache);
+    prewarmCache.clear();
     persistState();
 
     const cur = getTrackById(state.currentTrackId);
@@ -3980,22 +4190,23 @@
   function clearPlaybackHealthProbe() {
     if (playbackHealthTimer) { clearTimeout(playbackHealthTimer); playbackHealthTimer = null; }
   }
-  function schedulePlaybackHealthProbe(delay = 900) {
+  function schedulePlaybackHealthProbe(delay = 900, expectedEpoch = null) {
     clearTimeout(playbackHealthTimer);
     const el = activeAudio;
-    if (!el || !state.isPlaying || el.paused || el.ended || el.seeking) { playbackHealthTimer = null; return; }
+    const epoch = expectedEpoch !== null ? expectedEpoch : state.playToken;
+    if (!el || !state.isPlaying || epoch !== state.playToken || el.paused || el.ended || el.seeking) { playbackHealthTimer = null; return; }
     if (el.readyState < 2 || el._loadingNewSrc || el._repairingFrozen) { playbackHealthTimer = null; return; }
     const startT = Number(el.currentTime) || 0;
     const startedAt = performance.now();
     playbackHealthTimer = setTimeout(() => {
       playbackHealthTimer = null;
-      if (!state.isPlaying || activeAudio !== el || el.paused || el.ended || el.seeking) return;
+      if (epoch !== state.playToken || !state.isPlaying || activeAudio !== el || el.paused || el.ended || el.seeking) return;
       if (el._loadingNewSrc || el._repairingFrozen) return;
-      if (el.readyState < 3) { schedulePlaybackHealthProbe(700); return; }
+      if (el.readyState < 3) { schedulePlaybackHealthProbe(700, epoch); return; }
       const elapsed = (performance.now() - startedAt) / 1000;
       const rate = Number(el.playbackRate) || state.playbackRate || 1;
       const expected = elapsed * rate;
-      if (expected < 0.3) { schedulePlaybackHealthProbe(650); return; }
+      if (expected < 0.3) { schedulePlaybackHealthProbe(650, epoch); return; }
       const nowT = Number(el.currentTime) || 0;
       const moved = nowT - startT;
       const wrappedBack = moved < -2; // loop 正常回绕或用户往回拖
@@ -4003,23 +4214,24 @@
         el._frozenRepairAttempts = 0; // 时间正常前进
         return;
       }
-      repairFrozenPlayback(el);
+      repairFrozenPlayback(el, epoch);
     }, Math.max(200, delay));
   }
-  function repairFrozenPlayback(el) {
-    if (!el || activeAudio !== el || !state.isPlaying || el._repairingFrozen) return;
+  function repairFrozenPlayback(el, expectedEpoch = null) {
+    const epoch = expectedEpoch !== null ? expectedEpoch : state.playToken;
+    if (!el || epoch !== state.playToken || activeAudio !== el || !state.isPlaying || el._repairingFrozen) return;
     const attempts = el._frozenRepairAttempts || 0;
     if (attempts >= 3) {
       if (document.visibilityState === 'visible') {
         // 前台最后兜底：整曲重载当前音源并从原位置续播
         el._frozenRepairAttempts = 0;
         const tr = getTrackById(state.currentTrackId);
-        if (tr) {
+        if (tr && epoch === state.playToken) {
           const pos = Number(state.currentTime) || Number(el.currentTime) || 0;
           startAudioForTrack(tr, false, pos > 0.5 ? pos : null);
         }
       } else {
-        schedulePlaybackHealthProbe(1200);
+        schedulePlaybackHealthProbe(1200, epoch);
       }
       return;
     }
@@ -4031,7 +4243,7 @@
       try { el.pause(); } catch (_) {}
     }
     setTimeout(() => {
-      if (!state.isPlaying || activeAudio !== el) { el._repairingFrozen = false; return; }
+      if (epoch !== state.playToken || !state.isPlaying || activeAudio !== el) { el._repairingFrozen = false; return; }
       if (state.useWebAudio) ensureAudioCtx();
       applyVolume();
       el._loadingNewSrc = false;
@@ -4040,17 +4252,17 @@
       if (p && p.then) {
         p.then(() => {
           el._repairingFrozen = false;
-          if (!state.isPlaying || activeAudio !== el) return;
+          if (epoch !== state.playToken || !state.isPlaying || activeAudio !== el) return;
           applyVolume();
           bindMediaSessionHandlers();
           syncMediaSessionState(true);
           startPlaybackFrameLoop();
-          schedulePlaybackHealthProbe(900);
+          schedulePlaybackHealthProbe(900, epoch);
         }).catch(() => {
           el._repairingFrozen = false;
-          if (!state.isPlaying || activeAudio !== el) return;
+          if (epoch !== state.playToken || !state.isPlaying || activeAudio !== el) return;
           if (document.visibilityState === 'visible') {
-            schedulePlaybackHealthProbe(700);
+            schedulePlaybackHealthProbe(700, epoch);
           } else {
             // 后台实在恢复不了就如实显示暂停，不再假播放
             state.isPlaying = false;
@@ -4061,7 +4273,7 @@
         });
       } else {
         el._repairingFrozen = false;
-        schedulePlaybackHealthProbe(900);
+        schedulePlaybackHealthProbe(900, epoch);
       }
     }, 80);
   }
@@ -4168,23 +4380,24 @@
     }
   }
 
-  async function fetchLyricsForTrack(track, forceRetry = false) {
+  async function fetchLyricsForTrack(track, forceRetry = false, expectedEpoch = null) {
     if (!track) return;
+    const canRenderNow = () => state.currentTrackId === track.id && (expectedEpoch === null || expectedEpoch === state.playToken);
     if (!forceRetry && track.lyrics && track.lyrics.length) {
-      if (state.currentTrackId === track.id) { renderLyricsBox(track, true); updateInlineLyrics(track, true); }
+      if (canRenderNow()) { renderLyricsBox(track, true); updateInlineLyrics(track, true); }
       return;
     }
     if (track.isLocal) {
       track.lyricsState = 'none';
-      if (state.currentTrackId === track.id) { renderLyricsBox(track, true); updateInlineLyrics(track, true); }
+      if (canRenderNow()) { renderLyricsBox(track, true); updateInlineLyrics(track, true); }
       return;
     }
 
-    // Per-track request id: a preloaded NEXT track's lyric fetch must never invalidate the CURRENT track's fetch.
+    // Per-track request id + epoch ownership: stale lyric response never overwrites a newly switched track's UI.
     const reqId = (track._lyricsReqId || 0) + 1;
     track._lyricsReqId = reqId;
     track.lyricsState = 'loading';
-    if (state.currentTrackId === track.id) { renderLyricsBox(track, true); updateInlineLyrics(track, true); }
+    if (canRenderNow()) { renderLyricsBox(track, true); updateInlineLyrics(track, true); }
 
     const deadline = Date.now() + 14000;
     const timeLeft = () => Date.now() < deadline;
@@ -4284,7 +4497,7 @@
       track.lyricsState = 'none';
     }
     if (track.isRemote) registerRemote(track);
-    if (state.currentTrackId === track.id) { renderLyricsBox(track, true); updateInlineLyrics(track, true); }
+    if (canRenderNow()) { renderLyricsBox(track, true); updateInlineLyrics(track, true); }
   }
 
   function renderLyricsBox(track, force) {
@@ -4419,8 +4632,9 @@
     persistState();
 
     startAudioForTrack(track, true, null, !!opts.forceResolve);
+    const playEpochAtStart = state.playToken;
     // 不等 playing 事件：起播后 300ms 就预解析并预热下一首，避免短歌/网络慢时下一首还没就绪
-    setTimeout(() => { if (state.currentTrackId === trackId && state.isPlaying) scheduleNextPreload(); }, 300);
+    setTimeout(() => { if (playEpochAtStart === state.playToken && state.currentTrackId === trackId && state.isPlaying) scheduleNextPreload(); }, 300);
     if (opts.openPlayer) openPlayerOverlay('cover');
     syncPlayingRowClasses();
     if ($('badge-history')) $('badge-history').textContent = state.history.length;
@@ -6864,21 +7078,24 @@
     if (document.visibilityState === 'hidden') return;
     const track = getTrackById(state.currentTrackId);
     if (!track) { state._shouldResumeAfterInterrupt = false; return; }
+    const epoch = state.playToken;
     state._shouldResumeAfterInterrupt = false;
     clearTimeout(state._interruptGuardTimer);
     state.isPlaying = true;
     renderTransportUI();
     syncMediaSessionState(true);
     if (activeAudio && activeSrc === track.audioUrl && activeAudio.readyState >= 2) {
+      const elAt = activeAudio;
       startPlaybackFrameLoop();
       applyVolume();
-      const p = activeAudio.play();
+      const p = elAt.play();
       if (p && p.then) p.then(() => {
-        if (!state.isPlaying) return;
+        if (epoch !== state.playToken || !state.isPlaying || activeAudio !== elAt) return;
         bindMediaSessionHandlers();
         syncMediaSessionState(true);
       });
       if (p && p.catch) p.catch(() => {
+        if (epoch !== state.playToken || activeAudio !== elAt) return;
         state.isPlaying = false;
         stopPlaybackFrameLoop();
         renderTransportUI();
@@ -7734,7 +7951,12 @@
     if ($('worker-proxy-input')) {
       $('worker-proxy-input').value = state.workerUrl || '';
       $('save-worker-btn').addEventListener('click', () => {
-        state.workerUrl = $('worker-proxy-input').value.trim().replace(/\/+$/, '');
+        const rawW = $('worker-proxy-input').value.trim().replace(/\/+$/, '');
+        if (rawW && !isSafeHttpsEndpoint(rawW)) {
+          showToast('仅支持合法的 https:// Worker 地址');
+          return;
+        }
+        state.workerUrl = rawW;
         state.apiCache = {};
         persistState();
         showToast(state.workerUrl ? 'Cloudflare Worker 代理已保存' : '已清除代理地址');
@@ -7787,7 +8009,13 @@
       const inp = e.target.closest('[data-source-endpoint]');
       if (!inp) return;
       const id = inp.dataset.sourceEndpoint;
-      state.sources[id].endpoint = inp.value.trim() || DEFAULT_SOURCES[id].endpoint;
+      const rawEp = inp.value.trim().replace(/\/+$/, '');
+      if (rawEp && !isSafeHttpsEndpoint(rawEp)) {
+        inp.value = state.sources[id].endpoint || DEFAULT_SOURCES[id].endpoint;
+        showToast('自定义音源地址仅支持合法的 https:// 链接');
+        return;
+      }
+      state.sources[id].endpoint = rawEp || DEFAULT_SOURCES[id].endpoint;
       state.apiCache = {};
       persistState();
       showToast(`${state.sources[id].name} 地址已保存`);
