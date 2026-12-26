@@ -7073,18 +7073,19 @@
       startPlaybackFrameLoop();
       applyVolume();
       const p = elAt.play();
-      if (p && p.then) p.then(() => {
-        if (epoch !== state.playToken || !state.isPlaying || activeAudio !== elAt) return;
-        bindMediaSessionHandlers();
-        syncMediaSessionState(true);
-      });
-      if (p && p.catch) p.catch(() => {
-        if (epoch !== state.playToken || activeAudio !== elAt) return;
-        state.isPlaying = false;
-        stopPlaybackFrameLoop();
-        renderTransportUI();
-        syncMediaSessionState(true);
-      });
+      if (p && typeof p.then === 'function') {
+        p.then(() => {
+          if (epoch !== state.playToken || !state.isPlaying || activeAudio !== elAt) return;
+          bindMediaSessionHandlers();
+          syncMediaSessionState(true);
+        }).catch(() => {
+          if (epoch !== state.playToken || activeAudio !== elAt) return;
+          state.isPlaying = false;
+          stopPlaybackFrameLoop();
+          renderTransportUI();
+          syncMediaSessionState(true);
+        });
+      }
     } else {
       const pos = state.currentTime || 0;
       startAudioForTrack(track, false, pos > 0.5 ? pos : null);
@@ -8412,6 +8413,60 @@
   // =========================================================================
   // 16. BOOT
   // =========================================================================
+  if (typeof window !== 'undefined' && window.__SONORA_TEST_MODE__) {
+    window.__SONORA_TEST_API__ = {
+      STORE_KEY,
+      CORRUPT_BACKUP_KEY,
+      CONFIG_SCHEMA,
+      SOURCE_ORDER,
+      DEFAULT_SOURCES,
+      CLIENT_VERSION,
+      CLIENT_BUILD,
+      state,
+      prewarmCache,
+      deadUrls,
+      loadPersisted,
+      persistState,
+      resolveTrackMedia,
+      startAudioForTrack,
+      playTrack,
+      triggerSourceFailover,
+      upgradeShortPreviewTrack,
+      prewarmTracks,
+      prewarmFeedAhead,
+      scheduleNextPreload,
+      consumePrewarmCache,
+      getPrewarmEntry,
+      repairFrozenPlayback,
+      schedulePlaybackHealthProbe,
+      tryResumeAfterInterrupt,
+      reconcilePlaybackStateOnWake,
+      fetchLyricsForTrack,
+      runSearch,
+      searchApple,
+      buildSyncPayload,
+      mergeSyncPayload,
+      checkAppUpdate,
+      applyAppUpdate,
+      isCandidatePreview,
+      isShortPreviewDuration,
+      registerRemote,
+      getTrackById,
+      syncMediaSessionState,
+      updateMediaSession,
+      bindAudioEvents,
+      bindEvents,
+      getActiveAudio: () => activeAudio,
+      getActiveSrc: () => activeSrc,
+      getPlainAudio: () => plainAudio,
+      setPlainAudio: el => { plainAudio = el; },
+      setActiveAudio: (el, src) => { activeAudio = el; activeSrc = src || ''; },
+      setResolverOverride: (src, fn) => { RESOLVERS[src] = fn; },
+      setSearcherOverride: (src, fn) => { SEARCHERS[src] = fn; }
+    };
+    return;
+  }
+
   loadPersisted();
   applyTheme(state.theme);
   applyAppearance(state.appearance);
