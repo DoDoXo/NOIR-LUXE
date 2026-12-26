@@ -1717,48 +1717,6 @@
     return cand.audioUrl;
   }
 
-  function itunesJsonp(term, limit = 10, country = 'hk', timeout = 4500) {
-    return new Promise((resolve, reject) => {
-      const cbName = `__noirItunesCb_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-      const script = document.createElement('script');
-      let settled = false;
-      const cleanup = () => {
-        try { delete window[cbName]; } catch (_) { window[cbName] = undefined; }
-        if (script.parentNode) script.parentNode.removeChild(script);
-      };
-      const timer = setTimeout(() => {
-        if (settled) return;
-        settled = true;
-        cleanup();
-        reject(new Error('JSONP timeout'));
-      }, timeout);
-      window[cbName] = data => {
-        if (settled) return;
-        settled = true;
-        clearTimeout(timer);
-        cleanup();
-        resolve(data);
-      };
-      script.onerror = () => {
-        if (settled) return;
-        settled = true;
-        clearTimeout(timer);
-        cleanup();
-        reject(new Error('JSONP error'));
-      };
-      const qs = new URLSearchParams({
-        term,
-        media: 'music',
-        entity: 'song',
-        limit: String(limit),
-        country,
-        callback: cbName
-      });
-      script.src = `${state.sources.apple.endpoint}?${qs}`;
-      document.head.appendChild(script);
-    });
-  }
-
   function mapAppleRows(payload) {
     const rows = Array.isArray(payload?.results) ? payload.results : [];
     return rows.filter(x => x.previewUrl).map(x => ({
@@ -1771,34 +1729,29 @@
       duration: Math.round((x.trackTimeMillis || 30000) / 1000),
       audioUrl: toHttps(x.previewUrl),
       qualityTag: 'AAC 试听',
+      preview: true,
       meta: {}
     }));
   }
 
   async function searchApple(q, limit = 10) {
-    const base = state.sources.apple.endpoint;
-    for (const c of ['hk', 'us']) {
+    const workerBase = (state.workerUrl && isSafeHttpsEndpoint(state.workerUrl) ? state.workerUrl : DEFAULT_WORKER_URL).replace(/\/+$/, '');
+    if (workerBase) {
       try {
-        const payload = await fetchJSON(`${base}?${new URLSearchParams({ term: q, media: 'music', entity: 'song', limit: String(limit), country: c })}`, 4200);
+        const payload = await fetchJSON(`${workerBase}/apple-search?${new URLSearchParams({ term: q, limit: String(limit), country: 'hk' })}`, 4500);
         const mapped = mapAppleRows(payload);
         if (mapped.length) return mapped;
       } catch (_) {}
     }
-    if (!isNativeApp()) {
+    const base = (state.sources.apple?.endpoint || '').trim();
+    if (base && isSafeHttpsEndpoint(base) && !base.startsWith(workerBase)) {
       for (const c of ['hk', 'us']) {
         try {
-          const payload = await itunesJsonp(q, limit, c, 4500);
+          const payload = await fetchJSON(`${base}?${new URLSearchParams({ term: q, media: 'music', entity: 'song', limit: String(limit), country: c })}`, 4500);
           const mapped = mapAppleRows(payload);
           if (mapped.length) return mapped;
         } catch (_) {}
       }
-    }
-    if (state.workerUrl) {
-      try {
-        const payload = await fetchJSON(`${state.workerUrl}/apple-search?${new URLSearchParams({ term: q, limit: String(limit), country: 'hk' })}`, 6500);
-        const mapped = mapAppleRows(payload);
-        if (mapped.length) return mapped;
-      } catch (_) {}
     }
     return [];
   }
@@ -2395,6 +2348,13 @@
     return true;
   }
 
+  function isShortPreviewDuration(actualSec, expectedSec = 0) {
+    const dur = Number(actualSec || 0);
+    const exp = Number(expectedSec || 0);
+    if (!(dur >= 18) || dur > 62) return false;
+    return !exp || exp >= 75 || (dur >= 25 && dur <= 48);
+  }
+
   function isCandidatePreview(cand, url, track) {
     if (!cand || !url) return false;
     if (cand.source === 'apple' || cand.preview === true || cand._isShortPreview === true) return true;
@@ -2402,7 +2362,7 @@
     if (/\/RS02/i.test(String(url))) return true;
     const expected = Number(track?._expectedDuration || track?.duration || 0);
     const candDur = Number(cand.duration || 0);
-    if (candDur > 0 && candDur <= 62 && (!expected || expected >= 75)) return true;
+    if (isShortPreviewDuration(candDur, expected)) return true;
     return false;
   }
 
@@ -2759,8 +2719,8 @@
             ? Object.assign({}, activeCand, { duration: el.duration })
             : { source: cur.source, duration: el.duration, qualityTag: cur.qualityTag };
           const expected = Number(cur._expectedDuration || cur.duration || 0);
-          const isShortClip = el.duration >= 18 && el.duration <= 62
-            && (isCandidatePreview(syntheticCand, activeSrc || cur.audioUrl, cur) || !expected || expected >= 75 || (el.duration >= 25 && el.duration <= 48));
+          const isShortClip = isShortPreviewDuration(el.duration, expected)
+            || (el.duration >= 18 && el.duration <= 62 && isCandidatePreview(syntheticCand, activeSrc || cur.audioUrl, cur));
           if (isShortClip) {
             const keepPos = state.currentTime > 1 && state.currentTime < el.duration - 0.8 ? state.currentTime : 0;
             upgradeShortPreviewTrack(cur, Math.round(el.duration), keepPos, epoch);
@@ -3099,7 +3059,10 @@
       track.sourceName = SOURCE_LABELS[cand.source] || cand.source;
       track.audioUrl = url;
       track._resolvedAt = Date.now();
-      track.qualityTag = cand.qualityTag || '';
+      const candIsPreview = isCandidatePreview(cand, url, track);
+      track.qualityTag = candIsPreview
+        ? (/试听|preview/i.test(String(cand.qualityTag || '')) ? cand.qualityTag : '试听')
+        : (cand.qualityTag || '');
       if (cand.coverUrl && !track.coverUrl) track.coverUrl = cand.coverUrl;
       if (cand.duration && cand.duration > 62 && !track.duration) track.duration = cand.duration;
       if (cand.rawLrc && (!track.lyrics || !track.lyrics.length)) {
@@ -5235,9 +5198,13 @@
   // =========================================================================
   // 11. SEARCH (Single Deduplicated Song Per Match)
   // =========================================================================
+  let searchSeq = 0;
+
   async function runSearch() {
+    const seq = ++searchSeq;
+    state.searchSeq = seq;
     const q = state.searchQuery.trim();
-    $('clear-search-btn').classList.toggle('hidden', !q);
+    $('clear-search-btn')?.classList.toggle('hidden', !q);
     if (!q) {
       state.searchResults = [];
       state.searchLoading = false;
@@ -5257,15 +5224,15 @@
     state.searchResults = [];
     renderSearch();
 
-    // Progressive search: render immediately as the fastest source responds (~200ms)!
+    // Progressive search: render immediately as the fastest source responds (~200ms), guarded by monotonic searchSeq!
     const merged = await searchAllMerged(q, 8, (partial) => {
-      if (state.searchQuery.trim() !== q || !partial.length) return;
+      if (seq !== searchSeq || state.searchQuery.trim() !== q || !partial.length) return;
       const canon = partial.map(t => registerRemote(t) || t);
       state.searchResults = canon;
       state.searchLoading = false;
       renderSearch();
     });
-    if (state.searchQuery.trim() !== q) return;
+    if (seq !== searchSeq || state.searchQuery.trim() !== q) return;
 
     const canonMerged = merged.map(t => registerRemote(t) || t);
     state.apiCache[q] = canonMerged;
@@ -5273,7 +5240,7 @@
     state.searchLoading = false;
     persistState();
     renderSearch();
-    // Silently pre-resolve top 2 search results so tapping them plays in 0ms!
+    // Silently pre-resolve top 2 search results into isolated prewarmCache so tapping them plays in 0ms!
     prewarmTracks(canonMerged, 2);
   }
 
