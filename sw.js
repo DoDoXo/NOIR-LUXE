@@ -1,5 +1,7 @@
-/* 声匣 · SONORA PWA Service Worker：HTML/CSS/JS 网络优先自动热更，图标/曲库静态资源缓存优先 */
-const CACHE = 'sonora-shell-v51';
+/* 声匣 · SONORA PWA Service Worker：防 opaque 配额爆炸、去 query 规范化静态壳缓存、离线兜底与版本联动 */
+const CACHE = 'sonora-shell-v52';
+const IMG_CACHE = 'sonora-img-v2';
+const IMG_MAX_ENTRIES = 60;
 const SHELL = [
   './',
   './index.html',
@@ -13,10 +15,45 @@ const SHELL = [
   './icons/apple-touch-icon.png'
 ];
 
+function normalizeCacheKey(rawUrl) {
+  try {
+    const u = new URL(rawUrl, self.location.href);
+    u.search = '';
+    u.hash = '';
+    return u.toString();
+  } catch (_) {
+    return String(rawUrl || '');
+  }
+}
+
+function isCacheableResponse(res) {
+  return !!(res && res.ok && res.type !== 'opaque' && res.status >= 200 && res.status < 300);
+}
+
+async function trimLruCache(cache, maxEntries) {
+  try {
+    const keys = await cache.keys();
+    if (keys.length > maxEntries) {
+      const excess = keys.slice(0, keys.length - maxEntries);
+      await Promise.all(excess.map(k => cache.delete(k)));
+    }
+  } catch (_) {}
+}
+
 self.addEventListener('install', event => {
   event.waitUntil(
     caches.open(CACHE)
-      .then(c => c.addAll(SHELL).catch(() => {}))
+      .then(async cache => {
+        await Promise.allSettled(SHELL.map(async asset => {
+          try {
+            const req = new Request(asset, { cache: 'no-store' });
+            const res = await fetch(req);
+            if (isCacheableResponse(res)) {
+              await cache.put(normalizeCacheKey(req.url), res.clone());
+            }
+          } catch (_) {}
+        }));
+      })
       .then(() => self.skipWaiting())
   );
 });
@@ -24,7 +61,7 @@ self.addEventListener('install', event => {
 self.addEventListener('activate', event => {
   event.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(k => k !== CACHE && !k.startsWith('sonora-img-')).map(k => caches.delete(k))))
+      .then(keys => Promise.all(keys.filter(k => k !== CACHE && k !== IMG_CACHE).map(k => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -39,23 +76,29 @@ self.addEventListener('fetch', event => {
   const req = event.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  // 跨域封面/头像：运行时图片缓存（最多 160 张，命中直接秒开；opaque 响应同样可缓存）
+
+  // 图片缓存：严禁缓存 opaque 响应（防止跨域 opaque 虚占存储配额爆炸），仅缓存 CORS/同源 2xx 响应，LRU 上限 60 条
   if (req.destination === 'image') {
     event.respondWith((async () => {
-      const cache = await caches.open('sonora-img-v1');
+      const cache = await caches.open(IMG_CACHE);
       const hit = await cache.match(req);
-      if (hit) return hit;
+      if (hit) {
+        // LRU touch: 移至队尾
+        cache.delete(req).then(() => cache.put(req, hit.clone())).catch(() => {});
+        return hit;
+      }
       const res = await fetch(req);
-      try {
-        if (res && (res.ok || res.type === 'opaque')) {
-          cache.put(req, res.clone()).catch(() => {});
-          cache.keys().then(keys => { if (keys.length > 160) keys.slice(0, keys.length - 160).forEach(k => cache.delete(k)); }).catch(() => {});
-        }
-      } catch (_) {}
+      if (isCacheableResponse(res)) {
+        try {
+          await cache.put(req, res.clone());
+          await trimLruCache(cache, IMG_MAX_ENTRIES);
+        } catch (_) {}
+      }
       return res;
     })().catch(() => fetch(req)));
     return;
   }
+
   if (url.origin !== self.location.origin) return;
   // 动态封面视频直接走网络（带 Range 的 206 分段响应不写入缓存，避免缓存到截断文件）
   if (/\/mv\//.test(url.pathname)) return;
@@ -65,38 +108,48 @@ self.addEventListener('fetch', event => {
     return;
   }
 
+  const normalizedKey = normalizeCacheKey(req.url);
   const isCodeOrDoc = req.mode === 'navigate' || /\.(html|css|js|webmanifest)$/i.test(url.pathname) || url.pathname.endsWith('/');
 
   if (isCodeOrDoc) {
-    event.respondWith(
-      fetch(req, { cache: 'no-store' })
-        .then(res => {
-          if (res && res.ok) {
-            const copy = res.clone();
-            caches.open(CACHE).then(c => c.put(req, copy)).catch(() => {});
-          }
-          return res;
-        })
-        .catch(() => caches.match(req, { ignoreSearch: true }).then(hit => hit || (req.mode === 'navigate' ? caches.match('./index.html') : undefined)))
-    );
+    event.respondWith((async () => {
+      try {
+        const res = await fetch(req, { cache: 'no-store' });
+        if (isCacheableResponse(res)) {
+          const copy = res.clone();
+          caches.open(CACHE).then(c => c.put(normalizedKey, copy)).catch(() => {});
+        }
+        return res;
+      } catch (_) {
+        const cache = await caches.open(CACHE);
+        const hit = await cache.match(normalizedKey) || await cache.match(req, { ignoreSearch: true });
+        if (hit) return hit;
+        if (req.mode === 'navigate') {
+          const idx = await cache.match(normalizeCacheKey('./index.html'));
+          if (idx) return idx;
+          const off = await cache.match(normalizeCacheKey('./offline.html'));
+          if (off) return off;
+        }
+        throw new Error('OFFLINE_MISS');
+      }
+    })());
     return;
   }
 
-  event.respondWith(
-    caches.match(req).then(hit => {
-      if (hit) return hit;
-      return fetch(req).then(res => {
-        if (res && res.ok) {
-          const copy = res.clone();
-          caches.open(CACHE).then(c => c.put(req, copy)).catch(() => {});
-        }
-        return res;
-      });
-    })
-  );
+  event.respondWith((async () => {
+    const cache = await caches.open(CACHE);
+    const hit = await cache.match(normalizedKey) || await cache.match(req, { ignoreSearch: true });
+    if (hit) return hit;
+    const res = await fetch(req);
+    if (isCacheableResponse(res)) {
+      const copy = res.clone();
+      cache.put(normalizedKey, copy).catch(() => {});
+    }
+    return res;
+  })());
 });
 
-// Web Push：接收通知与点击聚焦（当前推送服务端未部署，先把客户端接收链路就位）
+// Web Push：接收通知与点击聚焦
 self.addEventListener('push', event => {
   let data = {};
   try { data = event.data ? event.data.json() : {}; } catch (_) { data = { title: '声匣 · SONORA', body: event.data ? event.data.text() : '' }; }

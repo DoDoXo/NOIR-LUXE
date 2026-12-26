@@ -1,13 +1,14 @@
 {
-  "version": "2026.12.26.48",
-  "build": 2026122648,
-  "nativeBuild": 8,
+  "version": "2026.12.26.49",
+  "build": 2026122649,
+  "nativeBuild": 9,
+  "workerVersion": "2026.12.26.9",
   "apkUrl": "https://api.noirluxe.dpdns.org/apk/latest.apk",
   "apkFallbackUrls": [
-    "https://gh-proxy.com/https://github.com/DoDoXo/NOIR-LUXE/releases/download/latest/NOIR-LUXE-android.apk",
-    "https://wget.la/https://github.com/DoDoXo/NOIR-LUXE/releases/download/latest/NOIR-LUXE-android.apk",
     "https://github.com/DoDoXo/NOIR-LUXE/releases/download/latest/NOIR-LUXE-android.apk"
   ],
-  "notes": "修复音源与自动连播（v48）：①音源解析提速——网易云 Meting 双节点优先完整 320k MP3（过滤 30 秒试听），与汽水 M4A 并发竞速；QQ 风控时快速跳过，JOOX 只做最后兜底；②原唱严格优先：点《永远不回头》张雨生不会变成知予翻唱或伴奏——搜索默认过滤伴奏/纯音乐/铃声/DJ版；解析时先只播含主唱原唱，并且把补源、同歌名兜底全部试完仍找不到原唱后，才允许降级到原曲其他成员版/同曲其他歌手翻唱并提示；③修复曲目对象被复制导致界面与正在播放的音源状态分叉（重复搜源、暂停/播放读到空 URL、进度异常）；④后台预热只预解析原唱版本，不会在用户点击前把翻唱写进曲目，也不会弹无关曲目的提示；⑤下一首提前解析并预热开头 768KB，上一首播完自动接播下一首，不用手动点；⑥保留 v45 三种循环/歌单上下文与 v44 播放页界面修复。",
+  "releaseApkUrl": "https://github.com/DoDoXo/NOIR-LUXE/releases/download/latest/NOIR-LUXE-android-release.apk",
+  "apkSha256": "",
+  "notes": "全链路稳定性与安全加固（v49）：①根治 _resolvePromise 持久化崩溃并保护自定义音源配置与损坏备份；②独立 prewarmCache 隔离后台预热与 playEpoch 统一播放上下文防串歌；③Cloudflare Worker 四套隔离白名单、逐跳重定向校验、精确 CORS、限流与 JOOX Token 服务端托管；④移除 Apple JSONP 注入并增加 searchSeq 搜索防乱序；⑤汽水 Cookie 输入脱敏与同步码零敏感导出；⑥Service Worker 禁用 opaque 缓存防配额爆炸并保留离线兜底；⑦Android 原生壳安全加固与正式 Release 签名并行发布。",
   "apkRequired": true
 }

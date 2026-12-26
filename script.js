@@ -5,8 +5,8 @@
   const CORRUPT_BACKUP_KEY = 'noir-luxe-corrupt-backup';
   const CACHE_SCHEMA = 11;
   const CONFIG_SCHEMA = 12;
-  const CLIENT_VERSION = '2026.12.26.48';
-  const CLIENT_BUILD = 2026122648;
+  const CLIENT_VERSION = '2026.12.26.49';
+  const CLIENT_BUILD = 2026122649;
   const PROMPTED_UPDATE_KEY = 'noir-last-prompted-update';
   const PLAYBACK_KEY = 'sonora_playback_v1';
   const IOS_INSTALL_KEY = 'sonora_ios_install_tip_v1';
@@ -187,13 +187,16 @@
     db: null,
     updateInfo: {
       hasUpdate: false,
+      checkFailed: false,
       latestVersion: CLIENT_VERSION,
       latestBuild: CLIENT_BUILD,
       latestNativeBuild: 0,
       installedNativeBuild: 0,
+      workerVersion: '',
       needApk: false,
       apkUrl: DEFAULT_APK_URL,
       apkFallbackUrls: [],
+      apkSha256: '',
       notes: '当前已是最新版本',
       apkRequired: false,
       checked: false
@@ -7453,13 +7456,19 @@
     });
     if ($('settings-version-label')) $('settings-version-label').textContent = `v${CLIENT_VERSION}`;
     if ($('update-current-ver')) $('update-current-ver').textContent = `v${CLIENT_VERSION}`;
+    if ($('update-worker-ver')) {
+      $('update-worker-ver').textContent = info.workerVersion
+        ? `v${info.workerVersion}`
+        : (info.checked ? (info.checkFailed ? '未连接' : '未知') : '检测中…');
+    }
     if ($('update-android-apk-row')) {
       $('update-android-apk-row').classList.toggle('hidden', !isAndroid);
       if (isAndroid && $('update-apk-current-ver')) {
         if (br) {
           let vName = '';
           try { vName = br.getNativeVersionName(); } catch (_) {}
-          $('update-apk-current-ver').textContent = `${vName ? 'v' + vName + ' ' : ''}(Build ${info.installedNativeBuild || getInstalledNativeBuild()})`;
+          const latestHint = info.latestNativeBuild ? ` / 最新 Build ${info.latestNativeBuild}` : '';
+          $('update-apk-current-ver').textContent = `${vName ? 'v' + vName + ' ' : ''}(Build ${info.installedNativeBuild || getInstalledNativeBuild()}${latestHint})`;
         } else {
           $('update-apk-current-ver').textContent = '旧版原生壳 (Build 1 · 建议覆盖更新)';
         }
@@ -7467,7 +7476,7 @@
     }
     if ($('update-latest-ver')) {
       $('update-latest-ver').textContent = info.checked
-        ? (hasUpd ? `v${info.latestVersion}（有新版本）` : `v${info.latestVersion}（已是最新）`)
+        ? (info.checkFailed ? '检测失败（网络异常）' : (hasUpd ? `v${info.latestVersion}（有新版本）` : `v${info.latestVersion}（已是最新）`))
         : '检测中…';
     }
     if ($('update-notes')) {
@@ -7573,13 +7582,32 @@
         } catch (_) {}
       }
       let remote = null;
+      let versionErr = null;
       try {
         remote = await fetchJSON(`${VERSION_CHECK_URL}?t=${Date.now()}`, 6500);
-      } catch (_) {
-        remote = await fetchJSON(`./version.json?t=${Date.now()}`, 5000);
+      } catch (e1) {
+        try {
+          remote = await fetchJSON(`./version.json?t=${Date.now()}`, 5000);
+        } catch (e2) {
+          versionErr = e2 || e1;
+        }
       }
-      const remoteBuild = Number(remote?.build || 0);
-      const remoteNativeBuild = Number(remote?.nativeBuild || 0);
+      if (!remote || typeof remote !== 'object' || (!remote.version && !remote.build)) {
+        throw versionErr || new Error('VERSION_FETCH_FAILED');
+      }
+
+      let workerVersion = state.updateInfo.workerVersion || '';
+      if (state.workerUrl && isSafeHttpsEndpoint(state.workerUrl)) {
+        try {
+          const h = await fetchJSON(`${state.workerUrl.replace(/\/+$/, '')}/health`, 4000);
+          if (h && typeof h.workerVersion === 'string' && h.workerVersion.trim()) {
+            workerVersion = h.workerVersion.trim();
+          }
+        } catch (_) {}
+      }
+
+      const remoteBuild = Number(remote.build || 0);
+      const remoteNativeBuild = Number(remote.nativeBuild || 0);
       const installedNativeBuild = getInstalledNativeBuild();
       const needApk = isAndroidClient() && remoteNativeBuild > 0 && installedNativeBuild < remoteNativeBuild;
       const hasWebNew = swWaiting || (remoteBuild > CLIENT_BUILD);
@@ -7587,17 +7615,20 @@
 
       state.updateInfo = {
         hasUpdate: hasNew,
-        latestVersion: remote?.version || CLIENT_VERSION,
+        checkFailed: false,
+        latestVersion: remote.version || CLIENT_VERSION,
         latestBuild: remoteBuild || CLIENT_BUILD,
         latestNativeBuild: remoteNativeBuild,
         installedNativeBuild,
+        workerVersion,
         needApk,
-        apkUrl: remote?.apkUrl || DEFAULT_APK_URL,
-        apkFallbackUrls: Array.isArray(remote?.apkFallbackUrls) ? remote.apkFallbackUrls : [],
+        apkUrl: remote.apkUrl || DEFAULT_APK_URL,
+        apkFallbackUrls: Array.isArray(remote.apkFallbackUrls) ? remote.apkFallbackUrls : [],
+        apkSha256: typeof remote.apkSha256 === 'string' ? remote.apkSha256.trim() : '',
         notes: hasNew
-          ? `${remote?.notes || '已发布最新优化版本'}${needApk ? '（检测到新安卓安装包，可直接下载覆盖安装）' : ''}`
-          : `当前已运行最新版本 v${CLIENT_VERSION}（${remote?.notes || '功能与界面均已最新'}）`,
-        apkRequired: !!remote?.apkRequired,
+          ? `${remote.notes || '已发布最新优化版本'}${needApk ? '（检测到新安卓安装包，可直接下载覆盖安装）' : ''}`
+          : `当前已运行最新版本 v${CLIENT_VERSION}（${remote.notes || '功能与界面均已最新'}）`,
+        apkRequired: !!remote.apkRequired,
         checked: true
       };
       renderUpdateUI();
@@ -7617,15 +7648,49 @@
         showToast(`发现新版本 v${state.updateInfo.latestVersion}`);
       }
     } catch (_) {
+      // 网络异常时绝不误判为有更新，如实提示检测失败
+      state.updateInfo.hasUpdate = false;
+      state.updateInfo.needApk = false;
+      state.updateInfo.checkFailed = true;
       state.updateInfo.checked = true;
-      state.updateInfo.notes = '暂时无法连接更新服务器，请检查网络或点击强制刷新重试。';
+      state.updateInfo.notes = '检测更新失败：暂时无法连接更新服务器，请检查网络连接后重试。';
       renderUpdateUI();
       if (manual) showToast('检查更新失败，请检查网络连接');
     }
   }
 
   async function applyAppUpdate() {
-    showToast('正在清理旧缓存并加载最新版本…');
+    showToast('正在校验新版本资源可达性…');
+    const verTag = String(state.updateInfo.latestBuild || Date.now());
+    // 先验证新首页与新脚本确实可达，再切换/清理旧缓存，避免断网时把本地可用缓存清空
+    let offlineResp = null;
+    try {
+      const checkRes = async (url) => {
+        const ctrl = new AbortController();
+        const t = setTimeout(() => ctrl.abort(), 6000);
+        try {
+          const r = await fetch(url, { cache: 'no-store', signal: ctrl.signal });
+          if (!r || !r.ok) throw new Error('HTTP_' + (r ? r.status : 'ERR'));
+          return r;
+        } finally {
+          clearTimeout(t);
+        }
+      };
+      const [idxRes, jsRes] = await Promise.all([
+        checkRes(`./index.html?v=${encodeURIComponent(verTag)}`),
+        checkRes(`./script.js?v=${encodeURIComponent(verTag)}`)
+      ]);
+      try { await idxRes.body?.cancel?.(); } catch (_) {}
+      try { await jsRes.body?.cancel?.(); } catch (_) {}
+      try {
+        const off = await checkRes('./offline.html');
+        if (off && off.ok) offlineResp = off;
+      } catch (_) {}
+    } catch (_) {
+      showToast('当前网络不可达，已保留离线缓存，请联网后重试');
+      return false;
+    }
+
     try { localStorage.removeItem(PROMPTED_UPDATE_KEY); } catch (_) {}
     try {
       if ('serviceWorker' in navigator) {
@@ -7633,20 +7698,30 @@
         if (reg?.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' });
       }
       if ('caches' in window) {
+        if (!offlineResp) {
+          try { offlineResp = await caches.match('./offline.html', { ignoreSearch: true }); } catch (_) {}
+        }
         const keys = await caches.keys();
         await Promise.all(keys.map(k => caches.delete(k)));
+        // 始终保留 offline.html 离线兜底页
+        if (offlineResp) {
+          const fallbackCache = await caches.open('sonora-shell-v52');
+          await fallbackCache.put(new URL('./offline.html', location.href).toString(), offlineResp.clone());
+        }
       }
     } catch (_) {}
+
     const nextUrl = new URL(location.href);
-    nextUrl.searchParams.set('v', String(state.updateInfo.latestBuild || Date.now()));
+    nextUrl.searchParams.set('v', verTag);
     const br = getAndroidBridge();
     if (br && typeof br.clearWebViewCacheAndReload === 'function') {
       try {
         br.clearWebViewCacheAndReload(nextUrl.toString());
-        return;
+        return true;
       } catch (_) {}
     }
     location.replace(nextUrl.toString());
+    return true;
   }
 
   // =========================================================================
