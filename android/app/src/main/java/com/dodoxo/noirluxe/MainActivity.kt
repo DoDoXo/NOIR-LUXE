@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import android.provider.Settings
+import android.view.View
 import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.DownloadListener
@@ -153,6 +154,7 @@ button{margin-top:12px;padding:12px 30px;border-radius:999px;border:0;background
         )
         wv.setBackgroundColor(Color.parseColor(BG_COLOR))
         wv.overScrollMode = View.OVER_SCROLL_NEVER
+        wv.setLayerType(View.LAYER_TYPE_HARDWARE, null)
         wv.isVerticalScrollBarEnabled = false
         wv.isHorizontalScrollBarEnabled = false
         wv.setDownloadListener(downloadListener)
