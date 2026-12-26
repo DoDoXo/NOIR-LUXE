@@ -55,9 +55,8 @@
       name: 'JOOX',
       badge: 'J',
       badgeClass: 'src-joox',
-      desc: 'apicx 320k MP3 完整版（经云端加速代理，国内免梯直播）',
-      endpoint: 'https://apicx.asia/api/joox_music',
-      token: 'f84ao9lMF_q7husBWRfgUw',
+      desc: '320k MP3 完整版（经云端 Worker 安全代理，国内免梯直播）',
+      endpoint: DEFAULT_WORKER_URL,
       enabled: true
     },
     qishui: {
@@ -901,11 +900,8 @@
   function toPageProto(u) {
     if (!u) return '';
     const str = String(u);
-    if (isNativeApp()) return str;
+    if (isNativeApp()) return toHttps(str);
     if (typeof location !== 'undefined' && location.protocol === 'https:' && /^http:\/\//i.test(str)) {
-      if (state.workerUrl) {
-        return `${state.workerUrl.replace(/\/+$/, '')}/proxy?url=${encodeURIComponent(str)}`;
-      }
       return toHttps(str);
     }
     return str;
@@ -1655,23 +1651,30 @@
     }
   }
 
+  function getJooxWorkerBase() {
+    const ep = (state.sources.joox?.endpoint || '').trim().replace(/\/+$/, '');
+    if (ep && !/apicx\.asia/i.test(ep) && isSafeHttpsEndpoint(ep)) return ep;
+    if (state.workerUrl && isSafeHttpsEndpoint(state.workerUrl)) return state.workerUrl.replace(/\/+$/, '');
+    return DEFAULT_WORKER_URL;
+  }
+
   async function searchJoox(q, limit = 10) {
-    const cfg = state.sources.joox;
+    const base = getJooxWorkerBase();
     try {
-      const p = new URLSearchParams({ msg: q, token: cfg.token || DEFAULT_SOURCES.joox.token, br: '4' });
-      const payload = await fetchJSON(`${cfg.endpoint}?${p}`, 3500);
+      const p = new URLSearchParams({ keywords: q, limit: String(limit) });
+      const payload = await fetchJSON(`${base}/joox-search?${p}`, 4500);
       const rows = (payload?.code === 200 && Array.isArray(payload?.data?.songs)) ? payload.data.songs : [];
       if (rows.length) {
         return rows.slice(0, limit).map((x, idx) => ({
           source: 'joox',
-          sourceId: String(x.songmid || x['歌曲ID'] || idx + 1),
-          title: x['歌曲名称'] || x.title || '未知曲目',
-          artist: x['歌手'] || x.singer || '未知歌手',
-          album: x['专辑'] || '',
-          coverUrl: toHttps(x['专辑图片'] || x['封面'] || ''),
-          duration: parseDuration(x['时长'] || x.duration),
+          sourceId: String(x.songmid || x.id || idx + 1),
+          title: x.name || x.title || '未知曲目',
+          artist: x.artist || x.singer || '未知歌手',
+          album: x.album || '',
+          coverUrl: toHttps(x.cover || ''),
+          duration: parseDuration(x.duration),
           audioUrl: '',
-          meta: { provider: 'apicx', query: q, rank: idx + 1 }
+          meta: { provider: 'worker', query: q, rank: Number(x.rank || idx + 1) }
         }));
       }
     } catch (_) {}
@@ -1679,34 +1682,36 @@
   }
 
   async function resolveJoox(cand) {
-    const cfg = state.sources.joox;
+    const base = getJooxWorkerBase();
     const isIOS = document.documentElement.classList.contains('platform-ios');
     const wrapJooxProxy = rawUrl => {
       const u = toHttps(rawUrl);
       if (!u) return '';
-      // Route HK JOOX streams through our Cloudflare Worker /proxy so Mainland China phones play without VPN!
-      if (state.workerUrl && /joox\.com/i.test(u) && !u.includes('/proxy?')) {
-        return `${state.workerUrl.replace(/\/+$/, '')}/proxy?url=${encodeURIComponent(u)}`;
+      // Route HK JOOX streams through our Cloudflare Worker /proxy so Mainland China phones play without VPN
+      const workerBase = (state.workerUrl || DEFAULT_WORKER_URL).replace(/\/+$/, '');
+      if (workerBase && /joox\.com/i.test(u) && !u.includes('/proxy?')) {
+        return `${workerBase}/proxy?url=${encodeURIComponent(u)}`;
       }
       return u;
     };
-    if (cand.meta?.provider === 'apicx') {
-      const p = new URLSearchParams({ msg: cand.meta.query || cand.title, n: String(cand.meta.rank || 1), token: cfg.token || DEFAULT_SOURCES.joox.token, br: '4' });
-      const d0 = await fetchJSON(`${cfg.endpoint}?${p}`, 4000);
-      const d = d0?.data || {};
-      const links = d['播放链接'] || {};
-      const priority = isIOS ? JOOX_IOS_PRIORITY : (JOOX_PRIORITY_BY_QUALITY[state.quality] || JOOX_PRIORITY_BY_QUALITY['320']);
-      const picked = priority.find(k => links[k] && !(isIOS && /\.flac(\?|$)/i.test(links[k])));
-      const url = picked ? links[picked] : (d.url || d.play_url || '');
-      if (url && !(isIOS && /\.flac(\?|$)/i.test(url))) {
-        const wrapped = wrapJooxProxy(url);
-        // JOOX 直链走 Worker 代理偶尔会挂死/403：先 2.6s 探活，探不通就不让它抢先占用播放器
-        if (await probeMediaUrl(wrapped, 2600)) {
-          cand.audioUrl = wrapped;
-          cand.preview = false;
-          cand.qualityTag = picked || (/\.flac/i.test(url) ? '无损 FLAC' : '320k MP3');
-          if (d['歌词内容']) cand.rawLrc = d['歌词内容'];
-        }
+    const p = new URLSearchParams({
+      q: cand.meta?.query || cand.title || '',
+      n: String(cand.meta?.rank || 1),
+      quality: isIOS ? '320' : state.quality,
+      ios: isIOS ? '1' : '0'
+    });
+    const d0 = await fetchJSON(`${base}/joox-url?${p}`, 5000);
+    const d = d0?.data || {};
+    const url = toHttps(d.url || '');
+    if (url && !(isIOS && /\.flac(\?|$)/i.test(url))) {
+      const wrapped = wrapJooxProxy(url);
+      if (await probeMediaUrl(wrapped, 2600)) {
+        cand.audioUrl = wrapped;
+        cand.preview = !!d.preview;
+        cand.qualityTag = d.quality || (/\.flac/i.test(url) ? '无损 FLAC' : '320k MP3');
+        if (d.lyric) cand.rawLrc = d.lyric;
+        if (d.cover && !cand.coverUrl) cand.coverUrl = toHttps(d.cover);
+        if (d.duration && !cand.duration) cand.duration = parseDuration(d.duration);
       }
     }
     return cand.audioUrl;
@@ -1894,20 +1899,27 @@
     if (!force && feedCatalogCache.tracks.length && Date.now() - feedCatalogCache.at < 180000) {
       return feedCatalogCache.tracks;
     }
-    try {
-      const v = Math.floor(Date.now() / 300000);
-      const data = await fetchJSON(`${FEED_CATALOG_URL}?v=${v}`, 4500);
-      const now = Math.floor(Date.now() / 1000);
-      const raw = Array.isArray(data?.tracks) ? data.tracks : [];
-      const valid = raw.filter(t => t && t.title && (!t.duration || Number(t.duration) >= 75)).map(t => {
-        const expired = t.expireAt && Number(t.expireAt) <= now + 30;
-        return expired ? Object.assign({}, t, { audioUrl: '', expireAt: 0 }) : t;
-      });
-      if (valid.length >= 4) {
-        feedCatalogCache = { at: Date.now(), tracks: valid };
-        return valid;
-      }
-    } catch (_) {}
+    const v = Math.floor(Date.now() / 300000);
+    const urls = [];
+    if (state.workerUrl && isSafeHttpsEndpoint(state.workerUrl)) {
+      urls.push(`${state.workerUrl.replace(/\/+$/, '')}/feed-catalog`);
+    }
+    urls.push(`${FEED_CATALOG_URL}?v=${v}`);
+    for (const targetUrl of urls) {
+      try {
+        const data = await fetchJSON(targetUrl, 4500);
+        const now = Math.floor(Date.now() / 1000);
+        const raw = Array.isArray(data?.tracks) ? data.tracks : [];
+        const valid = raw.filter(t => t && t.title && (!t.duration || Number(t.duration) >= 75)).map(t => {
+          const expired = t.expireAt && Number(t.expireAt) <= now + 30;
+          return expired ? Object.assign({}, t, { audioUrl: '', expireAt: 0 }) : t;
+        });
+        if (valid.length >= 4) {
+          feedCatalogCache = { at: Date.now(), tracks: valid };
+          return valid;
+        }
+      } catch (_) {}
+    }
     return [];
   }
 
@@ -4470,7 +4482,7 @@
       const jx = cands.find(c => c.source === 'joox');
       if (!rawLrc && timeLeft() && jx) {
         if (jx.rawLrc) rawLrc = jx.rawLrc;
-        else if (jx.meta?.provider === 'apicx') {
+        else {
           try {
             await resolveJoox(jx);
             if (jx.rawLrc) rawLrc = jx.rawLrc;

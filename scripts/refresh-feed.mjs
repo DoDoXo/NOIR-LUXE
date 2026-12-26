@@ -1,15 +1,12 @@
 /**
  * 声匣 · SONORA — 每日推荐预解析歌单快照生成器
  * 生成同源静态 feed_catalog.json（每条均为验证过的完整版直链 >= 75s，绝无 30s 试听），
- * 前端打开即 0ms 秒切，由 GitHub Actions 每 4 小时自动刷新。
+ * 前端通过 Worker /feed-catalog 读取独立 feed-snapshots 分支，由 GitHub Actions 每 4 小时自动刷新。
  */
 import fs from 'node:fs';
 import path from 'node:path';
 
 const WORKER = 'https://api.noirluxe.dpdns.org';
-const JOOX_API = 'https://apicx.asia/api/joox_music';
-const JOOX_TOKEN = 'f84ao9lMF_q7husBWRfgUw';
-const KUWO_API = 'https://oiapi.net/api/Kuwo';
 const QQ_LINK_API = 'https://api.vkeys.cn/music/tencent/song/link';
 const QQ_SEARCH_API = 'https://api.vkeys.cn/v2/music/tencent';
 
@@ -85,7 +82,7 @@ function extractExpireAt(url) {
 }
 
 async function probeAudio(url) {
-  if (!url || !/^https?:\/\//i.test(url)) return false;
+  if (!url || !/^https:\/\//i.test(url)) return false;
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), 6000);
   try {
@@ -117,31 +114,28 @@ async function probeAudio(url) {
 async function resolveViaJoox(item) {
   try {
     const q = `${item.title} ${item.artist}`;
-    const p = new URLSearchParams({ msg: q, n: '1', token: JOOX_TOKEN, br: '4' });
-    const d0 = await fetchJson(`${JOOX_API}?${p}`, 8000);
+    const p = new URLSearchParams({ q, n: '1', quality: '320', ios: '1' });
+    const d0 = await fetchJson(`${WORKER}/joox-url?${p}`, 8000);
     const d = d0?.data || {};
-    const links = d['播放链接'] || {};
-    const order = ['MP3 320', 'AAC 192', 'MP3 128'];
-    const picked = order.find(k => links[k]);
-    const rawUrl = picked ? toHttps(links[picked]) : toHttps(d.url || '');
-    const dur = parseDuration(d['时长'] || d.duration || 0);
+    const rawUrl = toHttps(d.url || '');
+    const dur = parseDuration(d.duration || 0);
     if (!rawUrl || /\.flac(\?|$)/i.test(rawUrl) || (dur > 0 && dur < 115)) return null;
-    // Proxy HK JOOX MP3 through our Cloudflare Worker so Mainland China iOS/Android play without VPN!
-    const proxiedUrl = `${WORKER}/proxy?url=${encodeURIComponent(rawUrl)}`;
+    // Proxy HK JOOX MP3 through our Cloudflare Worker so Mainland China iOS/Android play without VPN
+    const proxiedUrl = rawUrl.includes('/proxy?') ? rawUrl : `${WORKER}/proxy?url=${encodeURIComponent(rawUrl)}`;
     if (!(await probeAudio(proxiedUrl))) return null;
     return {
       source: 'joox',
-      sourceId: String(d.songmid || d['歌曲ID'] || item.title),
+      sourceId: String(d.id || item.title),
       title: item.title,
       artist: item.artist,
-      album: d['专辑'] || '',
+      album: d.album || '',
       tag: item.tag,
-      coverUrl: toHttps(d['专辑图片'] || d['封面'] || ''),
+      coverUrl: toHttps(d.cover || ''),
       duration: dur || 220,
       audioUrl: proxiedUrl,
-      qualityTag: picked || '320k MP3',
+      qualityTag: d.quality || '320k MP3',
       expireAt: extractExpireAt(rawUrl),
-      meta: { provider: 'apicx', query: q, rank: 1 }
+      meta: { provider: 'worker', query: q, rank: 1 }
     };
   } catch (_) {
     return null;
@@ -215,33 +209,6 @@ async function resolveViaQQ(item) {
   return null;
 }
 
-async function resolveViaKuwo(item) {
-  try {
-    const q = `${item.title} ${item.artist}`;
-    const d0 = await fetchJson(`${KUWO_API}?${new URLSearchParams({ msg: q, n: '1', br: '5' })}`, 7000);
-    const d = (d0 && d0.data && !Array.isArray(d0.data)) ? d0.data : d0;
-    const rawUrl = d?.url || d?.play_url || '';
-    if (!rawUrl || /\.ogg(\?|$)/i.test(rawUrl)) return null;
-    const url = /^http:\/\//i.test(rawUrl) ? `${WORKER}/proxy?url=${encodeURIComponent(rawUrl)}` : rawUrl;
-    if (!(await probeAudio(rawUrl))) return null;
-    return {
-      source: 'kuwo',
-      sourceId: String(d?.rid || item.title),
-      title: item.title,
-      artist: item.artist,
-      album: d?.album || '',
-      tag: item.tag,
-      coverUrl: toHttps(d?.picture || d?.pic || ''),
-      duration: parseDuration(d?.duration || d?.time || 220) || 220,
-      audioUrl: url,
-      qualityTag: '320k MP3',
-      expireAt: extractExpireAt(rawUrl),
-      meta: { query: q, rank: 1 }
-    };
-  } catch (_) {}
-  return null;
-}
-
 async function hydrateCover(track) {
   if (track.coverUrl) return track;
   try {
@@ -256,11 +223,9 @@ async function run() {
   const out = [];
   const seen = new Set();
 
-  // 1. Resolve curated classics in batches of 4
   for (let i = 0; i < CURATED.length; i += 4) {
     const batch = CURATED.slice(i, i + 4);
     const settled = await Promise.all(batch.map(async item => {
-      // Priority: 1. QQ direct Mainland China HTTPS MP3 -> 2. Worker-proxied JOOX MP3 320 -> 3. Qishui full track (deleted dead Kuwo 410)
       const hit = (await resolveViaQQ(item))
         || (await resolveViaJoox(item))
         || (await resolveViaQishuiSearch(item));
@@ -276,7 +241,6 @@ async function run() {
     }
   }
 
-  // 2. Supplement with live Qishui feed tracks (full-length only) if < 24 tracks
   if (out.length < 24) {
     try {
       const r = await fetchJson(`${WORKER}/radio/tracks?count=16`, 9000);
