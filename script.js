@@ -606,7 +606,7 @@
         if (c.meta && typeof c.meta === 'object') {
           const meta = {};
           Object.keys(c.meta).forEach(k => {
-            if (k === 'feedExpireAt') return;
+            if (k === 'feedExpireAt' || /cookie|token|secret|auth/i.test(k)) return;
             const v = c.meta[k];
             if (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') meta[k] = v;
           });
@@ -670,7 +670,8 @@
       const lease = buildSyncPlaybackLease(getTrackById(pb.trackId));
       if (lease) pb.audio = lease;
     }
-    return {
+    // 跨端同步码严禁导出 qishuiCookie、workerUrl、自定义代理或任何凭据
+    const payload = {
       app: 'sonora',
       v: 1,
       exportedAt: Date.now(),
@@ -684,6 +685,10 @@
       tracks,
       playback: pb
     };
+    delete payload.qishuiCookie;
+    delete payload.workerUrl;
+    delete payload.sources;
+    return payload;
   }
 
   async function encodeSyncCode(payload) {
@@ -1192,7 +1197,6 @@
     if (isNativeApp()) {
       try {
         const headers = { 'User-Agent': 'Luna/19.1.0 Android', 'Content-Type': 'application/json' };
-        if (state.qishuiCookie) headers.Cookie = state.qishuiCookie;
         const res = await fetch('https://beta-luna.douyin.com/luna/search/block', {
           method: 'POST',
           headers,
@@ -1263,7 +1267,6 @@
     if (isNativeApp()) {
       try {
         const headers = { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36' };
-        if (state.qishuiCookie) headers.Cookie = state.qishuiCookie;
         const res = await fetch(`https://beta-luna.douyin.com/luna/h5/seo_track?track_id=${encodeURIComponent(tid)}&device_platform=web`, { headers });
         const j = await res.json();
         if (j?.lyric?.content) cand.rawLrc = j.lyric.content;
@@ -1615,7 +1618,7 @@
       const mainArtist = String(track.artist || '').split(/[\/,&、，]|feat\.?/i)[0].trim();
       const q = (mainArtist && mainArtist !== '未知歌手' && mainArtist !== '自动匹配歌手') ? `${track.title} ${mainArtist}` : track.title;
       const sr = await fetch(`https://api.bilibili.com/x/web-interface/search/type?search_type=video&keyword=${encodeURIComponent(q)}&page=1&page_size=5`, {
-        headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36', Referer: 'https://www.bilibili.com/', Cookie: 'buvid3=infoc;' }
+        headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36', Referer: 'https://www.bilibili.com/' }
       });
       const sj = await sr.json();
       const hit = (sj?.data?.result || []).find(v => {
@@ -6032,7 +6035,6 @@
       } catch (_) {}
       try {
         const headers = { 'User-Agent': 'Luna/19.1.0 Android', 'Content-Type': 'application/json' };
-        if (state.qishuiCookie) headers.Cookie = state.qishuiCookie;
         const r = await fetch('https://beta-luna.douyin.com/luna/playlist/detail', {
           method: 'POST',
           headers,
@@ -7918,13 +7920,24 @@
     });
 
     // Sources
+    const syncQishuiCookieInputUI = () => {
+      const inp = $('qishui-cookie-input');
+      if (!inp) return;
+      // 绝不在输入框回显明文 Cookie，仅用占位文案提示当前配置状态
+      inp.value = '';
+      inp.placeholder = state.qishuiCookie
+        ? '已私密保存汽水 Cookie（不回显；留空点保存可清除）'
+        : '可选：汽水网页 Cookie（仅私密保存，不回显）';
+    };
     if ($('qishui-cookie-input')) {
-      $('qishui-cookie-input').value = state.qishuiCookie || '';
+      syncQishuiCookieInputUI();
       $('save-qishui-cookie-btn')?.addEventListener('click', () => {
-        state.qishuiCookie = $('qishui-cookie-input').value.trim();
+        const nextVal = $('qishui-cookie-input').value.trim();
+        state.qishuiCookie = nextVal;
         state.apiCache = {};
         persistState();
-        showToast(state.qishuiCookie ? '汽水 Cookie 已保存' : '已清除汽水 Cookie');
+        syncQishuiCookieInputUI();
+        showToast(state.qishuiCookie ? '汽水 Cookie 已私密保存' : '已清除汽水 Cookie');
       });
     }
     if ($('worker-proxy-input')) {
