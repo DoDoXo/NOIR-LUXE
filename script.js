@@ -7518,7 +7518,11 @@
     if (txt) txt.textContent = '正在连接下载最新安装包…';
     if ($('install-apk-now-btn')) $('install-apk-now-btn').disabled = true;
     try {
-      br.downloadAndInstallApk(JSON.stringify(urls));
+      if (typeof br.downloadAndInstallApkVerified === 'function') {
+        br.downloadAndInstallApkVerified(JSON.stringify(urls), state.updateInfo.apkSha256 || '');
+      } else {
+        br.downloadAndInstallApk(JSON.stringify(urls));
+      }
     } catch (_) {
       if ($('install-apk-now-btn')) $('install-apk-now-btn').disabled = false;
       showToast('调用原生下载失败，请点“浏览器下载”安装');
